@@ -198,7 +198,24 @@ const cleanBanks = (list) => (Array.isArray(list) ? list : []).slice(0, 200).map
   iban: cutStr(a?.iban, 40).replace(/\s+/g, '').toUpperCase(), note: cutStr(a?.note, 200),
 })).filter((a) => a.name && (a.account || a.iban));
 const cleanPayLinks = (list) => (Array.isArray(list) ? list : []).slice(0, 10).map((l) => ({ label: String(l?.label || '').slice(0, 80), url: safeUrl(String(l?.url || '').slice(0, 500)), type: String(l?.type || 'link').slice(0, 20) })).filter((l) => l.label && l.url);
-const cleanSocial = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([, u]) => u).map(([k, u]) => [k, safeUrl(String(u).slice(0, 500))]));
+const SOCIAL_NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', snapchat: 'Snapchat', pinterest: 'Pinterest', twitter: 'X', telegram: 'Telegram', threads: 'Threads', website: 'Website' };
+const validWebUrl = (s) => { try { const x = new URL(s); return /^https?:$/.test(x.protocol) && /^[^\s/]+\.[a-z]{2,}$/i.test(x.hostname) && !/\s/.test(s); } catch { return false; } };
+/** social links: empty ones are dropped, a bare address gets https://, and a value that is not a web address is refused (strict = the saved card) or dropped (the live preview) */
+const cleanSocial = (o, strict = false) => {
+  const out = {};
+  for (const [k, u] of Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) {
+    if (!u || !String(u).trim()) continue;
+    const s = safeUrl(String(u).trim().slice(0, 500));
+    if (validWebUrl(s)) out[k] = s;
+    else if (strict) fail(422, 'Validation failed', { social_links: `${SOCIAL_NAMES[k] || k}: enter a full web address, like https://instagram.com/yourname` });
+  }
+  return out;
+};
+/** which networks are switched off and in what order the owner wants them (kept inside the card's extras) */
+const cleanSocialPrefs = (x) => {
+  const keys = (list) => [...new Set((Array.isArray(list) ? list : []).map((k) => String(k)).filter((k) => /^[a-z]{3,20}$/.test(k)))].slice(0, 30);
+  return { social_order: keys(x.social_order), social_off: keys(x.social_off) };
+};
 const cleanCustomLinks = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((l) => ({ label: String(l?.label || '').slice(0, 80), url: safeUrl(String(l?.url || '').slice(0, 500)), desc: String(l?.desc || '').slice(0, 90), badge: String(l?.badge || '').slice(0, 20), featured: l?.featured === true || l?.featured === 'true', icon: /^ri-[a-z0-9-]{2,40}$/.test(l?.icon || '') ? l.icon : '' })).filter((l) => l.label && l.url);
 
 r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
@@ -233,7 +250,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
     if (v.theme?.bg_image && v.theme.bg_image !== theme.bg_image) removeOwned(req, v.theme.bg_image);
     data.theme = theme;
   }
-  if (b.social_links) data.social_links = cleanSocial(b.social_links);
+  if (b.social_links) data.social_links = cleanSocial(b.social_links, true);
   if (b.custom_links && features.custom_links) data.custom_links = cleanCustomLinks(b.custom_links);
   if (b.business_hours) data.business_hours = b.business_hours;
   if (b.sections) data.sections = sectionsOf(b.sections);
@@ -295,6 +312,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
       banner: { enabled: toBool(bn.enabled) && !!str(bn.title, 80), title: str(bn.title, 80), text: str(bn.text, 300), button: str(bn.button, 30), url: link },
       terms_checkbox: toBool(x.terms_checkbox), share_sheet: x.share_sheet === undefined ? true : toBool(x.share_sheet),
       dob_icon: /^ri-[a-z0-9-]{2,40}$/.test(String(x.dob_icon || '')) ? x.dob_icon : '', store_id: storeId, whatsapp_text: str(x.whatsapp_text, 300).replace(/[\r\n]+/g, ' '),
+      ...cleanSocialPrefs(x),
     };
   } else delete data.extras;
   if (b.qr_settings) {

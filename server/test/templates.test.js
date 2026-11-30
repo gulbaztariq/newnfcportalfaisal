@@ -12,7 +12,9 @@ let ctx;
 before(async () => { ctx = await boot(); });
 after(async () => { ctx.server.close(); await M.sequelize.close(); });
 
-const SIG = TEMPLATES.filter((t) => signature.ARCH[t.layout]);
+const SOCIAL_ONLY = TEMPLATES.filter((t) => t.layout.startsWith('sm') && signature.ARCH[t.layout]); // the five social-only pages: a different kind of template, tested below
+const SIG = TEMPLATES.filter((t) => signature.ARCH[t.layout] && !SOCIAL_ONLY.includes(t));
+const BUSINESS = TEMPLATES.filter((t) => !SOCIAL_ONLY.includes(t));
 const app = { app_name: 'Test', favicon: '/f.svg' };
 const HOURS = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, { open: true, from: '09:00', to: '17:00' }]));
 const FULL = {
@@ -42,8 +44,8 @@ test('signature collection: 45 designs, each with its own layout, name, category
   }
 });
 test('the catalogue keeps one template per page layout (same-layout copies were removed)', () => {
-  assert.equal(TEMPLATES.length, 117);
-  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 117);
+  assert.equal(TEMPLATES.length, 122);
+  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 122);
   assert.equal(TEMPLATES.filter((t) => !signature.ARCH[t.layout]).length, 72);
   for (const slug of ['vcard1', 'vcard8', 'vcard174']) assert.ok(TEMPLATES.some((t) => t.slug === slug), `${slug} is used by live cards`);
   for (const t of TEMPLATES) assert.ok(CATEGORIES.includes(metaOf(t).category), t.slug);
@@ -225,7 +227,7 @@ const BANKS = [
   { kind: 'bank', name: 'My Own Bank', account: '999' },
 ];
 test('every template shows the bank / wallet accounts with copy buttons (and escapes what the owner typed)', () => {
-  for (const t of TEMPLATES) {
+  for (const t of BUSINESS) {
     const html = page(t, { ...FULL, bank_accounts: BANKS });
     const b = bodyOf(html);
     assert.equal(count(b, /class="bk-cp"/g), 4, `${t.slug}: 4 copy buttons (account + IBAN, wallet, own bank)`);
@@ -274,7 +276,7 @@ test('template previews show Pakistani demo people, one fixed person per templat
 test('every template has an Add to contact button that stays at the bottom while scrolling', async () => {
   const c = client(ctx.base);
   let shared = 0; let own = 0;
-  for (const t of TEMPLATES) {
+  for (const t of BUSINESS) {
     const r = await c.get(`/t/preview/${t.slug}?full=1`);
     assert.equal(r.status, 200, t.slug);
     const hasBar = r.text.includes('<a class="addbar"') && r.text.includes('contact.vcf');
@@ -321,5 +323,58 @@ for (const t of LINK_PROFILES) {
 
 test('every template has exactly one Add to Contact button, and it is the sticky one', () => {
   const v = { url_alias: 'a', name: 'Ali Khan', first_name: 'Ali', last_name: 'Khan', occupation: 'Eng', company: 'X', phone: '3001234567', region_code: '92', email: 'a@b.pk', sections: {}, theme: {} };
-  for (const t of TEMPLATES) assert.equal(count(bodyOf(page(t, v)), /contact\.vcf/g), 1, `${t.slug}: one save link`);
+  for (const t of BUSINESS) assert.equal(count(bodyOf(page(t, v)), /contact\.vcf/g), 1, `${t.slug}: one save link`);
+});
+
+/* ------------------------------------------------ premium social media pages (signature7.js) */
+const SOCIAL_ALL = {
+  instagram: 'https://instagram.com/sarah.m', facebook: 'https://facebook.com/sarah', tiktok: 'https://tiktok.com/@sarah', youtube: 'https://youtube.com/@sarah', linkedin: 'https://linkedin.com/in/sarah',
+  whatsapp: 'https://wa.me/15550100', snapchat: 'https://snapchat.com/add/sarah', pinterest: 'https://pinterest.com/sarah', twitter: 'https://x.com/sarah', telegram: 'https://t.me/sarah', threads: 'https://threads.net/@sarah', website: 'https://sarah.example.com',
+};
+const NOT_FOR_SOCIAL = ['sarah@example.com', 'mailto:', 'tel:', 'Acme Studio', 'Product Designer', 'San Francisco', 'contact.vcf', 'id="save"', 'class="addbar"', 'Brand identity', 'enq-form', 'id="enq"', 'class="bk-cp"'];
+const socialCard = (over = {}) => ({ ...FULL, description: 'Creator. Travel and coffee.', social_links: SOCIAL_ALL, extras: {}, ...over });
+
+test('the five social-only pages: a category of their own, five different layouts, listed once', () => {
+  assert.deepEqual(SOCIAL_ONLY.map((t) => t.name), ['Minimal Social', 'Modern Gradient', 'Dark Luxury', 'Creative Influencer', 'Glassmorphism']);
+  assert.equal(new Set(SOCIAL_ONLY.map((t) => t.layout)).size, 5);
+  assert.ok(CATEGORIES.includes('Premium Social Media'));
+  for (const t of SOCIAL_ONLY) { assert.equal(metaOf(t).category, 'Premium Social Media', t.slug); assert.ok(metaOf(t).description.length > 20); }
+  assert.equal(TEMPLATES.filter((t) => metaOf(t).category === 'Premium Social Media').length, 5, 'exactly five');
+});
+
+for (const t of SOCIAL_ONLY) {
+  test(`${t.name}: shows only the picture, name, bio and every social account, and nothing of a business card`, () => {
+    const body = bodyOf(page(t, socialCard()));
+    assert.ok(body.includes('Sarah Morgan') && body.includes('Creator. Travel and coffee.') && body.includes('/uploads/vcards/a.jpg'));
+    for (const [k, u] of Object.entries(SOCIAL_ALL)) assert.ok(body.includes(`href="${u}"`), `${k}: opens its address`);
+    assert.equal(count(body, /rel="noopener"/g) >= 12, true);
+    for (const x of NOT_FOR_SOCIAL) assert.ok(!body.includes(x), `${t.slug}: no "${x}"`);
+    assert.ok(body.includes('ri-instagram-line') && body.includes('ri-facebook-fill') && body.includes('ri-youtube-fill') && body.includes('ri-snapchat-fill') && body.includes('ri-telegram-fill'), 'the icon follows the network');
+  });
+  test(`${t.name}: owner order and off switches are respected; invalid links never show`, () => {
+    const body = bodyOf(page(t, socialCard({ social_links: { ...SOCIAL_ALL, github: 'javascript:alert(1)', reddit: '   ' }, extras: { social_order: ['youtube', 'instagram', 'website'], social_off: ['facebook', 'tiktok'] } })));
+    const at = (k) => body.indexOf(`href="${SOCIAL_ALL[k]}"`);
+    assert.ok(at('youtube') > 0 && at('youtube') < at('instagram') && at('instagram') < at('website') && at('website') < at('linkedin'), 'chosen order first, the rest follow');
+    assert.equal(at('facebook'), -1); assert.equal(at('tiktok'), -1);
+    assert.ok(!body.includes('javascript:'));
+    assert.ok(!/data-k="(github|reddit)"/.test(body));
+  });
+  test(`${t.name}: empty, one account, long text and hostile input stay tidy`, () => {
+    const none = bodyOf(page(t, socialCard({ social_links: {}, description: '', profile_image: null })));
+    assert.ok(!/class="sm-(tiles|pills|rows|bento|panes)/.test(none), 'no empty list'); assert.ok(none.includes('Sarah Morgan'));
+    const one = bodyOf(page(t, socialCard({ social_links: { instagram: 'https://instagram.com/only' } })));
+    assert.equal(count(one, /data-k="/g), 1);
+    const evil = bodyOf(page(t, socialCard({ name: '<script>alert(1)</script>Zed', first_name: '<img src=x onerror=alert(1)>', last_name: 'A'.repeat(200), description: `<b>x</b>${'long bio '.repeat(120)}` })));
+    assert.ok(!evil.includes('<script>alert(1)') && !evil.includes('<img src=x') && !evil.includes('<b>x</b>'), 'escaped');
+    assert.ok(!/undefined|\[object Object\]/.test(evil));
+  });
+}
+
+test('social-only pages through the real route: selectable preview, public page, no business-card chrome', async () => {
+  const c = client(ctx.base);
+  for (const t of SOCIAL_ONLY) {
+    const r = await c.get(`/t/preview/${t.slug}?full=1`); assert.equal(r.status, 200, t.slug);
+    assert.ok(r.text.includes(`l-${t.layout}`)); assert.ok(!r.text.includes('class="addbar"') && !/<a[^>]*contact\.vcf/.test(r.text), `${t.slug}: no save-contact`);
+    assert.ok(/href="https:\/\/[^"]*instagram/.test(r.text), 'the demo profile shows its social links');
+  }
 });

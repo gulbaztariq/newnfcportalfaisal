@@ -2,7 +2,7 @@ import { GalleryMedia } from './EditorExtras2';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
-import { ArrowLeft, ExternalLink, QrCode, Save, IdCard, Palette, Share2, Link2, Briefcase, Images, MessageSquareQuote, Clock, Settings2, Lock, Plus, Pencil, Trash2, ArrowUp, ArrowDown, RotateCcw, Smartphone, RefreshCw, Globe, MessageCircle, Music2, Send, Sparkles } from 'lucide-react';
+import { AtSign, ArrowLeft, ExternalLink, QrCode, Save, IdCard, Palette, Share2, Link2, Briefcase, Images, MessageSquareQuote, Clock, Settings2, Lock, Plus, Pencil, Trash2, ArrowUp, ArrowDown, RotateCcw, Smartphone, RefreshCw, Globe, MessageCircle, Music2, Send, Sparkles } from 'lucide-react';
 import { Facebook, Instagram, Twitter, Linkedin, Youtube } from '@/components/BrandIcons';
 import { Github, Dribbble } from '@/components/BrandIcons';
 import { check } from '@/lib/validate';
@@ -23,8 +23,8 @@ import { Film, Package, CalendarClock, Newspaper, FileStack, Wallet as WalletIco
 const SOCIAL = [
   ['website', Globe, 'Website'], ['facebook', Facebook, 'Facebook'], ['instagram', Instagram, 'Instagram'], ['twitter', Twitter, 'X / Twitter'],
   ['linkedin', Linkedin, 'LinkedIn'], ['youtube', Youtube, 'YouTube'], ['whatsapp', MessageCircle, 'WhatsApp'], ['tiktok', Music2, 'TikTok'],
-  ['github', 'GitHub'], ['telegram', Send, 'Telegram'], ['pinterest', Sparkles, 'Pinterest'], ['snapchat', Sparkles, 'Snapchat'],
-  ['dribbble', 'Dribbble'], ['behance', Sparkles, 'Behance'], ['reddit', Sparkles, 'Reddit'], ['discord', MessageCircle, 'Discord'],
+  ['github', Github, 'GitHub'], ['threads', AtSign, 'Threads'], ['telegram', Send, 'Telegram'], ['pinterest', Sparkles, 'Pinterest'], ['snapchat', Sparkles, 'Snapchat'],
+  ['dribbble', Dribbble, 'Dribbble'], ['behance', Sparkles, 'Behance'], ['reddit', Sparkles, 'Reddit'], ['discord', MessageCircle, 'Discord'],
 ];
 const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
 // every family the card renderer whitelists (server views/templates/render.js GOOGLE_FONTS)
@@ -95,6 +95,14 @@ export default function VcardEditor() {
   const v = form.values;
   const link = `${settings.app_url}/${data.url_alias}`;
   const setIn = (key, k, val) => form.set(key, { ...v[key], [k]: val });
+  // social accounts: the ones with a link first, in the owner's order; each can be switched off (kept in extras.social_order / social_off)
+  const offSet = new Set(v.extras?.social_off || []);
+  const savedOrder = v.extras?.social_order || [];
+  const filledKeys = SOCIAL.map((x) => x[0]).filter((k) => v.social_links?.[k]).sort((a, b) => { const ra = savedOrder.indexOf(a); const rb = savedOrder.indexOf(b); return (ra < 0 ? 1e3 : ra) - (rb < 0 ? 1e3 : rb); });
+  const filledCount = filledKeys.length;
+  const socialRows = [...filledKeys.map((k) => SOCIAL.find((x) => x[0] === k)), ...SOCIAL.filter((x) => !v.social_links?.[x[0]])];
+  const moveSocial = (k, d) => { const i = filledKeys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= filledKeys.length) return; const next = [...filledKeys]; [next[i], next[j]] = [next[j], next[i]]; form.set('extras', { ...v.extras, social_order: next }); };
+  const toggleSocial = (k, on) => form.set('extras', { ...v.extras, social_order: v.extras?.social_order?.length ? v.extras.social_order : filledKeys, social_off: on ? (v.extras?.social_off || []).filter((x) => x !== k) : [...new Set([...(v.extras?.social_off || []), k])] });
   const locked = (f) => !features[f];
   // fields locked by the user's organisation: read-only here (the server ignores changes to them as well)
   const orgLocks = new Set(user?.locked_fields || []);
@@ -230,13 +238,26 @@ export default function VcardEditor() {
                 <CardHeader icon={Share2} title={ll('Social links', 'social_links')} description="Only filled-in networks appear on your card" />
                 <CardBody>
                   {locked('social_links') ? <Upgrade what="Social links" /> : (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {SOCIAL.map(([k, I, l]) => (
-                        <div key={k} className={cn('flex items-center gap-3 rounded-2xl border p-2 pl-3 transition focus-within:border-primary', v.social_links[k] ? 'border-primary/30 bg-primary-soft/40' : 'border-border')}>
-                          <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', v.social_links[k] ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}><I className="size-4" /></span>
-                          <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{l}</p><input value={v.social_links[k] || ''} onChange={(e) => setIn('social_links', k, e.target.value)} placeholder="https://" className="w-full bg-transparent text-sm outline-none" /></div>
-                        </div>
-                      ))}
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted-foreground">Switch a network off to hide it without deleting the link, and use the arrows to put your accounts in the order you want visitors to see them.</p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {socialRows.map(([k, I, l], idx) => {
+                          const has = !!v.social_links[k]; const off = offSet.has(k); const bad = has && !/^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(String(v.social_links[k]).trim());
+                          return (
+                            <div key={k} className={cn('flex items-center gap-2 rounded-2xl border p-2 pl-3 transition focus-within:border-primary', bad ? 'border-danger/60' : has && !off ? 'border-primary/30 bg-primary-soft/40' : 'border-border', off && 'opacity-60')}>
+                              <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', has && !off ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}><I className="size-4" /></span>
+                              <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{l}{bad && <span className="ml-1 text-danger">needs a full web address</span>}</p><input value={v.social_links[k] || ''} onChange={(e) => setIn('social_links', k, e.target.value)} placeholder="https://" aria-label={`${l} link`} className="w-full bg-transparent text-sm outline-none" /></div>
+                              {has && (
+                                <>
+                                  <Tip content="Move up"><button type="button" onClick={() => moveSocial(k, -1)} disabled={idx === 0} className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={`Move ${l} up`}><ArrowUp className="size-3.5" /></button></Tip>
+                                  <Tip content="Move down"><button type="button" onClick={() => moveSocial(k, 1)} disabled={idx === filledCount - 1} className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={`Move ${l} down`}><ArrowDown className="size-3.5" /></button></Tip>
+                                  <Tip content={off ? 'Hidden: tap to show' : 'Shown: tap to hide'}><span><Switch size="sm" checked={!off} onChange={(on) => toggleSocial(k, on)} /></span></Tip>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </CardBody>
