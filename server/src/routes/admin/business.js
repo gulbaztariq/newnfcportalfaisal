@@ -303,7 +303,7 @@ r.post('/orders', wrap(async (req, res) => {
   if (b.order_type && !orders.ORDER_TYPES[b.order_type]) fail(422, 'Validation failed', { order_type: 'Unknown order type' });
   if (TAG_TYPES.includes(b.order_type) && !contacttags.validPhone(contacttags.cleanPhone(b.phone))) fail(422, 'Validation failed', { phone: 'A tag needs the owner\'s phone number: that is who gets the messages' });
   // links asked for with the order (one set per product that has its link switch on): all checked before the order exists, so none is lost
-  const linkSpecs = (Array.isArray(b.links) ? b.links : b.link && typeof b.link === 'object' ? [b.link] : []).slice(0, 20).map((l) => ({ kind: l.kind, planId: Number(l.plan_id) || null, qty: l.qty, names: l.names, title: l.title }));
+  const linkSpecs = (Array.isArray(b.links) ? b.links : b.link && typeof b.link === 'object' ? [b.link] : []).slice(0, 200).map((l) => ({ kind: l.kind, planId: Number(l.plan_id) || null, qty: l.qty, names: l.names, title: l.title }));
   for (const sp of linkSpecs) await links.checkSpec(sp);
   const sampleOf = (await sampleCreditFor(b)).order;
   if (['renewal', 'upgrade'].includes(b.order_type)) {

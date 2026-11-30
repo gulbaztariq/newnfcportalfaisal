@@ -32,7 +32,7 @@ const SOCIAL_KIND = { social_static: 'static', social_dynamic: 'dynamic', social
 const LINK_KINDS = [{ value: 'vcard', label: 'Business card (vCard)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }];
 const afterDisc = (price, t, v) => Math.max(0, t === 'percent' ? price * (1 - Math.min(100, Number(v) || 0) / 100) : t === 'fixed' ? price - (Number(v) || 0) : price);
 let lineId = 0;
-const newLink = () => ({ on: false, kind: 'vcard', plan_id: '', names: [] });
+const newLink = () => ({ on: false, users: [] });
 const mkLine = (o = {}) => ({ key: ++lineId, product_id: '', variant: '', quantity: 1, unit_price: '', sale_price: '', link: newLink(), ...o });
 const newLine = () => mkLine();
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -175,8 +175,10 @@ export default function OrderWizard() {
   const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
   // one person = one card = one link: as many names as pieces
   const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
-  const namesOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => l.link.names?.[i] || '');
-  const setName = (l, i, v) => { const n = namesOf(l); n[i] = v; setLink(l, { names: n }); };
+  // one row per piece: every user has their own name, link type and plan
+  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', ...(l.link.users?.[i] || {}) }));
+  const setUser = (l, i, patch) => { const u = usersOf(l); u[i] = { ...u[i], ...patch }; if (patch.kind === 'review') u[i].plan_id = ''; setLink(l, { users: u }); };
+  const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...x, kind: u[0].kind, plan_id: u[0].plan_id } : x)) }); };
   const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
 
   const validate = () => {
@@ -195,8 +197,8 @@ export default function OrderWizard() {
       else if (quote && !quote.error && a > Number(quote.total)) e.advance_amount = 'The advance is more than the order total';
       if (meta.accounts?.length && !form.advance_account_id) e.advance_account_id = 'Choose how the advance was paid';
     }
-    if (linkLines.some((l) => l.link.kind !== 'review' && !l.link.plan_id)) e.products = 'Choose a plan for every link that needs one';
-    else if (linkLines.some((l) => namesOf(l).some((n) => !n.trim()))) e.products = 'Enter the full name of every user who gets a link';
+    if (linkLines.some((l) => usersOf(l).some((u) => !u.name.trim()))) e.products = 'Enter the full name of every user who gets a link';
+    else if (linkLines.some((l) => usersOf(l).some((u) => u.kind !== 'review' && !u.plan_id))) e.products = 'Choose a plan for every link that needs one';
     return e;
   };
   const create = async () => {
@@ -210,7 +212,7 @@ export default function OrderWizard() {
         customer_type: planChange ? 'existing' : 'guest', user_id: planChange ? form.customer.id : undefined, guest_customer_id: planChange ? undefined : form.guest?.id,
         advance_amount: form.advance_on ? form.advance_amount : undefined, advance_account_id: form.advance_on && form.advance_account_id ? form.advance_account_id : undefined,
       };
-      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.map((l) => ({ kind: l.link.kind, plan_id: l.link.kind === 'review' ? undefined : Number(l.link.plan_id), names: namesOf(l).map((n) => n.trim()), title: products[l.product_id]?.name })) }));
+      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), names: [u.name.trim()], title: u.name.trim() }))) }));
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
@@ -325,18 +327,19 @@ export default function OrderWizard() {
                             </div>
                             {l.link.on && (
                               <div className="space-y-3">
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                  <Field label="Link type"><Select value={l.link.kind} onChange={(v) => setLink(l, { kind: v, plan_id: v === 'review' ? '' : l.link.plan_id })} options={LINK_KINDS} /></Field>
-                                  {l.link.kind !== 'review'
-                                    ? <Field label="Plan" required hint="Counts from when the link is claimed"><Select value={l.link.plan_id} onChange={(v) => setLink(l, { plan_id: v })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>
-                                    : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
+                                  {qty > 1 && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
                                 </div>
-                                <div className="space-y-2">
-                                  <p className="text-xs font-medium text-muted-foreground">Full name of each user ({qty}). The link is made in this name; the user redirects it later from their profile.</p>
-                                  <div className="grid gap-2 sm:grid-cols-2">
-                                    {namesOf(l).map((n, k) => <Input key={k} value={n} autoComplete="off" onChange={(e) => setName(l, k, e.target.value)} placeholder={`User ${k + 1} full name`} aria-label={`User ${k + 1} full name`} />)}
+                                {usersOf(l).map((u, k) => (
+                                  <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr]">
+                                    <Field label={`User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
+                                    <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
+                                    {u.kind !== 'review'
+                                      ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>
+                                      : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
                                   </div>
-                                </div>
+                                ))}
                               </div>
                             )}
                           </div>
