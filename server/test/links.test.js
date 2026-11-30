@@ -300,3 +300,15 @@ test('an old-style link made from an order page: the first visitor gets the e-ma
   assert.equal((await M.Vcard.findByPk((await M.ShortLink.findByPk(named.id)).vcard_id)).name, 'Zohaib Khan');
   assert.ok(c2.res.body.user);
 });
+
+test('an order with several users: each user gets their own link type, plan and name', async () => {
+  const p = await M.NfcCard.create({ name: 'Multi user card', slug: `mu-${Date.now()}`, price: 100, status: true });
+  const r = await admin.post('/api/admin/orders', { name: 'Walk In', phone: '03001234567', address: 'Shop 1', city: 'Karachi', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 3 }],
+    links: [{ kind: 'vcard', plan_id: planMonthly.id, names: ['Ali Raza'], title: 'Ali Raza' }, { kind: 'vcard', plan_id: planRich.id, names: ['Sana Khan'], title: 'Sana Khan' }, { kind: 'review', names: ['Cafe Review'], title: 'Cafe Review' }] });
+  assert.equal(r.status, 201, r.text);
+  const made = r.body.links; assert.equal(made.length, 3);
+  const rows = await M.ShortLink.findAll({ where: { nfc_order_id: r.body.data.id }, order: [['id', 'ASC']] });
+  assert.deepEqual(rows.map((x) => [x.title, x.kind, x.plan_id]), [['Ali Raza', 'vcard', planMonthly.id], ['Sana Khan', 'vcard', planRich.id], ['Cafe Review', 'review', null]]);
+  const bad = await admin.post('/api/admin/orders', { name: 'Walk In', phone: '03001234567', address: 'Shop 1', city: 'Karachi', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], links: [{ kind: 'vcard', names: ['No Plan'] }] });
+  assert.equal(bad.status, 422, 'a card link without a plan is refused and no order is made');
+});
