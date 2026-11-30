@@ -38,6 +38,21 @@ function stateOf(link) {
   return 'active';
 }
 
+/** the person a link was made for, when the title is their name (links made from an order are titled with the full name) */
+const GENERIC_TITLE = /^(order\b|business card|redirect link|review link)/i;
+const holderOf = (link) => { const t = String(link?.title || '').replace(/\s+/g, ' ').trim(); return t && !GENERIC_TITLE.test(t) ? t.slice(0, 100) : ''; };
+
+/**
+ * A link made the old way from an order page (it has the order, no kind, nothing attached yet; pre-printed tag batches are left alone) becomes a business-card link the first time somebody opens it,
+ * so the visitor gets the e-mail + code screen instead of "not activated". It gets the cheapest active plan, like a first card would.
+ */
+async function adoptLegacy(link) {
+  if (!link || !link.nfc_order_id || link.kind || link.user_id || link.vcard_id || link.claimed_at || link.target_type !== 'unassigned' || link.target_url || !link.status) return link;
+  const plan = await M.Plan.findOne({ where: { status: true }, order: [['price', 'ASC'], ['id', 'ASC']], attributes: ['id'] });
+  await link.update({ kind: 'vcard', plan_id: plan ? plan.id : null });
+  return link;
+}
+
 /* ------------------------------------------------------------------ generating */
 function checkDestination(kind, url, { required = false } = {}) {
   const u = String(url || '').trim();
@@ -145,8 +160,9 @@ async function ensureUser(email) {
 }
 
 const str = (x, n) => String(x ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
-function cleanProfile(d = {}) {
-  const first = str(d.first_name, 100); const last = str(d.last_name, 100);
+function cleanProfile(d = {}, fallbackName = '') {
+  const [fn, ...ln] = String(fallbackName || '').split(/\s+/).filter(Boolean);
+  const first = str(d.first_name, 100) || str(fn, 100); const last = str(d.last_name, 100) || (d.first_name ? '' : str(ln.join(' '), 100));
   if (!first) errs('first_name', 'Enter your first name');
   const phone = str(d.phone, 30);
   if (phone && !/^[0-9+()\-\s]{5,30}$/.test(phone)) errs('phone', 'Enter a valid phone number');
@@ -154,7 +170,7 @@ function cleanProfile(d = {}) {
 }
 
 async function createCard(link, user, details) {
-  const p = cleanProfile(details);
+  const p = cleanProfile(details, holderOf(link) || user.first_name);
   const s = await settings.all();
   const tpl = (link.template_id && (await M.Template.findOne({ where: { id: link.template_id, status: true } })))
     || (await M.Template.findOne({ where: { slug: s.default_vcard_template || 'vcard1', status: true } })) || (await M.Template.findOne({ where: { status: true }, order: [['id', 'ASC']] }));
@@ -168,7 +184,7 @@ async function createCard(link, user, details) {
 
 /** check the entered details without saving anything (so a typo never burns a one-time code) */
 function validateDetails(link, details = {}) {
-  if (link.kind === 'vcard') cleanProfile(details); else checkDestination(link.kind, details.url || link.preset_url, { required: true });
+  if (link.kind === 'vcard') cleanProfile(details, holderOf(link) || 'Customer'); else checkDestination(link.kind, details.url || link.preset_url, { required: true });
 }
 
 /** apply what the owner entered for the link's kind (destination, or the profile for a card) */
@@ -255,7 +271,7 @@ async function subFor(v, userId) {
 const publicInfo = async (link) => ({
   code: link.code, kind: link.kind, state: stateOf(link), kind_label: KIND_LABEL[link.kind] || null,
   plan: link.plan_id ? (await M.Plan.findByPk(link.plan_id, { attributes: ['id', 'name'] }))?.name || null : null,
-  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null,
+  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null,
 });
 
-module.exports = { cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };
+module.exports = { adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };

@@ -97,8 +97,6 @@ test('claim a business card: the profile is added first, the card is created und
   const [l] = await gen([{ kind: 'vcard', plan_id: planRich.id, template_id: tpl.id }], { user_id: customer.id });
   const v = client(ctx.base); const addr = email();
   await v.post(`/api/public/links/${l.code}/claim/start`, { email: addr });
-  const noName = await v.post(`/api/public/links/${l.code}/claim/verify`, { email: addr, code: lastCode(addr), details: { last_name: 'X' } });
-  assert.equal(noName.status, 422); assert.ok(noName.body.errors?.first_name, 'profile details required first');
   const ok = await v.post(`/api/public/links/${l.code}/claim/verify`, { email: addr, code: lastCode(addr), details: { first_name: 'Hina', last_name: 'Shah', job_title: 'Dentist', company: 'Smile Clinic', phone: '0300 1234567' } });
   assert.equal(ok.status, 200, ok.text);
   const row = await M.ShortLink.findByPk(l.id); const card = await M.Vcard.findByPk(row.vcard_id);
@@ -275,4 +273,30 @@ test('one user = one link: an order asks for the full name of each user; one e-m
   const [other] = await gen([{ kind: 'vcard', plan_id: planMonthly.id, names: ['Someone Else'] }]);
   await claimAs(other.code, { first_name: 'Someone', last_name: 'Else' });
   assert.equal((await first.v.put(`/api/user/links/${other.id}/redirect`, { url: 'https://x.test' })).status, 404, 'another e-mail’s link cannot be redirected');
+});
+
+test('an old-style link made from an order page: the first visitor gets the e-mail + code screen, then lands in the dashboard; afterwards it shows the profile', async () => {
+  await clearCooldown();
+  const order = await M.NfcOrder.create({ order_number: `ORD-LEG-${Date.now()}`, name: 'Legacy', access_token: 'x'.repeat(32), amount: 1, quantity: 1 });
+  const code = `Lg${Math.random().toString(36).slice(2, 7)}`;
+  const link = await M.ShortLink.create({ code, title: `Order ${order.order_number}`, target_type: 'unassigned', nfc_order_id: order.id, status: true });
+  const bulk = await M.ShortLink.create({ code: `Bk${Math.random().toString(36).slice(2, 7)}`, title: 'Tag', target_type: 'unassigned', batch: 'b1', status: true });
+  const go = await client(ctx.base).get(`/r/${link.code}`);
+  assert.equal(go.status, 302); assert.match(go.headers.get('location'), new RegExp(`/claim/${link.code}$`), 'not "not activated": the claim screen');
+  assert.equal((await client(ctx.base).get(`/r/${bulk.code}`)).status, 200, 'a pre-printed tag batch keeps its old behaviour');
+  const info = await client(ctx.base).get(`/api/public/links/${link.code}`); assert.equal(info.body.data.kind, 'vcard'); assert.equal(info.body.data.state, 'unclaimed'); assert.equal(info.body.data.holder, null);
+  // only an e-mail and the code are needed
+  const addr = email(); const v = client(ctx.base);
+  assert.equal((await v.post(`/api/public/links/${link.code}/claim/start`, { email: addr })).status, 200);
+  const ok = await v.post(`/api/public/links/${link.code}/claim/verify`, { email: addr, code: lastCode(addr), details: {} }); assert.equal(ok.status, 200, ok.text);
+  assert.ok(ok.body.user, 'signed in, so the page can send them to the dashboard');
+  const after = await client(ctx.base).get(`/r/${link.code}`); assert.equal(after.status, 302);
+  assert.ok(!/\/claim\//.test(after.headers.get('location')), 'activated: the visitor now sees the profile');
+  assert.equal((await M.ShortLink.findByPk(link.id)).claimed_email, addr);
+  // a named link (made with a user name on the order form) greets that person and needs nothing typed
+  const [named] = await gen([{ kind: 'vcard', plan_id: planMonthly.id, names: ['Zohaib Khan'] }]);
+  assert.equal((await client(ctx.base).get(`/api/public/links/${named.code}`)).body.data.holder, 'Zohaib Khan');
+  await clearCooldown(); const a2 = email(); const c2 = await claimAs(named.code, {}, a2);
+  assert.equal((await M.Vcard.findByPk((await M.ShortLink.findByPk(named.id)).vcard_id)).name, 'Zohaib Khan');
+  assert.ok(c2.res.body.user);
 });
