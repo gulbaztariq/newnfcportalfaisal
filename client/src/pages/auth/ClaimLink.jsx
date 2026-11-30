@@ -9,7 +9,7 @@ import { Shell } from './AuthPages';
 
 const ICON = { vcard: IdCard, redirect: Link2, review: Star };
 const ABOUT = {
-  vcard: ['Create your digital business card', 'Add your details, confirm your e-mail, and this link becomes your card.'],
+  vcard: ['Create your digital business card', 'Enter your e-mail, confirm the code we send you, and this link becomes your card. You will land in your dashboard.'],
   redirect: ['Connect your link', 'Tell us where this link should open, then confirm your e-mail.'],
   review: ['Connect your Google reviews', 'Paste your business review link, then confirm your e-mail.'],
 };
@@ -35,11 +35,10 @@ export default function ClaimLink() {
   useEffect(() => { api.get(`/public/links/${code}`).then(({ data }) => { setInfo(data.data); if (data.data.preset_url) setF((x) => ({ ...x, url: data.data.preset_url })); }).catch(() => setMissing(true)); }, [code]);
 
   const fail = (e) => { setErr(e.errors || {}); toast.error(e.errors ? Object.values(e.errors)[0] : e.message); };
-  const details = () => (info.kind === 'vcard' ? { first_name: f.first_name, last_name: f.last_name, job_title: f.job_title, company: f.company, phone: f.phone } : { url: f.url });
+  const details = () => (info.kind === 'vcard' ? {} : { url: f.url }); // a card needs only the e-mail and the code: the profile is completed in the dashboard
   const send = async () => {
     const bad = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) bad.email = 'Enter a valid e-mail address';
-    if (info.kind === 'vcard' && !f.first_name.trim()) bad.first_name = 'Enter your first name';
     if (info.kind !== 'vcard' && !f.url.trim()) bad.url = info.kind === 'review' ? 'Paste the Google review link' : 'Enter the web address';
     if (Object.keys(bad).length) { setErr(bad); toast.error(Object.values(bad)[0]); return; }
     setBusy(true);
@@ -68,21 +67,13 @@ export default function ClaimLink() {
         <form onSubmit={(e) => { e.preventDefault(); send(); }} noValidate className="space-y-4">
           <div className="flex items-center gap-3 rounded-2xl bg-primary-soft px-4 py-3 text-sm"><Icon className="size-5 text-primary" /><span><b>{info.kind_label}</b>{info.plan ? <span className="text-muted-foreground"> · {info.plan} plan</span> : null}</span></div>
           {info.kind === 'vcard' ? (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="First name" required error={err.first_name}><Input value={f.first_name} onChange={set('first_name')} autoFocus autoComplete="given-name" /></Field>
-                <Field label="Last name" error={err.last_name}><Input value={f.last_name} onChange={set('last_name')} autoComplete="family-name" /></Field>
-              </div>
-              <Field label="Job title" error={err.job_title}><Input value={f.job_title} onChange={set('job_title')} placeholder="e.g. Dentist" /></Field>
-              <Field label="Company" error={err.company}><Input value={f.company} onChange={set('company')} /></Field>
-              <Field label="Phone" error={err.phone}><Input value={f.phone} onChange={set('phone')} inputMode="tel" placeholder="03001234567" /></Field>
-            </>
+            info.holder ? <p className="text-sm">Hello <b>{info.holder}</b>, this card is for you.</p> : null
           ) : (
             <Field label={info.kind === 'review' ? 'Google review link' : 'Where should this link open?'} required error={err.url} hint={info.kind === 'review' ? 'Open your business on Google and copy its "Get more reviews" link.' : 'You can change it later.'}>
               <Input value={f.url} onChange={set('url')} placeholder="https://" autoFocus inputMode="url" />
             </Field>
           )}
-          <Field label="Your e-mail" required error={err.email} hint="This link will belong to this e-mail. We send a code to confirm it."><Input type="email" value={f.email} onChange={set('email')} placeholder="you@example.com" autoComplete="email" /></Field>
+          <Field label="Your e-mail" required error={err.email} hint="This link will belong to this e-mail. We send a code to confirm it."><Input type="email" value={f.email} onChange={set('email')} placeholder="you@example.com" autoComplete="email" autoFocus={info.kind === 'vcard'} /></Field>
           <Button type="submit" size="lg" className="w-full" loading={busy}>Send me a code <ArrowRight /></Button>
         </form>
       ) : (

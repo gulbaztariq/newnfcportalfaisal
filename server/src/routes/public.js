@@ -40,6 +40,7 @@ const orderLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHe
 const linkLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many attempts, please try again later.' } });
 const managedLink = async (code) => {
   const l = /^[A-Za-z0-9_-]{3,40}$/.test(String(code)) ? await M.ShortLink.findOne({ where: { code: String(code) } }) : null;
+  if (l && !l.kind) await links.adoptLegacy(l); // a link made from an order page and not used yet becomes claimable
   if (!l || !l.kind) throw new HttpError(404, 'This link was not found');
   return l;
 };
