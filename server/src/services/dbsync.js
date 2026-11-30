@@ -34,7 +34,28 @@ async function safeSync(log = () => {}) {
     if (sequelize.getDialect() === 'sqlite') continue; // sqlite cannot alter column types; dev databases are re-created instead
     await qi.changeColumn(table, field, { type: attr.type, allowNull: attr.allowNull !== false, defaultValue: attr.defaultValue });
   }
+  const tpl = await syncTemplates(log);
+  if (tpl) added.push(`${tpl} new template(s)`);
   return added;
 }
 
-module.exports = { safeSync };
+/** Every template of the catalogue gets its database row (the one cards, plans and the picker use). Existing rows are left alone. Returns how many were added. */
+async function syncTemplates(log = () => {}) {
+  const { Template } = require('../models');
+  const { TEMPLATES } = require('../views/templates/catalog');
+  const fresh = [];
+  for (const t of TEMPLATES) {
+    const [row, created] = await Template.findOrCreate({ where: { slug: t.slug }, defaults: { name: t.name, profession: t.profession, defaults: t.defaults } });
+    if (!row.defaults || !Object.keys(row.defaults).length) await row.update({ defaults: t.defaults });
+    if (created) { fresh.push(row); log(`+ template ${t.slug} ${t.name}`); }
+  }
+  // new signature designs are offered on every plan that already includes the premium designs (vcard93 marks those)
+  const sig = fresh.filter((r) => /^Signature:/.test(r.profession || ''));
+  if (sig.length) {
+    const marker = await Template.findOne({ where: { slug: 'vcard93' } });
+    for (const plan of marker ? await marker.getPlans() : []) await plan.addTemplates(sig);
+  }
+  return fresh.length;
+}
+
+module.exports = { safeSync, syncTemplates };

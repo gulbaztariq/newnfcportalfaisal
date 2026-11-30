@@ -50,7 +50,7 @@ const BAR_LAYOUTS = new Set(['local', 'shopfront', 'clinic', 'estate', 'bistro',
 const LINK_LAYOUTS = new Set(['lkember', 'lkmidnight', 'lkglass', 'lkmint', 'lkcream', 'lkneon', 'lkroyal', 'lksunset', 'lkmono', 'lkcandy']);
 // signature collection (signature.js): designs with their own page structure, category, description and default design
 const SIGNATURE_LAYOUTS = Object.keys(require('./signature').ARCH);
-const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding'];
+const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media'];
 const META = {};
 /** signature template: catalogue entry plus its gallery metadata. `extra` holds default custom options (see custom.js). */
 const S = (slug, name, profession, layout, category, description, [primary, secondary, background, text], font, extra = {}) => {
@@ -248,5 +248,11 @@ module.exports = {
     S('vcard183', 'Modern Business', 'Signature: Corporate', 'pxbusiness', 'Corporate', 'A clean business page: header band, company tile, save and WhatsApp buttons, a contact grid and a location card.', ['#2563eb', '#0ea5e9', '#f6f8fc', '#0f172a'], F.jakarta),
     S('vcard184', 'Creative Portfolio', 'Signature: Creative', 'pxportfolio', 'Creative', 'Editorial: a huge name, an offset portrait, numbered project cards, the gallery up front and a bold contact call-out.', ['#c93a14', '#111827', '#fffaf3', '#18181b'], F.bricolage),
     S('vcard185', 'Modern Social Profile', 'Signature: Influencer', 'pxsocial', 'Influencer', 'Vibrant gradient with a soft glow, a turning colour ring, big network buttons, glass link cards and a video block.', ['#d6165f', '#7c5cff', '#12062b', '#ffffff'], F.outfit),
+    // premium social media pages (signature7.js): only the picture, name, bio and the social accounts. No contact details, no save button.
+    S('vcard186', 'Minimal Social', 'Signature: Social media', 'smminimal', 'Premium Social Media', 'Airy and elegant: a ringed portrait, a serif name and a grid of outlined network tiles.', ['#1c1917', '#a8a29e', '#faf8f5', '#1c1917'], F.cormorant),
+    S('vcard187', 'Modern Gradient', 'Signature: Social media', 'smgradient', 'Premium Social Media', 'A slowly moving gradient, a glowing portrait ring and glossy full-width network buttons with a shine on hover.', ['#7c3aed', '#ec4899', '#1a0b3d', '#ffffff'], F.outfit),
+    S('vcard188', 'Dark Luxury', 'Signature: Social media', 'smdark', 'Premium Social Media', 'Black and gold: a breathing gold frame, a letter-spaced serif name and hairline rows with gold icon medallions.', ['#d4af37', '#f1d98a', '#0a0a0b', '#f4efe6'], F.playfair),
+    S('vcard189', 'Creative Influencer', 'Signature: Social media', 'smcreator', 'Premium Social Media', 'A tilted portrait on a living blob, a huge highlighted name and chunky brand-coloured sticker cards in a bento grid.', ['#e8421f', '#7c3aed', '#fff7ed', '#1a1a1a'], F.syne),
+    S('vcard190', 'Glassmorphism', 'Signature: Social media', 'smglass', 'Premium Social Media', 'Drifting colour orbs behind frosted glass cards, each with a soft glow in its network colour.', ['#6366f1', '#ec4899', '#0b1020', '#ffffff'], F.manrope),
   ],
 };

@@ -29,6 +29,8 @@ const CSS_RULES = (() => {
 })();
 /** designs whose own bottom bar has a visible, labelled save button (the others get the shared Add to Contact button) */
 const OWN_SAVE_BAR = new Set(['sxsheet', 'sxclinic']);
+/** social-only pages: no save-contact button anywhere, they are not business cards (signature7.js) */
+const SOCIAL_ONLY = new Set(['smminimal', 'smgradient', 'smdark', 'smcreator', 'smglass']);
 const cssCache = new Map();
 function cssFor(layout) {
   let css = cssCache.get(layout);
@@ -43,12 +45,12 @@ const SOCIAL = {
   twitter: ['ri-twitter-fill', 'X / Twitter'], linkedin: ['ri-linkedin-fill', 'LinkedIn'], youtube: ['ri-youtube-fill', 'YouTube'],
   whatsapp: ['ri-whatsapp-line', 'WhatsApp'], tiktok: ['ri-music-2-fill', 'TikTok'], pinterest: ['ri-pinterest-fill', 'Pinterest'],
   github: ['ri-github-fill', 'GitHub'], telegram: ['ri-telegram-fill', 'Telegram'], snapchat: ['ri-snapchat-fill', 'Snapchat'],
-  reddit: ['ri-reddit-fill', 'Reddit'], dribbble: ['ri-dribbble-fill', 'Dribbble'], behance: ['ri-behance-fill', 'Behance'], discord: ['ri-discord-fill', 'Discord'],
+  threads: ['ri-at-line', 'Threads'], reddit: ['ri-reddit-fill', 'Reddit'], dribbble: ['ri-dribbble-fill', 'Dribbble'], behance: ['ri-behance-fill', 'Behance'], discord: ['ri-discord-fill', 'Discord'],
 };
 const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
 /* brand colour per network, used for the icon tile of the link-card layouts */
-const BRAND = { whatsapp: '#25d366', instagram: '#e1306c', tiktok: '#25f4ee', facebook: '#1877f2', youtube: '#ff0033', linkedin: '#0a66c2', twitter: '#1d9bf0', telegram: '#2aabee', snapchat: '#fffc00', pinterest: '#e60023', github: '#a371f7', reddit: '#ff4500', dribbble: '#ea4c89', behance: '#1769ff', discord: '#5865f2', website: '#f59e0b' };
-const SOCIAL_CTA = { whatsapp: 'Chat with us', instagram: 'Follow', tiktok: 'Videos', facebook: 'Official page', youtube: 'Watch', linkedin: 'Connect', twitter: 'Follow', telegram: 'Message', snapchat: 'Add us', pinterest: 'Ideas', github: 'Code', reddit: 'Community', dribbble: 'Portfolio', behance: 'Portfolio', discord: 'Join', website: 'Visit our website' };
+const BRAND = { whatsapp: '#25d366', instagram: '#e1306c', tiktok: '#25f4ee', facebook: '#1877f2', youtube: '#ff0033', linkedin: '#0a66c2', twitter: '#1d9bf0', telegram: '#2aabee', snapchat: '#fffc00', pinterest: '#e60023', github: '#a371f7', threads: '#101010', reddit: '#ff4500', dribbble: '#ea4c89', behance: '#1769ff', discord: '#5865f2', website: '#f59e0b' };
+const SOCIAL_CTA = { whatsapp: 'Chat with us', instagram: 'Follow', tiktok: 'Videos', facebook: 'Official page', youtube: 'Watch', linkedin: 'Connect', twitter: 'Follow', telegram: 'Message', snapchat: 'Add us', pinterest: 'Ideas', github: 'Code', threads: 'Follow', reddit: 'Community', dribbble: 'Portfolio', behance: 'Portfolio', discord: 'Join', website: 'Visit our website' };
 /** "@handle" from a profile URL (last path segment), or the host for websites */
 function handleOf(key, u) {
   try {
@@ -192,7 +194,12 @@ function render({ v, template, services = [], gallery = [], testimonials = [], p
     v.dob && [/^ri-[a-z0-9-]{2,40}$/.test(X.dob_icon || '') ? X.dob_icon : 'ri-cake-2-line', 'Birthday', v.dob, null],
     v.location && ['ri-map-pin-line', L.location, v.location, mapHref],
   ].filter(Boolean);
-  const socials = Object.entries(v.social_links || {}).filter(([k, u]) => SOCIAL[k] && u);
+  // the owner can switch a network off and put the others in their own order (extras.social_off / extras.social_order)
+  const sOff = new Set(Array.isArray(X?.social_off) ? X.social_off : []); const sOrd = Array.isArray(X?.social_order) ? X.social_order : [];
+  const rank = (k) => { const i = sOrd.indexOf(k); return i < 0 ? 1e3 : i; };
+  // only a real web address becomes a button (a bare "instagram.com/x" gets https://); anything else is left out
+  const netUrl = (u) => { const s = String(u || '').trim(); const t = /^https?:\/\//i.test(s) ? s : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) ? `https://${s}` : ''; return /^https?:\/\/[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(t) ? t : ''; };
+  const socials = Object.entries(v.social_links || {}).map(([k, u]) => [k, netUrl(u)]).filter(([k, u]) => SOCIAL[k] && u && !sOff.has(k)).sort((a, b) => rank(a[0]) - rank(b[0]));
   const hours = v.business_hours || {};
   const hasHours = DAYS.some(([d]) => hours[d]?.open);
   const media = gallery.filter((g) => ['audio', 'video', 'file'].includes(g.type) && String(g.video_url || '').startsWith('/uploads/'));
@@ -313,7 +320,7 @@ function render({ v, template, services = [], gallery = [], testimonials = [], p
   const sig = signature.ARCH[layout] ? signature.build({ layout, v, L, alias, fullName, initials, phone, wa, mapHref, socials, SOCIAL, BRAND, blocks, order, HEAD, sec, hasHours, todayHours, t12, services, gallery, testimonials, link, appName: app.app_name, install: installBtn }) : null;
   // the Add to contact button at the bottom; a design whose own bottom bar already has a labelled save button keeps that one
   const dockSaves = !!(sig && sig.dock && (sig.dock.includes('tp-dock') || (v.sticky_bar !== false && OWN_SAVE_BAR.has(layout) && sig.dock.includes(`>${L.save}<`))));
-  const addBar = dockSaves ? '' : `<a class="addbar" href="/${alias}/contact.vcf" data-save aria-label="${L.add || L.save}"><i class="ri-user-add-fill"></i>${L.add || L.save}</a>`;
+  const addBar = dockSaves || SOCIAL_ONLY.has(layout) ? '' : `<a class="addbar" href="/${alias}/contact.vcf" data-save aria-label="${L.add || L.save}"><i class="ri-user-add-fill"></i>${L.add || L.save}</a>`;
 
 
   // one Add to contact button only: the sticky one; the copy inside the page is dropped
@@ -506,4 +513,4 @@ function manifest(v, app) {
   };
 }
 
-module.exports = { themeOf, cssFor, BASE_CSS, render, renderSubPage, renderLocked, renderUnavailable, manifest, vcardFile, vcardCsp, SOCIAL, DAYS };
+module.exports = { SOCIAL_ONLY, themeOf, cssFor, BASE_CSS, render, renderSubPage, renderLocked, renderUnavailable, manifest, vcardFile, vcardCsp, SOCIAL, DAYS };
