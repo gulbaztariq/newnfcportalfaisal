@@ -1,4 +1,4 @@
-/* Admin: translation manager for the texts visitors see on vCards (buttons, section titles, form labels), per language. */
+/* Admin: translation manager for the texts visitors see on profiles (buttons, section titles, form labels), per language. */
 import { useEffect, useMemo, useState } from 'react';
 import { Languages as LangIcon, Save, RotateCcw } from 'lucide-react';
 import api from '@/lib/api';
@@ -23,7 +23,7 @@ export function Translations() {
   const current = d?.languages.find((l) => l.code === lang);
   return (
     <>
-      <PageHeader title="Translations" description="Change the wording visitors see on vCards, for each language. Leave a box empty to keep the standard text. The admin and user panels themselves stay in English.">
+      <PageHeader title="Translations" description="Change the wording visitors see on profiles, for each language. Leave a box empty to keep the standard text. The admin and user panels themselves stay in English.">
         <Button onClick={save} loading={saving} disabled={!dirty}><Save />Save translations</Button>
       </PageHeader>
       <Card>

@@ -95,7 +95,7 @@ api.get('/blogs/:slug', wrap(async (req, res) => {
   res.json({ data: b });
 }));
 
-/* business directory (vCards + WhatsApp stores that opted in): Recent / Popular / Trending / All, type filter, 12 per page */
+/* business directory (Profiles + WhatsApp stores that opted in): Recent / Popular / Trending / All, type filter, 12 per page */
 const DIR_PER_PAGE = 12;
 api.get('/directory', wrap(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -118,7 +118,7 @@ api.get('/directory', wrap(async (req, res) => {
   const items = [
     ...vcards.map((v) => ({
       type: 'vcard', id: v.id, name: [v.first_name, v.last_name].filter(Boolean).join(' ') || v.name, url: `/${v.url_alias}`, tagline: [v.occupation, v.company].filter(Boolean).join(' · '),
-      description: String(v.description || '').slice(0, 140), location: v.location, cover: v.cover_image, avatar: v.profile_image, verified: v.is_verified, label: v.template?.profession || 'vCard', color: v.theme?.primary || null,
+      description: String(v.description || '').slice(0, 140), location: v.location, cover: v.cover_image, avatar: v.profile_image, verified: v.is_verified, label: v.template?.profession || 'Profile', color: v.theme?.primary || null,
       views: v.views || 0, trend: trend.get(v.id) || 0, date: v.get('created_at'),
     })),
     ...stores.map((st) => ({ type: 'store', id: st.id, name: st.name, url: `/s/${st.url_alias}`, tagline: st.slogan, location: st.address, cover: st.cover_image, avatar: st.logo, label: 'WhatsApp store', views: st.views || 0, trend: 0, date: st.get('created_at') })),
@@ -152,7 +152,7 @@ api.post('/subscribe', formLimiter, wrap(async (req, res) => {
   res.json({ message: 'You are subscribed to our newsletter.' });
 }));
 
-/* ------------------------------------------------------- vCard public API */
+/* ------------------------------------------------------- profile public API */
 /** the owner asked visitors to accept the card's terms before sending a form */
 function needsTerms(v, body) {
   if (v.extras?.terms_checkbox && (v.terms_conditions || v.privacy_policy) && body.message !== 'Downloaded the contact card' && !['1', 'true', 'on', true].includes(body.accept_terms)) fail(422, 'Please accept the terms first', { accept_terms: 'Please accept the terms first' });
@@ -270,7 +270,7 @@ api.post('/stores/:alias/subscribe', formLimiter, wrap(async (req, res) => {
   res.status(201).json({ message: 'Thank you for subscribing!' });
 }));
 
-/* ------------------------------------------- buy a product on a vCard */
+/* ------------------------------------------- buy a product on a profile */
 api.post('/vcards/:alias/orders', orderLimiter, wrap(async (req, res) => {
   const v = await liveVcard(req.params.alias);
   validate(req.body, { product_id: 'required|integer', customer_name: 'required|max:120', customer_email: 'email|max:191', customer_phone: 'phone', customer_address: 'max:500', notes: 'max:1000', quantity: 'integer|minv:1|maxv:99', method: 'required' },
@@ -325,7 +325,7 @@ api.post('/stores/:alias/orders', orderLimiter, wrap(async (req, res) => {
   res.status(201).json({ message: 'Order created', order_number: order.order_number, whatsapp_url: `https://wa.me/${`${st.region_code || ''}${st.whatsapp_number}`.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` });
 }));
 
-/* ======================================================= vCard pages */
+/* ======================================================= profile pages */
 /* the demo people shown on template previews (the picker clients choose from): Pakistani names, cities, numbers and businesses.
    Each template shows one of them, always the same one, so the gallery looks varied. */
 const DEMO_PEOPLE = [
@@ -464,7 +464,7 @@ pages.get('/c/:alias', wrap(async (req, res, next) => {
   res.type('html').send(/<html[\s>]/i.test(html) ? html : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`);
 }));
 
-/* custom domains: an approved domain serves its vCard at "/" */
+/* custom domains: an approved domain serves its profile at "/" */
 const appHost = new URL(appUrl).hostname;
 async function customDomain(req, res, next) {
   const host = String(req.hostname || '').toLowerCase();

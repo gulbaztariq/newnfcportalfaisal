@@ -1,5 +1,5 @@
 /*
- * A user's own settings: display preferences, their payment gateways (so visitors pay them directly for vCard products and
+ * A user's own settings: display preferences, their payment gateways (so visitors pay them directly for profile products and
  * paid appointments) and their own mail server. Secret values are sealed with AES-256-GCM and are write-only for the browser.
  */
 const crypto = require('crypto');

@@ -1,5 +1,5 @@
 /*
- * Email signatures: email-safe HTML (tables + inline styles, no scripts, no SVG, no web fonts) built from a vCard.
+ * Email signatures: email-safe HTML (tables + inline styles, no scripts, no SVG, no web fonts) built from a profile.
  * Every link carries campaign tags, so clicks from signatures show up under Analytics > Campaigns as "email-signature".
  */
 const qrstyle = require('./qrstyle');

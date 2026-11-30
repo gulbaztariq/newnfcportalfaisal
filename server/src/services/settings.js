@@ -19,7 +19,7 @@ const DEFAULTS = {
   // front CMS
   front_theme: '1', banner_enable: '1', banner_title: 'Create your Digital Business Card',
   banner_description: 'Share your contact details with a tap, a scan or a link.', banner_url: '/register', banner_button: 'Get Started',
-  home_title: 'Digital Business Cards for Everyone', home_sub_text: 'Build a beautiful vCard in minutes and share it with an NFC card, QR code or link.',
+  home_title: 'Digital Business Cards for Everyone', home_sub_text: 'Build a beautiful profile in minutes and share it with an NFC card, QR code or link.',
   home_image: '', mobile_app_play_store_url: '', mobile_app_app_store_url: '',
   facebook_url: '', twitter_url: '', instagram_url: '', linkedin_url: '',
   // legal
@@ -76,7 +76,7 @@ const DEFAULTS = {
   invoice_due_days: '7', invoice_auto_orders: '1', invoice_auto_subscriptions: '1',
   // security
   login_otp_enable: '1', enforce_2fa_staff: '1', require_totp_staff: '1', require_totp_company: '1', max_login_attempts: '5', lockout_minutes: '15',
-  // default vCard for new users
+  // default profile for new users
   default_vcard_enable: '1', default_vcard_template: 'vcard1',
 };
 const SECRET_KEYS = ['stripe_secret', 'paypal_secret', 'razorpay_secret', 'flutterwave_secret', 'paystack_secret', 'phonepe_salt_key',

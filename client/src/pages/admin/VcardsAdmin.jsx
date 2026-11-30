@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { fmtDate } from '@/lib/format';
 import { PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Switch, Badge, UserCell, EmptyState, Skeleton, Card, Segmented, Dialog, Button, Field, Input, Select, useList, run, confirm } from '@/components/ui';
 
-/** Live, scaled preview of a template or vCard */
+/** Live, scaled preview of a template or profile */
 export function Preview({ src, title, scale = 0.62, className }) {
   const [loaded, setLoaded] = useState(false);
   return (
@@ -29,7 +29,7 @@ export function Templates() {
   const shown = (rows || []).filter((t) => (!q || `${t.name} ${t.profession}`.toLowerCase().includes(q.toLowerCase())) && (filter === 'all' || (filter === 'on' ? t.status : !t.status)));
   return (
     <>
-      <PageHeader title="vCard Templates" description="Every template is fully customisable by users: colours, fonts and sections.">
+      <PageHeader title="Profile Templates" description="Every template is fully customisable by users: colours, fonts and sections.">
         <Segmented id="tf" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'on', label: 'Enabled' }, { value: 'off', label: 'Disabled' }]} />
         <SearchInput value={q} onChange={setQ} placeholder="Search profession..." />
       </PageHeader>
@@ -79,23 +79,23 @@ export function Vcards() {
   const openAdd = () => { setAddForm({ user_id: '', name: '', template_id: '' }); setAdding(true); if (!users.length) api.get('/admin/users', { params: { per_page: 100, role: 'user' } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${u.first_name} ${u.last_name} (${u.email})` })))); };
   const addCard = async () => { setBusy(true); try { await run(api.post('/admin/vcards', addForm)); setAdding(false); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   const removeMany = async () => {
-    if (!(await confirm({ title: `Delete ${selected.length} vCards?`, description: 'Their public links stop working immediately.' }))) return;
+    if (!(await confirm({ title: `Delete ${selected.length} profiles?`, description: 'Their public links stop working immediately.' }))) return;
     await run(api.post('/admin/vcards/bulk-delete', { ids: selected })).catch(() => {}); setSelected([]); list.reload();
   };
   const openClone = (v) => { setCloning(v); setCloneTo(v.user?.id || ''); if (!users.length) api.get('/admin/users', { params: { per_page: 100 } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${u.first_name} ${u.last_name} (${u.email})` })))); };
   const clone = async () => { setBusy(true); try { await run(api.post(`/admin/vcards/${cloning.id}/clone`, { user_id: cloneTo })); setCloning(null); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   return (
     <>
-      <PageHeader title="vCards" description="Every digital card created on the platform."><Button onClick={openAdd}><Plus />Add vCard</Button></PageHeader>
-      <TableCard title="All vCards" list={list} toolbar={<>
+      <PageHeader title="Profiles" description="Every digital card created on the platform."><Button onClick={openAdd}><Plus />Add Profile</Button></PageHeader>
+      <TableCard title="All Profiles" list={list} toolbar={<>
         {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
         <FilterSelect value={list.params.template_id} onChange={(v) => list.set({ template_id: v })} placeholder="All templates" options={templates.map((t) => ({ value: t.id, label: t.name }))} />
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={[{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }]} />
-        <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search vCards..." />
+        <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search profiles..." />
       </>}>
-        <DataTable loading={list.loading} rows={list.rows} selected={selected} onSelect={setSelected} empty={<EmptyState icon={IdCard} title="No vCards yet" />} columns={[
+        <DataTable loading={list.loading} rows={list.rows} selected={selected} onSelect={setSelected} empty={<EmptyState icon={IdCard} title="No profiles yet" />} columns={[
           {
-            key: 'name', label: 'vCard', render: (v) => (
+            key: 'name', label: 'Profile', render: (v) => (
               <div className="flex items-center gap-3">
                 {v.profile_image ? <img src={v.profile_image} alt="" className="size-10 rounded-xl object-cover" /> : <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary"><IdCard className="size-4.5" /></span>}
                 <div><p className="flex items-center gap-1 font-medium">{v.name}{v.is_verified && <BadgeCheck className="size-4 text-primary" />}</p><a href={url(v)} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">/{v.url_alias}</a></div>
@@ -122,7 +122,7 @@ export function Vcards() {
           },
         ]} />
       </TableCard>
-      <Dialog open={adding} onOpenChange={setAdding} size="sm" icon={Plus} title="Add a vCard" description="Creates a new card and assigns it to a user. The card link is generated automatically and cannot be changed later. One user can own many cards under one login."
+      <Dialog open={adding} onOpenChange={setAdding} size="sm" icon={Plus} title="Add a profile" description="Creates a new card and assigns it to a user. The card link is generated automatically and cannot be changed later. One user can own many cards under one login."
         footer={<><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button onClick={addCard} loading={busy} disabled={!addForm.user_id}>Create and assign</Button></>}>
         <div className="grid gap-4">
           <Field label="Assign to" required><Select value={addForm.user_id} onChange={(x) => setAddForm((f) => ({ ...f, user_id: x }))} options={users} placeholder="Choose a user" /></Field>
@@ -131,7 +131,7 @@ export function Vcards() {
         </div>
       </Dialog>
       <Dialog open={!!cloning} onOpenChange={(o) => !o && setCloning(null)} size="sm" icon={CopyPlus} title={`Clone ${cloning?.name || ''}`} description="Creates a copy with all sections. Pick who should own the copy."
-        footer={<><Button variant="outline" onClick={() => setCloning(null)}>Cancel</Button><Button onClick={clone} loading={busy}>Clone vCard</Button></>}>
+        footer={<><Button variant="outline" onClick={() => setCloning(null)}>Cancel</Button><Button onClick={clone} loading={busy}>Clone Profile</Button></>}>
         <Field label="Owner"><Select value={cloneTo} onChange={setCloneTo} options={users.length ? users : cloning?.user ? [{ value: cloning.user.id, label: `${cloning.user.first_name} ${cloning.user.last_name}` }] : []} /></Field>
       </Dialog>
     </>

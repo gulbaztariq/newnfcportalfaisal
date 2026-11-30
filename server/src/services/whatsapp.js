@@ -1,7 +1,7 @@
 /*
  * WhatsApp lead capture (Meta WhatsApp Business Cloud API).
  * Each number is a "line" (Admin > WhatsApp leads). Meta posts incoming messages to /webhooks/whatsapp; every new sender
- * becomes a lead (a vCard enquiry tagged "WhatsApp") on the card the line points to. More messages from the same person
+ * becomes a lead (a profile enquiry tagged "WhatsApp") on the card the line points to. More messages from the same person
  * on the same number are added to that lead instead of creating duplicates.
  */
 const crypto = require('crypto');

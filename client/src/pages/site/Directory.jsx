@@ -8,7 +8,7 @@ import { Spinner, Aurora, EmptyState, Stagger, StaggerItem } from '@/components/
 import { Navbar, Footer, ScrollProgress, SiteExtras, useSiteTheme } from './SiteChrome';
 
 const SORTS = [['recent', 'Recent', Clock], ['popular', 'Popular', Flame], ['trending', 'Trending', TrendingUp], ['all', 'All', LayoutGrid]];
-const TYPES = [['all', 'All types'], ['vcard', 'vCards'], ['store', 'WhatsApp stores']];
+const TYPES = [['all', 'All types'], ['vcard', 'Profiles'], ['store', 'WhatsApp stores']];
 const initials = (n) => (n || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 

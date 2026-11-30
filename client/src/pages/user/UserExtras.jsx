@@ -18,7 +18,7 @@ import ExportMenu from '@/components/ExportMenu';
 
 export { ExportMenu };
 
-/* ------------------------------------------------------ vCard analytics */
+/* ------------------------------------------------------ profile analytics */
 export function VcardAnalytics() {
   const { id } = useParams();
   const [days, setDays] = useState('30');
@@ -75,16 +75,16 @@ export function Appointments() {
   const remove = async (a) => { if (await confirm({ title: 'Delete this appointment?' })) { await run(api.delete(`/user/appointments/${a.id}`)).catch(() => {}); list.reload(); } };
   return (
     <>
-      <PageHeader title="Appointments" description="Bookings made from your vCards. Customers are e-mailed when you confirm or cancel.">
+      <PageHeader title="Appointments" description="Bookings made from your profiles. Customers are e-mailed when you confirm or cancel.">
         <Segmented id="av" value={view} onChange={setView} options={[{ value: 'list', label: 'List', icon: List }, { value: 'calendar', label: 'Calendar', icon: CalendarDays }]} />
         <ExportMenu what="appointments" />
       </PageHeader>
       {view === 'calendar' ? <ApptCalendar /> : (
         <TableCard title="All appointments" list={list} toolbar={<FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={APPT_STATUS.map(([value, label]) => ({ value, label }))} />}>
-          <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={CalendarClock} title="No appointments yet" description="Enable appointments in your vCard editor to start taking bookings." />} columns={[
+          <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={CalendarClock} title="No appointments yet" description="Enable appointments in your profile editor to start taking bookings." />} columns={[
             { key: 'when', label: 'When', render: (a) => <div><p className="font-medium">{fmtDate(a.date)}</p><p className="text-xs text-muted-foreground">{a.from_time} - {a.to_time}</p></div> },
             { key: 'who', label: 'Customer', render: (a) => <div><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.email || a.phone}</p></div> },
-            { key: 'card', label: 'vCard', render: (a) => <div><Badge tone="outline">{a.vcard?.name}</Badge>{a.service_name && <p className="mt-1 text-xs text-muted-foreground">{a.service_name}</p>}</div> },
+            { key: 'card', label: 'Profile', render: (a) => <div><Badge tone="outline">{a.vcard?.name}</Badge>{a.service_name && <p className="mt-1 text-xs text-muted-foreground">{a.service_name}</p>}</div> },
             { key: 'notes', label: 'Notes', className: 'whitespace-normal', render: (a) => <p className="max-w-xs text-sm text-muted-foreground">{a.notes || '-'}</p> },
             { key: 'status', label: 'Status', render: (a) => <StatusBadge value={a.status === 'confirmed' || a.status === 'completed' ? 'approved' : a.status}>{a.status[0].toUpperCase() + a.status.slice(1)}</StatusBadge> },
             {
@@ -153,9 +153,9 @@ export function Subscribers() {
     <>
       <PageHeader title="Subscribers" description="People who joined the newsletter popup on your cards."><ExportMenu what="subscribers" /></PageHeader>
       <TableCard title="Newsletter subscribers" list={list}>
-        <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={MailCheck} title="No subscribers yet" description="Turn on the newsletter popup in your vCard's Advanced settings." />} columns={[
+        <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={MailCheck} title="No subscribers yet" description="Turn on the newsletter popup in your profile's Advanced settings." />} columns={[
           { key: 'email', label: 'E-mail', render: (s) => <a href={`mailto:${s.email}`} className="font-medium hover:text-primary">{s.email}</a> },
-          { key: 'card', label: 'vCard', render: (s) => <Badge tone="outline">{s.vcard?.name}</Badge> },
+          { key: 'card', label: 'Profile', render: (s) => <Badge tone="outline">{s.vcard?.name}</Badge> },
           { key: 'date', label: 'Subscribed', render: (s) => <span className="text-muted-foreground">{fmtDateTime(s.created_at)}</span> },
           { key: '_a', label: '', className: 'text-right', render: (s) => <Actions><Action icon={Trash2} label="Remove" tone="danger" onClick={() => remove(s)} /></Actions> },
         ]} />
@@ -234,7 +234,7 @@ export function VirtualBackground() {
         <Card className="h-fit">
           <CardHeader icon={MonitorPlay} title="Design" />
           <CardBody className="space-y-4">
-            <Field label="vCard"><Select value={sel} onChange={setSel} options={vcards.map((x) => ({ value: String(x.id), label: x.name }))} /></Field>
+            <Field label="Profile"><Select value={sel} onChange={setSel} options={vcards.map((x) => ({ value: String(x.id), label: x.name }))} /></Field>
             <Field label="Style">
               <div className="grid grid-cols-2 gap-2">{BG_STYLES.map(([k, l]) => <button key={k} type="button" onClick={() => setStyle(k)} className={cn('cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-medium transition', style === k ? 'border-primary bg-primary-soft text-primary' : 'border-border hover:border-primary/40')}>{l}</button>)}</div>
             </Field>

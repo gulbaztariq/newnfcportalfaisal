@@ -154,7 +154,7 @@ r.post('/vcards', wrap(async (req, res) => {
     theme: tpl.defaults || {}, sections: { contact: true, social: true, services: true, gallery: true, testimonials: true, hours: true, qr: true, enquiry: true },
   });
   await require('../../services/shortlinks').forVcard(v);
-  res.status(201).json({ data: v, message: `vCard created and assigned to ${fullName}` });
+  res.status(201).json({ data: v, message: `Profile created and assigned to ${fullName}` });
 }));
 r.patch('/vcards/:id', wrap(async (req, res) => {
   const v = await M.Vcard.findByPk(req.params.id);
@@ -163,7 +163,7 @@ r.patch('/vcards/:id', wrap(async (req, res) => {
   if (req.body.is_verified !== undefined) data.is_verified = toBool(req.body.is_verified);
   if (req.body.status !== undefined) data.status = toBool(req.body.status);
   await v.update(data);
-  res.json({ message: 'vCard updated' });
+  res.json({ message: 'Profile updated' });
 }));
 r.delete('/vcards/:id', wrap(async (req, res) => {
   const v = await M.Vcard.findByPk(req.params.id);
@@ -464,7 +464,7 @@ r.put('/settings', settingsUpload, wrap(async (req, res) => {
 }));
 
 /* ================================================ extra admin tools */
-// bulk delete users / vCards
+// bulk delete users / profiles
 r.post('/users/bulk-delete', wrap(async (req, res) => {
   const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter(Boolean);
   if (!ids.length) fail(422, 'Select at least one user');
@@ -477,7 +477,7 @@ r.post('/users/bulk-delete', wrap(async (req, res) => {
 }));
 r.post('/vcards/bulk-delete', wrap(async (req, res) => {
   const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter(Boolean);
-  if (!ids.length) fail(422, 'Select at least one vCard');
+  if (!ids.length) fail(422, 'Select at least one profile');
   const n = await M.Vcard.destroy({ where: { id: ids } });
   res.json({ message: `${n} vCard(s) deleted` });
 }));
@@ -489,7 +489,7 @@ r.post('/users/:id/resend-verification', wrap(async (req, res) => {
   res.json({ message: 'Verification e-mail sent' });
 }));
 
-// clone a vCard (optionally to another user)
+// clone a profile (optionally to another user)
 r.post('/vcards/:id/clone', wrap(async (req, res) => {
   const v = await M.Vcard.findByPk(req.params.id);
   if (!v) fail(404, 'Not found');
@@ -501,7 +501,7 @@ r.post('/vcards/:id/clone', wrap(async (req, res) => {
   for (const Model of [M.VcardService, M.VcardTestimonial, M.VcardProduct, M.VcardGallery, M.VcardBlog, M.VcardPage]) {
     for (const it of await Model.findAll({ where: { vcard_id: v.id }, raw: true })) { delete it.id; await Model.create({ ...it, vcard_id: copy.id }); }
   }
-  res.status(201).json({ data: copy, message: `vCard cloned to ${target.first_name} ${target.last_name}` });
+  res.status(201).json({ data: copy, message: `Profile cloned to ${target.first_name} ${target.last_name}` });
 }));
 
 // custom domain requests

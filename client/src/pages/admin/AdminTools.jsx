@@ -15,7 +15,7 @@ import {
   EmptyState, Card, CardBody, UserCell, Skeleton, Tip, useList, useForm, run, confirm,
 } from '@/components/ui';
 
-const TARGETS = { url: 'Any URL', vcard: 'vCard', store: 'WhatsApp store', unassigned: 'Not activated' };
+const TARGETS = { url: 'Any URL', vcard: 'Profile', store: 'WhatsApp store', unassigned: 'Not activated' };
 
 export function ShortLinks() {
   const [params] = useSearchParams();
@@ -83,9 +83,9 @@ function LinkForm({ link, onClose, onSaved }) {
     <Dialog open onOpenChange={(o) => !o && onClose()} icon={Link2} title={link.id ? 'Change destination' : 'New dynamic link'} description={link.id ? link.short_url : 'The printed QR / written NFC keeps working when you change the destination later.'}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></>}>
       <div className="space-y-4">
-        <Field label="Opens" error={form.errors.target_type}><Segmented id="tt" value={v.target_type} onChange={(x) => form.set('target_type', x)} options={[{ value: 'vcard', label: 'A vCard' }, { value: 'url', label: 'Any URL' }]} /></Field>
+        <Field label="Opens" error={form.errors.target_type}><Segmented id="tt" value={v.target_type} onChange={(x) => form.set('target_type', x)} options={[{ value: 'vcard', label: 'A profile' }, { value: 'url', label: 'Any URL' }]} /></Field>
         {v.target_type === 'url' && <Field label="Destination URL" error={form.errors.target_url}><Input {...form.input('target_url')} placeholder="https://g.page/r/... (Google review), instagram.com/..." /></Field>}
-        {v.target_type === 'vcard' && <Field label="vCard" error={form.errors.vcard_id}><Select value={v.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((c) => ({ value: c.id, label: `${c.name} · /${c.url_alias}` }))} placeholder="Choose a vCard" /></Field>}
+        {v.target_type === 'vcard' && <Field label="Profile" error={form.errors.vcard_id}><Select value={v.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((c) => ({ value: c.id, label: `${c.name} · /${c.url_alias}` }))} placeholder="Choose a profile" /></Field>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Title"><Input {...form.input('title')} /></Field>
           <Field label="Custom code" hint="Letters, numbers, - or _" error={form.errors.code}><Input {...form.input('code')} placeholder="auto" /></Field>

@@ -29,7 +29,7 @@ const TAG_TYPES = ['contact_tag', 'airport_tag'];
 const NO_SHIP = ['digital', 'renewal', 'upgrade'];
 const PLAN_CHANGE = ['renewal', 'upgrade']; // an existing customer's plan changes: nothing is delivered
 const SOCIAL_KIND = { social_static: 'static', social_dynamic: 'dynamic', social_profile: 'profile' };
-const LINK_KINDS = [{ value: 'vcard', label: 'Business card (vCard)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }];
+const LINK_KINDS = [{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }];
 const afterDisc = (price, t, v) => Math.max(0, t === 'percent' ? price * (1 - Math.min(100, Number(v) || 0) / 100) : t === 'fixed' ? price - (Number(v) || 0) : price);
 let lineId = 0;
 const newLink = () => ({ on: false, users: [] });

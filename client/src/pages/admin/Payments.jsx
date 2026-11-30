@@ -220,7 +220,7 @@ export function NfcOrders() {
           <div className="grid gap-4 md:grid-cols-2">
             <Detail rows={[['Name', view.name], ['Designation', view.designation], ['Company', view.company_name], ['E-mail', view.email], ['Phone', `${view.region_code ? `+${view.region_code} ` : ''}${view.phone}`], ['Address', view.address]]} />
             <div className="space-y-4">
-              <Detail rows={[['Card', view.nfc_card?.name], ['Quantity', `${view.quantity} x ${money(view.unit_price)}`], ['Total', money(view.amount)], ['Payment', label(view.payment_type)], ['vCard', view.vcard && `/${view.vcard.url_alias}`]]} />
+              <Detail rows={[['Card', view.nfc_card?.name], ['Quantity', `${view.quantity} x ${money(view.unit_price)}`], ['Total', money(view.amount)], ['Payment', label(view.payment_type)], ['Profile', view.vcard && `/${view.vcard.url_alias}`]]} />
               {view.logo && <img src={view.logo} alt="Logo" className="max-h-32 rounded-2xl border border-border" />}
             </div>
           </div>

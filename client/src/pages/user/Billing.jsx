@@ -89,7 +89,7 @@ export function UserPlans() {
                 {Number(p.tax_rate) > 0 && <p className="mt-1 text-xs text-muted-foreground">+ {p.tax_name || 'tax'} {Number(p.tax_rate)}%</p>}
                 {p.custom_duration_days && <p className="mt-1 text-xs text-muted-foreground">Valid for {formatDays(p.custom_duration_days)}</p>}
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> vCards</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> Profiles</li>
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>
                   {Object.entries(FEATURE_LABELS).slice(0, 12).map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
@@ -215,8 +215,8 @@ export function UserNfcOrders() {
   };
   return (
     <>
-      <PageHeader title="NFC card orders" description="Order physical NFC cards that open your vCard with a tap." />
-      {!vcards.length && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Nfc className="size-5 text-warning" /><span className="flex-1">Create a vCard first. The NFC card will open it when tapped.</span><ButtonLink as={Link} to="/user/vcards/create" size="sm"><Plus />Create vCard</ButtonLink></div>}
+      <PageHeader title="NFC card orders" description="Order physical NFC cards that open your profile with a tap." />
+      {!vcards.length && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Nfc className="size-5 text-warning" /><span className="flex-1">Create a profile first. The NFC card will open it when tapped.</span><ButtonLink as={Link} to="/user/vcards/create" size="sm"><Plus />Create Profile</ButtonLink></div>}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((c, i) => (
           <motion.div key={c.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
@@ -243,7 +243,7 @@ export function UserNfcOrders() {
           <DataTable loading={!orders} rows={orders || []} empty={<EmptyState icon={Package} title="No orders yet" />} columns={[
             { key: 'no', label: 'Order', render: (o) => <div><p className="font-mono text-xs font-semibold text-primary">{o.order_number}</p><p className="text-xs text-muted-foreground">{fmtDate(o.created_at)}</p></div> },
             { key: 'card', label: 'Card', render: (o) => o.nfc_card?.name },
-            { key: 'vc', label: 'vCard', render: (o) => o.vcard?.name },
+            { key: 'vc', label: 'Profile', render: (o) => o.vcard?.name },
             { key: 'q', label: 'Qty', render: (o) => o.quantity },
             { key: 'amt', label: 'Amount', render: (o) => <span className="font-semibold">{money(o.amount)}</span> },
             { key: 'pay', label: 'Payment', render: (o) => <StatusBadge value={o.payment_status} /> },
@@ -255,7 +255,7 @@ export function UserNfcOrders() {
       <Dialog open={!!card} onOpenChange={(o) => !o && setCard(null)} size="lg" icon={Nfc} title={card ? `Order ${card.name}` : ''} description="Details printed on the card and where to ship it."
         footer={<><div className="mr-auto"><p className="text-xs text-muted-foreground">Total</p><p className="font-display text-xl font-bold">{money((card?.price || 0) * qty)}</p></div><Button variant="outline" onClick={() => setCard(null)}>Cancel</Button><Button onClick={submit} loading={busy}>Place order</Button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Linked vCard" required><Select value={form.values.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((v) => ({ value: v.id, label: `${v.name} (/${v.url_alias})` }))} /></Field>
+          <Field label="Linked Profile" required><Select value={form.values.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((v) => ({ value: v.id, label: `${v.name} (/${v.url_alias})` }))} /></Field>
           <Field label="Quantity">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => form.set('quantity', Math.max(1, qty - 1))} aria-label="Less"><Minus /></Button>

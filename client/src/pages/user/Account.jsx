@@ -1,4 +1,4 @@
-/* User: Settings (preferences, getting paid, own e-mail, storage, delete account) and the orders placed on their vCards. */
+/* User: Settings (preferences, getting paid, own e-mail, storage, delete account) and the orders placed on their profiles. */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CreditCard, Mail, HardDrive, Trash2, SlidersHorizontal, ShoppingBag, FileDown, Check, X, Truck, Banknote, Send, ShieldAlert } from 'lucide-react';
@@ -146,7 +146,7 @@ function DeleteAccount() {
   const [busy, setBusy] = useState(false);
   const go = async () => {
     if (text.trim().toLowerCase() !== String(user.email).toLowerCase()) { setErr('Type your e-mail address exactly to confirm'); return; }
-    if (!(await confirm({ title: 'Delete your account for good?', description: 'Your vCards, stores, leads and orders are removed and your card links stop working. This cannot be undone.', confirmText: 'Delete my account', tone: 'danger' }))) return;
+    if (!(await confirm({ title: 'Delete your account for good?', description: 'Your Profiles, stores, leads and orders are removed and your card links stop working. This cannot be undone.', confirmText: 'Delete my account', tone: 'danger' }))) return;
     setBusy(true);
     try { await run(api.delete('/user/account', { data: { confirm: text } })); setUser?.(null); navigate('/login'); window.location.reload(); } catch (e) { setErr(e.errors?.confirm || e.message); } finally { setBusy(false); }
   };
@@ -154,7 +154,7 @@ function DeleteAccount() {
     <Card>
       <CardHeader icon={ShieldAlert} title="Delete account" description="Permanently remove your account and everything in it" />
       <CardBody className="grid gap-4">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground"><li>All your vCards, WhatsApp stores, enquiries, appointments and orders are deleted.</li><li>Your card links and QR codes stop working at once.</li><li>An active plan is not refunded.</li></ul>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground"><li>All your profiles, WhatsApp stores, enquiries, appointments and orders are deleted.</li><li>Your card links and QR codes stop working at once.</li><li>An active plan is not refunded.</li></ul>
         <Field label={`Type ${user?.email} to confirm`} error={err}><Input value={text} onChange={(e) => { setText(e.target.value); setErr(''); }} autoComplete="off" placeholder={user?.email} /></Field>
         <div><Button variant="danger" onClick={go} loading={busy} disabled={!text.trim()}><Trash2 />Delete my account</Button></div>
       </CardBody>
@@ -181,7 +181,7 @@ export function ProductOrders() {
   const remove = async (o) => { if (await confirm({ title: `Delete order ${o.order_number}?` })) { await run(api.delete(`/user/product-orders/${o.id}`)).catch(() => {}); list.reload(); } };
   return (
     <>
-      <PageHeader title="Product orders" description="Products and paid appointments that visitors ordered on your vCards. Set up how you get paid in Settings." />
+      <PageHeader title="Product orders" description="Products and paid appointments that visitors ordered on your profiles. Set up how you get paid in Settings." />
       <TableCard title="Orders" list={list} toolbar={<>
         <FilterSelect value={list.params.kind} onChange={(v) => list.set({ kind: v })} placeholder="Products and appointments" options={[{ value: 'product', label: 'Products' }, { value: 'appointment', label: 'Appointments' }]} />
         <FilterSelect value={list.params.payment_status} onChange={(v) => list.set({ payment_status: v })} placeholder="Any payment" options={[{ value: 'paid', label: 'Paid' }, { value: 'pending', label: 'Not paid yet' }, { value: 'failed', label: 'Failed' }]} />

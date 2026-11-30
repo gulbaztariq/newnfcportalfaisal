@@ -1,4 +1,4 @@
-/* Extra vCard editor tabs: media & embeds, payment links, legal pages, QR code, appointments, products, blog, custom pages, advanced */
+/* Extra Profile editor tabs: media & embeds, payment links, legal pages, QR code, appointments, products, blog, custom pages, advanced */
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -480,7 +480,7 @@ export function AdvancedExtras({ v, form, locked, data }) {
             <Field label="Week starts on"><Select value={v.week_format || 'mon'} onChange={(x) => form.set('week_format', x)} options={[{ value: 'mon', label: 'Monday' }, { value: 'sun', label: 'Sunday' }]} /></Field>
           </div>
           <SwitchRow id="sticky" title="Sticky quick-action bar" description="Floating call / WhatsApp / save buttons at the bottom" checked={v.sticky_bar !== false} onChange={(x) => form.set('sticky_bar', x)} />
-          <SwitchRow id="ask" title="Ask for details before saving the contact" description="Visitors leave their name before downloading your vCard file - you get them as leads" checked={!!v.ask_before_contact} onChange={(x) => form.set('ask_before_contact', x)} />
+          <SwitchRow id="ask" title="Ask for details before saving the contact" description="Visitors leave their name before downloading your contact file - you get them as leads" checked={!!v.ask_before_contact} onChange={(x) => form.set('ask_before_contact', x)} />
           <SwitchRow id="att" title="Allow attachments in enquiries" description="Visitors can attach an image or PDF (max 5 MB)" checked={!!v.enquiry_attachment} onChange={(x) => form.set('enquiry_attachment', x)} />
           <CardExtras v={v} form={form} />
           <SwitchRow id="nl" title="Newsletter popup" description={locked('newsletter') ? 'Not included in your plan' : 'Collect e-mail subscribers with a friendly popup'} checked={!!v.newsletter_popup} disabled={locked('newsletter')} onChange={(x) => form.set('newsletter_popup', x)} />

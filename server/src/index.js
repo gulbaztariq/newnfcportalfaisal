@@ -131,7 +131,7 @@ app.use((req, res, next) => {
 });
 if (fs.existsSync(config.clientDist)) app.use(express.static(config.clientDist, { index: false, maxAge: config.isProd ? '30d' : 0 }));
 
-/* ---------------------------------------------------- landing and vCards */
+/* ---------------------------------------------------- landing and profiles */
 app.use(require('./routes/public').pages);
 
 /* ---------------------------------------------------------------- errors */

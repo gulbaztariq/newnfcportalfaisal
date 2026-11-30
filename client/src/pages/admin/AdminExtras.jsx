@@ -10,7 +10,7 @@ import {
 
 const DOMAIN_TONE = { pending: 'warning', approved: 'success', rejected: 'danger' };
 
-/** Custom domains requested by users for their vCards */
+/** Custom domains requested by users for their profiles */
 export function CustomDomains() {
   const [status, setStatus] = useState('');
   const [data, setData] = useState(null);
@@ -20,7 +20,7 @@ export function CustomDomains() {
   const copy = (t) => { navigator.clipboard?.writeText(t); toast.success('Copied'); };
   return (
     <>
-      <PageHeader title="Custom Domains" description="Users can point their own domain at a vCard. Approve a domain once its DNS is set up.">
+      <PageHeader title="Custom Domains" description="Users can point their own domain at a profile. Approve a domain once its DNS is set up.">
         <ButtonLink href="/api/admin/custom-domains/guide" variant="outline">Download setup guide (PDF)</ButtonLink>
         <Segmented id="cds" value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, { value: 'pending', label: 'Pending' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }]} />
       </PageHeader>
@@ -32,10 +32,10 @@ export function CustomDomains() {
         </CardBody></Card>
       )}
       <TableCard title="Domain requests">
-        <DataTable loading={!data} rows={data?.data || []} empty={<EmptyState icon={Link2} title="No custom domains" description="Requests appear here when users add a domain in the vCard editor." />}
+        <DataTable loading={!data} rows={data?.data || []} empty={<EmptyState icon={Link2} title="No custom domains" description="Requests appear here when users add a domain in the profile editor." />}
           columns={[
             { key: 'custom_domain', label: 'Domain', render: (v) => <a href={`https://${v.custom_domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium hover:text-primary">{v.custom_domain}<ExternalLink className="size-3.5" /></a> },
-            { key: 'vcard', label: 'vCard', render: (v) => <a href={`/${v.url_alias}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary">{v.name} · /{v.url_alias}</a> },
+            { key: 'vcard', label: 'Profile', render: (v) => <a href={`/${v.url_alias}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary">{v.name} · /{v.url_alias}</a> },
             { key: 'user', label: 'Owner', render: (v) => <UserCell user={v.user} /> },
             { key: 'st', label: 'Status', render: (v) => <Badge tone={DOMAIN_TONE[v.custom_domain_status] || 'neutral'} dot>{v.custom_domain_status || 'pending'}</Badge> },
             { key: 'updated_at', label: 'Requested', render: (v) => fmtDateTime(v.updated_at) },

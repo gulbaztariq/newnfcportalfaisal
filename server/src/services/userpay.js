@@ -1,5 +1,5 @@
 /*
- * Payments that go to a vCard owner (not to the platform): products sold on a card and paid appointments.
+ * Payments that go to a profile owner (not to the platform): products sold on a card and paid appointments.
  * The buyer is a visitor without an account, so an order is found by its random token, and every payment is confirmed
  * with the gateway's API using the OWNER'S keys before it is marked paid (the browser redirect alone is never trusted).
  */

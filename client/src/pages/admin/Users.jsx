@@ -78,10 +78,10 @@ export default function Users({ role = 'user' }) {
     delete v.access; if (isAdmin) delete v.plan_id;
     try { const res = await run(editing ? api.put(`${endpoint}/${editing.id}`, toFormData(v)) : api.post(endpoint, toFormData(v))); setOpen(false); list.reload(); if (res?.invite_url && !res.invite_sent) setInvite({ name: fullName(res.data), url: res.invite_url }); } catch (ex) { form.setErrors(ex.errors); } finally { setSaving(false); }
   };
-  const remove = async (u) => { if (await confirm({ title: `Delete ${fullName(u)}?`, description: isAdmin ? 'This admin will lose access immediately.' : 'The user and all of their vCards will be permanently deleted.' })) { await run(api.delete(`${endpoint}/${u.id}`)).catch(() => {}); list.reload(); } };
+  const remove = async (u) => { if (await confirm({ title: `Delete ${fullName(u)}?`, description: isAdmin ? 'This admin will lose access immediately.' : 'The user and all of their profiles will be permanently deleted.' })) { await run(api.delete(`${endpoint}/${u.id}`)).catch(() => {}); list.reload(); } };
   const status = async (u, v) => { u.is_active = v; await run(api.patch(`${endpoint}/${u.id}/status`, { is_active: v })).catch(() => { u.is_active = !v; }); list.reload(); };
   const removeMany = async () => {
-    if (!(await confirm({ title: `Delete ${selected.length} users?`, description: 'The users and all of their vCards will be permanently deleted.' }))) return;
+    if (!(await confirm({ title: `Delete ${selected.length} users?`, description: 'The users and all of their profiles will be permanently deleted.' }))) return;
     await run(api.post('/admin/users/bulk-delete', { ids: selected })).catch(() => {}); setSelected([]); list.reload();
   };
   const resetAuth = async (u) => { if (await confirm({ title: `Reset ${fullName(u)}'s authenticator?`, description: 'They are signed out and must set up a new authenticator app at their next sign-in. Use this when they lost their phone and recovery codes.', confirmText: 'Reset', tone: 'primary' })) await run(api.post(`${endpoint}/${u.id}/reset-authenticator`)).then(() => list.reload()).catch(() => {}); };
@@ -110,7 +110,7 @@ export default function Users({ role = 'user' }) {
     isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
     isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' ? 'Everything' : `${(Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []).filter((k) => k.endsWith('.view')).length} modules`}</span> },
     !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan ? <Badge tone="primary">{u.plan.name}</Badge> : <span className="text-muted-foreground">-</span>) },
-    !isAdmin && { key: 'vcards', label: 'vCards', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
+    !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
     { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
     { key: 'created', label: 'Joined', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
@@ -230,7 +230,7 @@ export function UserDetail() {
             <div className="flex flex-wrap gap-2 pt-3"><StatusBadge value={u.is_active ? 'active' : 'inactive'} />{u.email_verified_at && <StatusBadge value="verified">E-mail verified</StatusBadge>}</div>
           </div>
           <div className="grid border-t border-border sm:grid-cols-4">
-            {[[Calendar, 'Joined', fmtDate(u.created_at)], [Clock, 'Last login', fmtDate(u.last_login_at)], [Phone, 'Phone', u.contact ? `+${u.region_code || ''} ${u.contact}` : '-'], [IdCard, 'vCards', u.vcards.length]].map(([I, l, v], i) => (
+            {[[Calendar, 'Joined', fmtDate(u.created_at)], [Clock, 'Last login', fmtDate(u.last_login_at)], [Phone, 'Phone', u.contact ? `+${u.region_code || ''} ${u.contact}` : '-'], [IdCard, 'Profiles', u.vcards.length]].map(([I, l, v], i) => (
               <div key={l} className={`flex items-center gap-3 px-6 py-4 ${i ? 'border-t border-border sm:border-t-0 sm:border-l' : ''}`}>
                 <span className="grid size-9 place-items-center rounded-xl bg-muted text-muted-foreground"><I className="size-4" /></span>
                 <div><p className="text-xs text-muted-foreground">{l}</p><p className="text-sm font-medium">{v}</p></div>
@@ -256,9 +256,9 @@ export function UserDetail() {
           </CardBody>
         </Card>
         <Card className="overflow-hidden lg:col-span-2">
-          <CardHeader icon={IdCard} title={`vCards (${u.vcards.length})`} />
-          <DataTable rows={u.vcards} empty={<EmptyState icon={IdCard} title="No vCards yet" />} columns={[
-            { key: 'name', label: 'vCard', render: (v) => <div><p className="font-medium">{v.name}</p><p className="text-xs text-muted-foreground">{v.occupation}</p></div> },
+          <CardHeader icon={IdCard} title={`Profiles (${u.vcards.length})`} />
+          <DataTable rows={u.vcards} empty={<EmptyState icon={IdCard} title="No profiles yet" />} columns={[
+            { key: 'name', label: 'Profile', render: (v) => <div><p className="font-medium">{v.name}</p><p className="text-xs text-muted-foreground">{v.occupation}</p></div> },
             { key: 'url', label: 'Link', render: (v) => <a href={`${settings.app_url}/${v.url_alias}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">/{v.url_alias}<ExternalLink className="size-3" /></a> },
             { key: 'views', label: 'Views', render: (v) => <span className="font-medium">{v.views}</span> },
             { key: 'status', label: 'Status', render: (v) => <StatusBadge value={v.status ? 'active' : 'inactive'} /> },

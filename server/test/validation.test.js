@@ -14,7 +14,7 @@ test('required: the message names the field the person sees', () => {
   const e = errs({}, { email: 'required|email', first_name: 'required', last_name: 'required', contact: 'required', customer_name: 'required', url_alias: 'required', password_confirmation: 'required', no_of_vcards: 'required' });
   assert.equal(e.email, 'E-mail address is required'); assert.equal(e.first_name, 'First name is required'); assert.equal(e.last_name, 'Last name is required');
   assert.equal(e.contact, 'Phone number is required'); assert.equal(e.customer_name, 'Customer name is required'); assert.equal(e.url_alias, 'Card link is required');
-  assert.equal(e.password_confirmation, 'Password confirmation is required'); assert.equal(e.no_of_vcards, 'Number of vCards is required');
+  assert.equal(e.password_confirmation, 'Password confirmation is required'); assert.equal(e.no_of_vcards, 'Number of profiles is required');
   for (const m of Object.values(e)) assert.ok(!/this field/i.test(m), m);
 });
 test('selects and ids read as a choice; custom labels win', () => {
@@ -51,5 +51,5 @@ test('API: signed-in forms (card, invoice lines, coupon) give field-specific mes
   r = await c.post('/api/admin/invoices', { customer_name: 'A', items: JSON.stringify([{ description: 'x', quantity: 1, unit_price: -5 }]) }); assert.equal(r.body.errors.items, 'Line 1: price must be zero or more');
   r = await c.post('/api/admin/plans', {}); assert.equal(r.body.errors.name, 'Name is required'); assert.equal(r.body.errors.currency_id, 'Please choose a currency'); assert.equal(r.body.errors.price, 'Price is required');
   r = await c.post('/api/admin/plans', { name: 'P', currency_id: 1, price: '-3', frequency: 'weekly', no_of_vcards: '1.5' });
-  assert.equal(r.body.errors.price, 'Price must be 0 or more'); assert.equal(r.body.errors.frequency, 'Choose a valid frequency'); assert.equal(r.body.errors.no_of_vcards, 'Number of vCards must be a whole number');
+  assert.equal(r.body.errors.price, 'Price must be 0 or more'); assert.equal(r.body.errors.frequency, 'Choose a valid frequency'); assert.equal(r.body.errors.no_of_vcards, 'Number of profiles must be a whole number');
 });

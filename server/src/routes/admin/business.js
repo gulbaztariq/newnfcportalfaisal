@@ -277,7 +277,7 @@ r.post('/orders/quote', wrap(async (req, res) => {
 }));
 
 /*
- * customer_type: existing (a registered customer, user_id) | new (creates an account + vCard) |
+ * customer_type: existing (a registered customer, user_id) | new (creates an account + profile) |
  * organisation (organisation_id = owner, contact_id = the person who placed it) | guest (no account: Guest customers)
  */
 const TAG_TYPES = ['contact_tag', 'airport_tag']; // order types that make contact tags
@@ -328,7 +328,7 @@ r.post('/orders', wrap(async (req, res) => {
     user = b.contact_id ? await M.User.findOne({ where: { id: b.contact_id, [Op.or]: [{ id: orgOwner.id }, { organisation_id: orgOwner.id }] } }) : orgOwner;
     if (!user) fail(422, 'Validation failed', { contact_id: 'This person is not in the organisation' });
   } else if (type === 'new') {
-    // new customer: account + vCard (plan comes from the products); an existing account with this e-mail is reused
+    // new customer: account + profile (plan comes from the products); an existing account with this e-mail is reused
     user = await M.User.findOne({ where: { email } });
     if (user && user.role !== 'user') fail(422, 'Validation failed', { email: 'This e-mail belongs to a staff account' });
     const plan = q.lines.find((l) => l.plan_id)?.plan_id;
@@ -773,7 +773,7 @@ async function linkBody(b, row) {
     validate(b, { target_type: 'in:url,vcard,store,unassigned' });
     d.target_type = b.target_type;
     if (b.target_type === 'url') { validate(b, { target_url: 'required|url|max:1000' }); d.target_url = b.target_url; }
-    if (b.target_type === 'vcard') { const v = await M.Vcard.findByPk(b.vcard_id); if (!v) fail(422, 'Validation failed', { vcard_id: 'Select a vCard' }); d.vcard_id = v.id; d.user_id = v.user_id; }
+    if (b.target_type === 'vcard') { const v = await M.Vcard.findByPk(b.vcard_id); if (!v) fail(422, 'Validation failed', { vcard_id: 'Select a profile' }); d.vcard_id = v.id; d.user_id = v.user_id; }
     if (b.target_type === 'store') { const st = await M.WhatsappStore.findByPk(b.store_id); if (!st) fail(422, 'Validation failed', { store_id: 'Select a store' }); d.store_id = st.id; d.user_id = st.user_id; }
   }
   if (b.user_id !== undefined && b.target_type !== 'vcard' && b.target_type !== 'store') d.user_id = b.user_id || null;

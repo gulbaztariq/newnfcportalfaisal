@@ -120,7 +120,7 @@ function AddLinkDialog({ order, onClose, onDone }) {
     <Dialog open onOpenChange={(o) => !o && onClose()} size="sm" icon={Link2} title="Add a link" description="Write it to the NFC card or print it as a QR code. The first person who opens it confirms their e-mail and activates it."
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Create link</Button></>}>
       <div className="space-y-4">
-        <Field label="Link type"><Select value={kind} onChange={(v) => { setKind(v); setErr(''); }} options={[{ value: 'vcard', label: 'Business card (vCard)' }, { value: 'redirect', label: 'Redirect link' }, { value: 'review', label: 'Review link' }]} /></Field>
+        <Field label="Link type"><Select value={kind} onChange={(v) => { setKind(v); setErr(''); }} options={[{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'redirect', label: 'Redirect link' }, { value: 'review', label: 'Review link' }]} /></Field>
         {kind !== 'review' && <Field label="Plan" required error={err === 'Choose a plan' ? err : undefined} hint="Counts from when the link is activated"><Select value={planId} onChange={(v) => { setPlanId(v); setErr(''); }} placeholder="Choose a plan" options={plans} /></Field>}
         <Field label="Full name of the user" hint="Optional. The card is made in this name."><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>
         {err && err !== 'Choose a plan' && <p className="text-sm text-danger">{err}</p>}

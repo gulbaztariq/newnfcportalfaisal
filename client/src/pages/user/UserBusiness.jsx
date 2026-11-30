@@ -26,7 +26,7 @@ export function UserOrders() {
   useEffect(() => { api.get('/user/nfc-orders').then(({ data }) => setRows(data.data)); }, []);
   return (
     <>
-      <PageHeader title="NFC orders" description="Order NFC cards, standees, tags and more for your vCard, then follow every step until delivery.">
+      <PageHeader title="NFC orders" description="Order NFC cards, standees, tags and more for your profile, then follow every step until delivery.">
         {MODULES.publicShop && <ButtonLink as={Link} to="/shop"><ShoppingBag />Shop NFC products</ButtonLink>}
       </PageHeader>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="relative mb-6 overflow-hidden rounded-3xl bg-linear-to-br from-violet-600 via-fuchsia-600 to-pink-500 p-6 text-white md:p-8">
@@ -35,7 +35,7 @@ export function UserOrders() {
           <span className="grid size-14 place-items-center rounded-2xl bg-white/15 backdrop-blur"><Nfc className="size-7" /></span>
           <div className="min-w-60 flex-1">
             <p className="font-display text-xl font-bold">Your card, on every surface</p>
-            <p className="mt-1 text-sm text-white/80">Every product is programmed with your dynamic link, so it always opens your latest vCard. Design it yourself, upload your artwork or let our AI design it.</p>
+            <p className="mt-1 text-sm text-white/80">Every product is programmed with your dynamic link, so it always opens your latest profile. Design it yourself, upload your artwork or let our AI design it.</p>
           </div>
           {MODULES.publicShop && <ButtonLink as={Link} to="/shop" variant="white">Browse products</ButtonLink>}
         </div>
@@ -137,8 +137,8 @@ export function UserShortLinks() {
         <Button variant="outline" onClick={() => setClaim(true)}><Tag />Activate a tag</Button>
         <Tip content={d && !d.enabled ? 'Upgrade your plan to create extra dynamic links' : 'Create a dynamic link'}><span><Button onClick={() => setEditing({})} disabled={d && !d.enabled}><Plus />New link</Button></span></Tip>
       </PageHeader>
-      {d && !d.enabled && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Lock className="size-5 text-warning" /><span className="flex-1">Each vCard already has its own dynamic QR link. Extra links to any URL (reviews, menus, socials) are part of plans with the <b>URL shortener</b> feature.</span><ButtonLink as={Link} to="/user/plans" size="sm">See plans</ButtonLink></div>}
-      {!d ? <Skeleton className="h-72 rounded-3xl" /> : !d.data.length ? <Card><EmptyState icon={Link2} title="No links yet" description="Open a vCard's QR tab to get its dynamic link, or activate a tag you bought." /></Card> : (
+      {d && !d.enabled && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Lock className="size-5 text-warning" /><span className="flex-1">Each Profile already has its own dynamic QR link. Extra links to any URL (reviews, menus, socials) are part of plans with the <b>URL shortener</b> feature.</span><ButtonLink as={Link} to="/user/plans" size="sm">See plans</ButtonLink></div>}
+      {!d ? <Skeleton className="h-72 rounded-3xl" /> : !d.data.length ? <Card><EmptyState icon={Link2} title="No links yet" description="Open a profile's QR tab to get its dynamic link, or activate a tag you bought." /></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {d.data.map((l, i) => (
             <motion.div key={l.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.3) }}>
@@ -148,7 +148,7 @@ export function UserShortLinks() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{l.title || l.vcard?.name || l.code}</p>
                     <button type="button" onClick={() => copy(l.short_url)} className="flex min-h-6 max-w-full cursor-pointer items-center gap-1 truncate font-mono text-xs text-primary hover:underline">{l.short_url.replace(/^https?:\/\//, '')}<Copy className="size-3 shrink-0" /></button>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">→ {l.target_type === 'url' ? l.target_url : l.vcard ? `vCard /${l.vcard.url_alias}` : l.whatsapp_store ? `Store /s/${l.whatsapp_store.url_alias}` : 'Not activated'}</p>
+                    <p className="mt-1 truncate text-xs text-muted-foreground">→ {l.target_type === 'url' ? l.target_url : l.vcard ? `Profile /${l.vcard.url_alias}` : l.whatsapp_store ? `Store /s/${l.whatsapp_store.url_alias}` : 'Not activated'}</p>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center gap-1 border-t border-border pt-3">
@@ -176,7 +176,7 @@ function UserLinkForm({ link, vcards, stores, canUrl, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const v = form.values;
   const save = async () => { setBusy(true); try { await run(link.id ? api.put(`/user/short-links/${link.id}`, v) : api.post('/user/short-links', v)); onSaved(); } catch (e) { form.setErrors(e.errors || {}); } finally { setBusy(false); } };
-  const opts = [{ value: 'vcard', label: 'My vCard' }, canUrl && { value: 'url', label: 'Any URL' }, canUrl && stores.length && { value: 'store', label: 'My store' }].filter(Boolean);
+  const opts = [{ value: 'vcard', label: 'My Profile' }, canUrl && { value: 'url', label: 'Any URL' }, canUrl && stores.length && { value: 'store', label: 'My store' }].filter(Boolean);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} icon={Link2} title={link.id ? 'Change destination' : 'New dynamic link'} description={link.short_url}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></>}>
@@ -184,7 +184,7 @@ function UserLinkForm({ link, vcards, stores, canUrl, onClose, onSaved }) {
         <Field label="Title"><Input {...form.input('title')} placeholder="e.g. Google reviews" /></Field>
         <Field label="Opens"><Segmented id="ut" value={v.target_type} onChange={(x) => form.set('target_type', x)} options={opts} /></Field>
         {v.target_type === 'url' && <Field label="URL" error={form.errors.target_url}><Input {...form.input('target_url')} placeholder="https://" /></Field>}
-        {v.target_type === 'vcard' && <Field label="vCard" error={form.errors.vcard_id}><Select value={v.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((c) => ({ value: c.id, label: c.name }))} /></Field>}
+        {v.target_type === 'vcard' && <Field label="Profile" error={form.errors.vcard_id}><Select value={v.vcard_id} onChange={(x) => form.set('vcard_id', x)} options={vcards.map((c) => ({ value: c.id, label: c.name }))} /></Field>}
         {v.target_type === 'store' && <Field label="Store" error={form.errors.store_id}><Select value={v.store_id} onChange={(x) => form.set('store_id', x)} options={stores.map((c) => ({ value: c.id, label: c.name }))} /></Field>}
         <SwitchRow title="Active" description="Switch off to show a 'link inactive' page" checked={v.status} onChange={(x) => form.set('status', x)} />
       </div>
@@ -202,7 +202,7 @@ function ClaimTag({ vcards, onClose, onDone }) {
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy} disabled={!code || !vcard}>Activate</Button></>}>
       <div className="space-y-4">
         <Field label="Tag code"><Input value={code} onChange={(e) => setCode(e.target.value.trim().split('/').pop())} placeholder="e.g. aB3xK9p" className="font-mono" /></Field>
-        <Field label="Open this vCard"><Select value={vcard} onChange={setVcard} options={vcards.map((c) => ({ value: c.id, label: c.name }))} /></Field>
+        <Field label="Open this profile"><Select value={vcard} onChange={setVcard} options={vcards.map((c) => ({ value: c.id, label: c.name }))} /></Field>
       </div>
     </Dialog>
   );

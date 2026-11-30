@@ -6,7 +6,7 @@ import { Dialog, Button, ButtonLink, Field, Input, Select, Checkbox, Badge } fro
 
 /** the three kinds of managed link. The kind is fixed here, by the admin: whoever claims the link cannot change it. */
 export const KINDS = [
-  { value: 'vcard', label: 'Business card', icon: IdCard, hint: 'The owner adds their profile and gets a vCard' },
+  { value: 'vcard', label: 'Business card', icon: IdCard, hint: 'The owner adds their profile and gets a card link' },
   { value: 'redirect', label: 'Redirect link', icon: Link2, hint: 'Opens a web address the owner can change later' },
   { value: 'review', label: 'Review link', icon: Star, hint: 'Opens the Google review form of a business' },
 ];

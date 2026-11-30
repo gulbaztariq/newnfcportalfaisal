@@ -59,7 +59,7 @@ function FloatChip({ icon: Icon, title, sub, className, delay, tone = 'bg-primar
 
 /**
  * A live preview frame that only loads when it is near the screen AND the page itself has finished loading and gone idle,
- * so the hero text, buttons and images paint first (a full vCard page inside every frame is heavy).
+ * so the hero text, buttons and images paint first (a full profile page inside every frame is heavy).
  */
 function LazyFrame({ src, title, className }) {
   const box = useRef(null);
@@ -80,7 +80,7 @@ function Phone({ slug = 'vcard8', className }) {
     <div className={cn('relative rounded-[3rem] bg-zinc-900 p-3 shadow-[0_40px_100px_-30px_rgba(76,29,149,.6)] ring-1 ring-white/10 dark:ring-white/15', className)}>
       <div className="absolute top-5 left-1/2 z-10 h-6 w-24 -translate-x-1/2 rounded-full bg-zinc-900" />
       <div className="relative h-[620px] w-[300px] overflow-hidden rounded-[2.4rem] bg-white">
-        <LazyFrame src={`/t/preview/${slug}`} title="Live vCard preview" className="pointer-events-none absolute top-0 left-0 h-[827px] w-[400px] origin-top-left scale-75 border-0" />
+        <LazyFrame src={`/t/preview/${slug}`} title="Live Profile preview" className="pointer-events-none absolute top-0 left-0 h-[827px] w-[400px] origin-top-left scale-75 border-0" />
       </div>
     </div>
   );

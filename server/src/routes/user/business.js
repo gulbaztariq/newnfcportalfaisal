@@ -30,7 +30,7 @@ async function targetOf(req, b, row) {
     validate({ target_type: type }, { target_type: 'in:url,vcard,store' });
     d.target_type = type; d.vcard_id = null; d.store_id = null;
     if (type === 'url') { validate(b, { target_url: 'required|url|max:1000' }); d.target_url = b.target_url; }
-    if (type === 'vcard') { const v = await M.Vcard.findOne({ where: { id: b.vcard_id, user_id: req.user.id } }); if (!v) fail(422, 'Validation failed', { vcard_id: 'Select one of your vCards' }); d.vcard_id = v.id; }
+    if (type === 'vcard') { const v = await M.Vcard.findOne({ where: { id: b.vcard_id, user_id: req.user.id } }); if (!v) fail(422, 'Validation failed', { vcard_id: 'Select one of your profiles' }); d.vcard_id = v.id; }
     if (type === 'store') { const st = await M.WhatsappStore.findOne({ where: { id: b.store_id, user_id: req.user.id } }); if (!st) fail(422, 'Validation failed', { store_id: 'Select one of your stores' }); d.store_id = st.id; }
   }
   if (b.status !== undefined) d.status = toBool(b.status);
@@ -40,7 +40,7 @@ r.post('/short-links', wrap(async (req, res) => {
   await requireFeature(req, 'url_shortener', 'Dynamic links');
   const sub = await subs.current(req.user.id);
   const limit = sub?.plan?.no_of_short_links || 0;
-  // default vCard links (one per card) do not count against the limit
+  // default profile links (one per card) do not count against the limit
   const used = await M.ShortLink.count({ where: { user_id: req.user.id, [Op.or]: [{ target_type: { [Op.ne]: 'vcard' } }, { title: { [Op.ne]: null } }] } });
   if (limit && used >= limit) fail(422, `Your plan allows ${limit} dynamic link(s)`);
   const d = await targetOf(req, req.body);

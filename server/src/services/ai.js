@@ -1,5 +1,5 @@
 /*
- * AI writing assistant (Claude). Used for: AI-generated vCards, vCard / service / product / store product descriptions.
+ * AI writing assistant (Claude). Used for: AI-generated profiles, profile / service / product / store product descriptions.
  * Key: Settings > AI (anthropic_api_key) or the ANTHROPIC_API_KEY environment variable.
  * Uses claude-opus-5 with server-side refusal fallbacks ("default" routing) and JSON structured outputs.
  */
@@ -42,11 +42,11 @@ async function generateJson(system, prompt, schema, maxTokens = 4000, effort = '
   try { return JSON.parse(text); } catch { throw new HttpError(502, 'The AI returned an unexpected answer, please try again'); }
 }
 
-const SYSTEM = 'You write concise, professional, friendly copy for digital business cards (vCards) and small online stores. Write in the language the user asks for (default English). Never invent contact details, prices, awards or statistics. Keep it truthful to the brief.';
+const SYSTEM = 'You write concise, professional, friendly copy for digital business cards (Profiles) and small online stores. Write in the language the user asks for (default English). Never invent contact details, prices, awards or statistics. Keep it truthful to the brief.';
 
 const str = (d) => ({ type: 'string', description: d });
 
-/** Full vCard draft from a short brief */
+/** Full Profile draft from a short brief */
 function vcardDraft({ name, profession, company, brief, language = 'English' }) {
   return generateJson(SYSTEM, `Create a digital business card draft.
 Name: ${name || '-'}
@@ -67,7 +67,7 @@ Return: an occupation title, a 2-3 sentence first-person "about" description, 3-
   });
 }
 
-/** Short description for a vCard / service / product / store product */
+/** Short description for a profile / service / product / store product */
 async function describe({ kind = 'product', title, details, tone = 'professional', language = 'English' }) {
   const r = await generateJson(SYSTEM, `Write a ${tone} description for a ${kind} named "${title}". Details: ${details || '-'}. Language: ${language}. 40-80 words, no headings, no emojis.`, {
     type: 'object', additionalProperties: false, required: ['description'], properties: { description: str('The description text') },

@@ -1,6 +1,6 @@
 /*
  * Public pages of a contact tag: the scan page (message / call-back, number never shown) and the owner's manage page.
- * Plain server-rendered HTML like the vCard pages, with one small inline script (CSP nonce).
+ * Plain server-rendered HTML like the profile pages, with one small inline script (CSP nonce).
  */
 const { esc } = require('../utils/html');
 const { KINDS } = require('../services/contacttags');
