@@ -120,7 +120,14 @@ async function startOtp(link, email, purpose, payload = {}, action = 'confirm') 
   await M.LinkOtp.destroy({ where: { link_id: link.id, email, purpose } }); // earlier codes stop working at once
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await M.LinkOtp.create({ link_id: link.id, email, purpose, code_hash: hashOf(link.id, email, purpose, code), expires_at: dayjs().add(OTP_MINUTES, 'minute').toDate(), payload });
-  await mail.sendTemplate('link_code', email, { code, minutes: OTP_MINUTES, action, link: shortlinks.shortUrl(link.code) });
+  try {
+    await mail.sendTemplate('link_code', email, { code, minutes: OTP_MINUTES, action, link: shortlinks.shortUrl(link.code) });
+  } catch (e) {
+    // say what the mail server answered in the server log, and tell the visitor plainly (the code row is removed so a retry is not blocked by the cool-down)
+    console.error('[mail] link code to', email, 'failed:', e.code || '', e.responseCode || '', e.message);
+    await M.LinkOtp.destroy({ where: { link_id: link.id, email, purpose } });
+    throw new HttpError(502, 'We could not send the e-mail right now. Please try again in a minute, or contact support.');
+  }
   return { sent_to: email, minutes: OTP_MINUTES };
 }
 
