@@ -1,7 +1,7 @@
 /*
  * Public shop API (/api/shop): NFC products catalogue, cart quote, design (AI / upload), checkout and order tracking.
- * Checkout without an account creates one automatically (credentials e-mailed, default vCard created) so the
- * NFC product can point at the buyer's own vCard; an existing e-mail must sign in first.
+ * Checkout without an account creates one automatically (credentials e-mailed, default profile created) so the
+ * NFC product can point at the buyer's own profile; an existing e-mail must sign in first.
  */
 const express = require('express');
 const crypto = require('crypto');

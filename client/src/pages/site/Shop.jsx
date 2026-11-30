@@ -990,7 +990,7 @@ function CheckoutInner() {
                     <StepTitle icon={Palette} title="Card design" text="How would you like your NFC product to look?" />
                     {vcards.length > 0 && (
                       <Field label="Which profile should your NFC product open?" className="mb-5" hint="You can change the link later from your dashboard.">
-                        <Select value={f.vcard_id} onChange={(v) => set('vcard_id', v)} allowEmpty placeholder="My first vCard (default)" options={vcards.map((v) => ({ value: v.id, label: `${v.name}${v.url_alias ? ` (/${v.url_alias})` : ''}` }))} />
+                        <Select value={f.vcard_id} onChange={(v) => set('vcard_id', v)} allowEmpty placeholder="My first profile (default)" options={vcards.map((v) => ({ value: v.id, label: `${v.name}${v.url_alias ? ` (/${v.url_alias})` : ''}` }))} />
                       </Field>
                     )}
                     <div role="radiogroup" aria-label="Design option" className={cn('grid gap-3', designChoices.length === 3 ? 'sm:grid-cols-3' : designChoices.length === 2 && 'sm:grid-cols-2')}>

@@ -149,8 +149,8 @@ function General({ st }) {
       <Card>
         <CardHeader icon={IdCard} title="New accounts" />
         <CardBody className="space-y-4">
-          <SwitchRow title="Create a starter vCard for every new user" description="When an admin creates a user, someone registers, or a shop buyer gets an account" {...st.flag('default_vcard_enable')} />
-          <Field label="Template of the starter vCard" hint="Template slug, e.g. vcard1"><Input {...st.input('default_vcard_template')} /></Field>
+          <SwitchRow title="Create a starter profile for every new user" description="When an admin creates a user, someone registers, or a shop buyer gets an account" {...st.flag('default_vcard_enable')} />
+          <Field label="Template of the starter profile" hint="Template slug, e.g. vcard1"><Input {...st.input('default_vcard_template')} /></Field>
         </CardBody>
       </Card>
       <Card>
@@ -406,7 +406,7 @@ function Integrations({ st }) {
         </CardBody>
       </Card>
       <Card>
-        <CardHeader icon={Bot} title="AI writing tools" description="Lets users draft vCard bios, service texts and whole cards with Claude" />
+        <CardHeader icon={Bot} title="AI writing tools" description="Lets users draft profile bios, service texts and whole cards with Claude" />
         <CardBody className="space-y-4">
           <SwitchRow title="Enable AI tools" description="Only for plans with the AI writing tools feature" {...st.flag('ai_enable')} />
           <Field label="Anthropic API key" hint="Create one at console.anthropic.com"><Input {...st.input('anthropic_api_key')} type="password" placeholder="sk-ant-..." autoComplete="new-password" /></Field>
@@ -735,7 +735,7 @@ export function FrontSettings() {
           <CardBody className="space-y-4">
             <Field label="Headline"><Input {...st.input('home_title')} /></Field>
             <Field label="Sub text"><Textarea {...st.input('home_sub_text')} rows={3} /></Field>
-            <Field label="Hero image" hint="Optional. A live vCard phone is shown when empty."><ImageUpload value={st.s.home_image} onChange={(v) => st.set('home_image', v)} /></Field>
+            <Field label="Hero image" hint="Optional. A live profile phone is shown when empty."><ImageUpload value={st.s.home_image} onChange={(v) => st.set('home_image', v)} /></Field>
           </CardBody>
         </Card>
         <div className="space-y-6">
@@ -758,14 +758,14 @@ export function FrontSettings() {
           <CardBody className="space-y-4">
             <Field label="WhatsApp chat number" hint="With country code, digits only. Shows a floating chat button."><Input {...st.input('home_whatsapp_number')} placeholder="447700900123" /></Field>
             <SwitchRow title="Newsletter popup" description="Invite visitors to subscribe after a few seconds" {...st.flag('newsletter_popup_enable')} />
-            <SwitchRow title="Business directory" description="Public /directory page listing vCards and stores that opted in" {...st.flag('business_directory_enable')} />
+            <SwitchRow title="Business directory" description="Public /directory page listing profiles and stores that opted in" {...st.flag('business_directory_enable')} />
             <SwitchRow title="Blog" description="Show the blog on the website" {...st.flag('front_blog_enable')} />
           </CardBody>
         </Card>
         <Card>
           <CardHeader icon={Home} title="Home page sections" description="Switch off the parts you do not want on the home page" />
           <CardBody className="space-y-3">
-            {[['front_sec_features', 'Features'], ['front_sec_templates', 'vCard templates'], ['front_sec_about', 'About us'], ['front_sec_pricing', 'Pricing'], ['front_sec_testimonials', 'Testimonials'], ['front_sec_faqs', 'FAQs'], ['front_sec_contact', 'Contact form']].map(([k, l]) => <SwitchRow key={k} title={l} {...st.flag(k)} />)}
+            {[['front_sec_features', 'Features'], ['front_sec_templates', 'Profile templates'], ['front_sec_about', 'About us'], ['front_sec_pricing', 'Pricing'], ['front_sec_testimonials', 'Testimonials'], ['front_sec_faqs', 'FAQs'], ['front_sec_contact', 'Contact form']].map(([k, l]) => <SwitchRow key={k} title={l} {...st.flag(k)} />)}
           </CardBody>
         </Card>
         <Card>

@@ -1,4 +1,4 @@
-/* User panel: vCard products, appointments, blog, custom pages, newsletter subscribers, AI tools, organisation */
+/* User panel: Profile products, appointments, blog, custom pages, newsletter subscribers, AI tools, organisation */
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');

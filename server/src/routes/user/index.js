@@ -36,7 +36,7 @@ const CATALOG_BY_SLUG = Object.fromEntries(CATALOG.map((t) => [t.slug, t]));
 
 const ownVcard = async (req, id = req.params.id) => {
   const v = await M.Vcard.findOne({ where: { id, user_id: req.user.id } });
-  if (!v) fail(404, 'vCard not found');
+  if (!v) fail(404, 'Profile not found');
   return v;
 };
 const hideSecret = (v) => v.toJSON(); // Vcard#toJSON strips the password hash
@@ -99,7 +99,7 @@ r.post('/vcards', cardsUnlocked, wrap(async (req, res) => {
     first_name: req.user.first_name, last_name: req.user.last_name, email: req.user.email, theme: tpl.defaults || {},
     sections: { contact: true, social: true, services: true, gallery: true, testimonials: true, hours: true, qr: true, enquiry: true },
   });
-  res.status(201).json({ data: hideSecret(v), message: 'vCard created successfully' });
+  res.status(201).json({ data: hideSecret(v), message: 'Profile created successfully' });
 }));
 
 r.get('/vcards/:id', wrap(async (req, res) => {
@@ -342,7 +342,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
     if (dom !== (v.custom_domain || '')) { data.custom_domain = dom || null; data.custom_domain_status = dom ? 'pending' : null; }
   }
   await v.update(data);
-  res.json({ data: hideSecret(v), message: 'vCard updated successfully' });
+  res.json({ data: hideSecret(v), message: 'Profile updated successfully' });
 }));
 
 /* copy parts of one card onto the owner's other cards: one person often manages several cards under one e-mail */
@@ -385,14 +385,14 @@ r.post('/vcards/:id/duplicate', cardsUnlocked, wrap(async (req, res) => {
     const items = await Model.findAll({ where: { vcard_id: v.id }, raw: true });
     for (const it of items) { delete it.id; await Model.create({ ...it, vcard_id: copy.id }); }
   }
-  res.status(201).json({ data: hideSecret(copy), message: 'vCard duplicated' });
+  res.status(201).json({ data: hideSecret(copy), message: 'Profile duplicated' });
 }));
 
 r.delete('/vcards/:id', cardsUnlocked, wrap(async (req, res) => {
   const v = await ownVcard(req);
   removeFile(v.profile_image); removeFile(v.cover_image);
   await v.destroy();
-  res.json({ message: 'vCard deleted' });
+  res.json({ message: 'Profile deleted' });
 }));
 
 
@@ -407,7 +407,7 @@ r.get('/vcards/:id/qrcode', wrap(async (req, res) => {
   const v = await ownVcard(req);
   const q = v.qr_settings || {};
   const opts = { width: Number(req.query.size) || q.size || 600, margin: q.margin ?? 2, errorCorrectionLevel: q.ec || 'M', color: { dark: q.fg || v.theme?.primary || '#000000', light: q.bg || '#ffffff' } };
-  // QR codes point at the vCard's dynamic short link (destination can change later); ?direct=1 encodes the vCard URL itself
+  // QR codes point at the profile's dynamic short link (destination can change later); ?direct=1 encodes the profile URL itself
   const target = `${req.query.direct === '1' ? `${appUrl}/${v.url_alias}` : require('../../services/shortlinks').shortUrl((await require('../../services/shortlinks').forVcard(v)).code)}?via=qr`; // via=qr: scans are counted as QR scans
   if (req.query.format === 'svg' || qrstyle.isStyled(q)) {
     // styled codes (dots, rounded, round eyes) only exist as SVG; the editor turns it into a PNG in the browser when asked
@@ -456,7 +456,7 @@ r.get('/analytics', wrap(async (req, res) => {
   const mine = await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id', 'name', 'url_alias', 'status'], order: [['id', 'ASC']], raw: true });
   const raw = req.query.vcard;
   const want = raw && raw !== 'all' ? Number(raw) : null;
-  if (raw && raw !== 'all' && (!Number.isInteger(want) || !mine.some((c) => c.id === want))) fail(404, 'vCard not found');
+  if (raw && raw !== 'all' && (!Number.isInteger(want) || !mine.some((c) => c.id === want))) fail(404, 'Profile not found');
   const data = await require('../../services/analytics').report(want ? [want] : mine.map((c) => c.id), require('../../services/analytics').optionsFrom(req.query));
   res.json({ data, cards: mine.map((c) => ({ id: c.id, name: c.name, alias: c.url_alias, live: !!c.status })) });
 }));
@@ -474,7 +474,7 @@ r.get('/analytics/company', wrap(async (req, res) => {
   const rawMember = req.query.member; const memberId = rawMember && rawMember !== 'all' ? Number(rawMember) : null;
   if (rawMember && rawMember !== 'all' && (!Number.isInteger(memberId) || !people.some((p) => p.id === memberId))) fail(404, 'Member not found');
   const rawCard = req.query.vcard; const cardId = rawCard && rawCard !== 'all' ? Number(rawCard) : null;
-  if (rawCard && rawCard !== 'all' && (!Number.isInteger(cardId) || !cards.some((c) => c.id === cardId))) fail(404, 'vCard not found');
+  if (rawCard && rawCard !== 'all' && (!Number.isInteger(cardId) || !cards.some((c) => c.id === cardId))) fail(404, 'Profile not found');
   let ids = cards.map((c) => c.id);
   if (memberId) ids = people.find((p) => p.id === memberId).cardIds;
   if (cardId) ids = ids.filter((i) => i === cardId);
@@ -517,7 +517,7 @@ r.post('/vcards/:id/gallery-media', mediaUpload, trackStorage, wrap(async (req, 
   res.status(201).json({ data: item, message: 'Saved' });
 }));
 
-/* vCard sub resources: services, testimonials, gallery */
+/* profile sub resources: services, testimonials, gallery */
 const subUpload = makeUpload('vcards', { maxMb: 4 }).single('image');
 for (const [path, Model, fields, rules] of [
   ['services', M.VcardService, ['name', 'description', 'service_url', 'sort'], { name: 'required|max:150', service_url: 'url' }],
@@ -767,13 +767,13 @@ r.get('/export/:what', wrap(async (req, res) => {
   const fmt = (x) => dayjs(x).format('YYYY-MM-DD HH:mm');
   let title; let cols; let rows;
   if (req.params.what === 'enquiries') {
-    title = 'Enquiries'; cols = [['vcard', 'vCard'], ['name', 'Name'], ['email', 'E-mail'], ['phone', 'Phone'], ['product_name', 'About'], ['message', 'Message'], ['status', 'Status'], ['tags', 'Tags'], ['notes', 'Notes'], ['date', 'Date']];
+    title = 'Enquiries'; cols = [['vcard', 'Profile'], ['name', 'Name'], ['email', 'E-mail'], ['phone', 'Phone'], ['product_name', 'About'], ['message', 'Message'], ['status', 'Status'], ['tags', 'Tags'], ['notes', 'Notes'], ['date', 'Date']];
     rows = (await M.VcardEnquiry.findAll({ where, order: [['id', 'DESC']] })).map((e) => ({ ...e.toJSON(), vcard: names[e.vcard_id], tags: (e.tags || []).join(', '), status: e.status || 'new', date: fmt(e.created_at) }));
   } else if (req.params.what === 'appointments') {
-    title = 'Appointments'; cols = [['vcard', 'vCard'], ['name', 'Name'], ['email', 'E-mail'], ['phone', 'Phone'], ['date', 'Date'], ['time', 'Time'], ['status', 'Status']];
+    title = 'Appointments'; cols = [['vcard', 'Profile'], ['name', 'Name'], ['email', 'E-mail'], ['phone', 'Phone'], ['date', 'Date'], ['time', 'Time'], ['status', 'Status']];
     rows = (await M.Appointment.findAll({ where, raw: true, order: [['date', 'DESC']] })).map((x) => ({ ...x, vcard: names[x.vcard_id], time: `${x.from_time}-${x.to_time}` }));
   } else if (req.params.what === 'subscribers') {
-    title = 'Subscribers'; cols = [['vcard', 'vCard'], ['email', 'E-mail'], ['date', 'Subscribed']];
+    title = 'Subscribers'; cols = [['vcard', 'Profile'], ['email', 'E-mail'], ['date', 'Subscribed']];
     rows = (await M.VcardSubscriber.findAll({ where, raw: true, order: [['id', 'DESC']] })).map((x) => ({ ...x, vcard: names[x.vcard_id], date: fmt(x.created_at) }));
   } else fail(404, 'Not found');
   const out = await docs.exportRows(String(req.query.format || 'csv'), title, cols.map(([key, label]) => ({ key, label })), rows);

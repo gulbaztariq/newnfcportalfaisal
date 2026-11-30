@@ -278,7 +278,7 @@ async function subFor(v, userId) {
 const publicInfo = async (link) => ({
   code: link.code, kind: link.kind, state: stateOf(link), kind_label: KIND_LABEL[link.kind] || null,
   plan: link.plan_id ? (await M.Plan.findByPk(link.plan_id, { attributes: ['id', 'name'] }))?.name || null : null,
-  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null,
+  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null, vcard_id: link.claimed_at ? link.vcard_id || null : null,
 });
 
 module.exports = { adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };

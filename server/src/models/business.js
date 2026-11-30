@@ -94,7 +94,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     claimed_at: T.DATE,
     claimed_email: T.STRING(191),
     ordered_for: T.INTEGER, // the customer the admin generated it for (reference only; the owner is whoever claims it)
-    template_id: T.INTEGER, // vCard links: the template the card starts with
+    template_id: T.INTEGER, // profile links: the template the card starts with
     redirect_url: T.STRING(1000), // a business-card link whose owner sent it somewhere else (e.g. google.com); empty = opens the card
     preset_url: T.STRING(1000), // redirect / review links: a destination the admin already knows
     details_pending: { type: T.BOOLEAN, defaultValue: false }, // moved with its data wiped: the new owner adds the card details first
@@ -104,7 +104,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   ShortLink.belongsTo(Vcard, { foreignKey: 'vcard_id' }); Vcard.hasMany(ShortLink, { foreignKey: 'vcard_id' });
   ShortLink.belongsTo(WhatsappStore, { foreignKey: 'store_id' });
   ShortLink.belongsTo(NfcOrder, { foreignKey: 'nfc_order_id' });
-  // a link that pointed at a vCard which no longer exists becomes "unassigned" (it stops redirecting, but a printed QR can be re-used)
+  // a link that pointed at a profile which no longer exists becomes "unassigned" (it stops redirecting, but a printed QR can be re-used)
   const orphan = () => ShortLink.update({ target_type: 'unassigned' }, { where: { target_type: 'vcard', vcard_id: null } }).catch(() => {});
   Vcard.addHook('afterDestroy', orphan);
   Vcard.addHook('afterBulkDestroy', orphan);

@@ -14,9 +14,9 @@ const LABELS = {
   url_alias: 'Card link', location_url: 'Google Maps link', link_url: 'Link address', target_url: 'Destination address', product_url: 'Product link', service_url: 'Service link', url: 'Web address',
   short_code: 'Short code', job_title: 'Job title', company_name: 'Company name', org_name: 'Company name', org_website: 'Company website', org_address: 'Company address', org_city: 'City', org_country: 'Country', seats: 'Seats',
   customer_name: 'Customer name', customer_address: 'Customer address', customer_note: 'Note', delivery_type: 'Delivery type', delivery_charges: 'Delivery charges',
-  no_of_vcards: 'Number of vCards', trial_days: 'Trial days', storage_limit: 'Storage limit', sale_price: 'Sale price', purchase_price: 'Purchase price', discount_value: 'Discount value',
+  no_of_vcards: 'Number of profiles', trial_days: 'Trial days', storage_limit: 'Storage limit', sale_price: 'Sale price', purchase_price: 'Purchase price', discount_value: 'Discount value',
   from_time: 'Start time', to_time: 'End time', ends_at: 'End date', starts_at: 'Start date', iso_code: 'ISO code', currency_name: 'Currency name', currency_icon: 'Currency symbol', currency_code: 'Currency code',
-  design_prompt: 'Design description', service_name: 'Service name', product_name: 'Product name', nfc_card_id: 'NFC card', inventory_item_id: 'Inventory item', vcard_id: 'vCard',
+  design_prompt: 'Design description', service_name: 'Service name', product_name: 'Product name', nfc_card_id: 'NFC card', inventory_item_id: 'Inventory item', vcard_id: 'Profile',
   subject: 'Subject', message: 'Message', audience: 'Audience', content: 'Content', tone: 'Tone', language: 'Language', address: 'Address', city: 'City', notes: 'Notes', amount: 'Amount', price: 'Price', quantity: 'Quantity', stock: 'Stock', date: 'Date', status: 'Status', type: 'Type', title: 'Title', description: 'Description', details: 'Details', folder: 'Folder', token: 'Link token', code: 'Code',
 };
 /** a readable name for a request field: known names first, otherwise "customer_name" -> "Customer name", "plan_id" -> "Plan" */

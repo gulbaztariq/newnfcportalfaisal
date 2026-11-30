@@ -1,4 +1,4 @@
-/* New-account helpers: default vCard + default short link */
+/* New-account helpers: default profile + default short link */
 const crypto = require('crypto');
 const settings = require('./settings');
 const RESERVED = require('../utils/reserved');
@@ -12,7 +12,7 @@ async function freeAlias(base) {
   return alias;
 }
 
-/** Create a starter vCard for a brand-new user (Settings > General > default vCard; force = an admin asked for it). Never throws. */
+/** Create a starter profile for a brand-new user (Settings > General > default profile; force = an admin asked for it). Never throws. */
 async function defaultVcard(user, { force = false } = {}) {
   try {
     const s = await settings.all();
@@ -28,7 +28,7 @@ async function defaultVcard(user, { force = false } = {}) {
     });
     await require('./shortlinks').forVcard(v);
     return v;
-  } catch (e) { console.error('[onboarding] default vCard failed:', e.message); return null; }
+  } catch (e) { console.error('[onboarding] default profile failed:', e.message); return null; }
 }
 
 module.exports = { defaultVcard, freeAlias };

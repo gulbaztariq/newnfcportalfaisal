@@ -25,7 +25,7 @@ const removeOwned = (req, url) => { if (!url) return; extras.freeStorage(req.use
 
 async function ownVcardOf(req, id) {
   const v = await M.Vcard.findOne({ where: { id, user_id: req.user.id } });
-  if (!v) fail(404, 'vCard not found');
+  if (!v) fail(404, 'Profile not found');
   return v;
 }
 

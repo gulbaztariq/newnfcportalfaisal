@@ -1,4 +1,4 @@
-/** URL segments that can never be used as a vCard alias (they are app routes). */
+/** URL segments that can never be used as a profile alias (they are app routes). */
 module.exports = new Set([
   'admin', 'user', 'api', 'uploads', 'assets', 'login', 'register', 'logout', 'forgot-password', 'reset-password',
   'terms-conditions', 'privacy-policy', 'faqs', 'pricing', 'contact-us', 'about-us', 'features', 'home', 'dashboard',

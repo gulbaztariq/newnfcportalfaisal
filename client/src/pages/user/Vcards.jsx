@@ -27,11 +27,11 @@ export function VcardList() {
   const dup = async (v) => { await run(api.post(`/user/vcards/${v.id}/duplicate`)).catch(() => {}); load(); };
   return (
     <>
-      <PageHeader title="My vCards" description="Your digital business cards. Click one to edit it.">
-        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : <ButtonLink as={Link} to="/user/vcards/create"><Plus />New vCard</ButtonLink>}
+      <PageHeader title="My Profiles" description="Your digital business cards. Click one to edit it.">
+        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : <ButtonLink as={Link} to="/user/vcards/create"><Plus />New Profile</ButtonLink>}
       </PageHeader>
       {!rows ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[420px] rounded-3xl" />)}</div> : !rows.length ? (
-        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && <ButtonLink as={Link} to="/user/vcards/create" size="lg"><Plus />Create vCard</ButtonLink>} /></Card>
+        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && <ButtonLink as={Link} to="/user/vcards/create" size="lg"><Plus />Create Profile</ButtonLink>} /></Card>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((v, i) => (
@@ -113,8 +113,8 @@ export function VcardCreate() {
   const canNext = !!form.values.name;
   return (
     <>
-      <Link to="/user/vcards" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My vCards</Link>
-      <PageHeader title="Create a new vCard" description="Two quick steps. You can change everything later." />
+      <Link to="/user/vcards" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My Profiles</Link>
+      <PageHeader title="Create a new profile" description="Two quick steps. You can change everything later." />
       <div className="mb-8 flex items-center gap-3">
         {steps.map((s, i) => (
           <div key={s} className="flex items-center gap-3">
@@ -151,7 +151,7 @@ export function VcardCreate() {
             {!templates ? <Skeleton className="h-96 rounded-3xl" /> : <TemplatePicker templates={templates} value={form.values.template_id} onChange={(id) => form.set('template_id', id)} />}
             <div className="glass sticky bottom-4 mt-6 flex items-center justify-between rounded-2xl border border-border p-3 shadow-lift">
               <Button variant="ghost" onClick={() => setStep(0)}><ArrowLeft />Back</Button>
-              <Button onClick={save} loading={busy} disabled={!form.values.template_id} size="lg">Create vCard <ArrowRight /></Button>
+              <Button onClick={save} loading={busy} disabled={!form.values.template_id} size="lg">Create Profile <ArrowRight /></Button>
             </div>
           </motion.div>
         )}

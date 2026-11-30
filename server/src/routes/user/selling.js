@@ -1,4 +1,4 @@
-/* User: own settings (preferences, payment gateways, mail server) and the orders visitors placed on their vCards. */
+/* User: own settings (preferences, payment gateways, mail server) and the orders visitors placed on their profiles. */
 const express = require('express');
 const { Op } = require('sequelize');
 const M = require('../../models');

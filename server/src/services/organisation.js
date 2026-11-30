@@ -18,7 +18,7 @@ const LOCKED_MESSAGE = 'Your account has been locked by your organisation. Pleas
 const ORG_STATUSES = ['active', 'locked', 'blocked'];
 const ROLES = ['member', 'supervisor', 'manager'];
 
-/* Fields an organisation can lock on a member. Card fields map to vCard columns, account fields to the user profile. */
+/* Fields an organisation can lock on a member. Card fields map to profile columns, account fields to the user profile. */
 const LOCKABLE = {
   first_name: 'First name', last_name: 'Last name', occupation: 'Occupation', job_title: 'Job title', company: 'Company',
   description: 'About', email: 'E-mail', phone: 'Phone', alternative_email: 'Alternative e-mail', alternative_phone: 'Alternative phone',
@@ -37,10 +37,10 @@ const cleanLocks = (list) => [...new Set((Array.isArray(list) ? list : []).map(S
 const lockedOf = (user) => (user?.organisation_id ? cleanLocks(user.locked_fields) : []);
 const isLocked = (user, key) => lockedOf(user).includes(key);
 const canSignIn = (user) => !user.organisation_id || !user.org_status || user.org_status === 'active';
-/** public pages (vCards, stores) of blocked members are hidden */
+/** public pages (Profiles, stores) of blocked members are hidden */
 const isLive = (user) => !!user && user.is_active && user.org_status !== 'blocked';
 
-/** Drop locked fields from a member's own vCard update (body + uploaded files) */
+/** Drop locked fields from a member's own profile update (body + uploaded files) */
 function stripCardLocks(user, body, files) {
   for (const k of lockedOf(user)) for (const key of LINKED[k] || [k]) { delete body[key]; if (files) delete files[key]; }
 }

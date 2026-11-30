@@ -85,7 +85,7 @@ function lum(c) {
 const onColor = (c) => (lum(c) > 0.38 ? '#0b0f19' : '#ffffff');
 const money = (p, cur) => (p === null || p === undefined || p === '' ? '' : `${esc(cur || '')} ${Number(p).toLocaleString('en-US', { maximumFractionDigits: 2 })}`.trim());
 
-/** Content-Security-Policy for public vCard pages (embeds need https frames) */
+/** Content-Security-Policy for public profile pages (embeds need https frames) */
 function vcardCsp(nonce, clientUrl) {
   return [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' https://www.googletagmanager.com`, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -156,7 +156,7 @@ function footer(v, app, appUrl, L, pages) {
 }
 
 /**
- * Render a public vCard page. Everything user-supplied is escaped; URLs are scheme-checked; colours are hex-checked.
+ * Render a public profile page. Everything user-supplied is escaped; URLs are scheme-checked; colours are hex-checked.
  */
 function render({ v, template, services = [], gallery = [], testimonials = [], products = [], blogs = [], pages = [], app, appUrl, nonce, preview = null, payMethods = [], store = null }) {
   const th = themeOf(v, template, app);
@@ -491,7 +491,7 @@ h1{font-size:21px;margin:0 0 6px;letter-spacing:-.02em}p{color:#667085;margin:0 
 input{width:100%;padding:14px 16px;border:1px solid #e4e7ec;border-radius:14px;font-size:15px;background:#fff;transition:border-color .2s,box-shadow .2s}input:focus{outline:0;border-color:#6d5dfc;box-shadow:0 0 0 4px rgba(109,93,252,.15)}
 button{margin-top:12px;width:100%;height:50px;border:0;border-radius:999px;background:#6d5dfc;color:#fff;font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 14px 28px -14px #6d5dfc;transition:transform .2s}button:hover{transform:translateY(-1px)}
 .e{color:#d92d20;font-size:13px;margin-top:10px}@keyframes up{from{opacity:0;transform:translateY(16px)}}@media (prefers-reduced-motion:reduce){form{animation:none}}</style></head>
-<body><form method="post" action="/${esc(v.url_alias)}/unlock"><div class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h1>${esc(v.name)}</h1><p>This vCard is password protected.</p>
+<body><form method="post" action="/${esc(v.url_alias)}/unlock"><div class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h1>${esc(v.name)}</h1><p>This Profile is password protected.</p>
 <input type="password" name="password" placeholder="Password" required autofocus><button type="submit">Unlock</button>${error ? `<div class="e">${esc(error)}</div>` : ''}</form></body></html>`;
 }
 

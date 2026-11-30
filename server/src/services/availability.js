@@ -1,5 +1,5 @@
 /*
- * One definition of "a vCard is available to the public", used by the admin lists, the dashboard and (through the same
+ * One definition of "a profile is available to the public", used by the admin lists, the dashboard and (through the same
  * rules) the public page: the card is switched on, its owner is active (and not blocked) and the owner's plan has not expired.
  */
 const { Op } = require('sequelize');

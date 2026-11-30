@@ -38,7 +38,7 @@ export default function Signatures() {
   const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([wrap(html)], { type: 'text/html' })); a.download = 'email-signature.html'; a.click(); URL.revokeObjectURL(a.href); };
 
   if (!cards) return <Skeleton className="h-96 rounded-2xl" />;
-  if (!cards.length) return <><PageHeader title="Email signature" description="A signature that links to your digital card." /><EmptyState icon={Mail} title="Create a vCard first" description="Your signature is built from your card's details." /></>;
+  if (!cards.length) return <><PageHeader title="Email signature" description="A signature that links to your digital card." /><EmptyState icon={Mail} title="Create a profile first" description="Your signature is built from your card's details." /></>;
   const set = (patch) => setO((x) => ({ ...x, ...patch }));
   return (
     <>

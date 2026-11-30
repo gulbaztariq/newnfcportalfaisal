@@ -1,4 +1,4 @@
-/* vCard editor: gallery extras (audio clips, short videos and PDF files). */
+/* profile editor: gallery extras (audio clips, short videos and PDF files). */
 import { useRef, useState } from 'react';
 import { Music, FileText, Film, Plus, Trash2, Upload } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';

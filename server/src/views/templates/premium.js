@@ -1,5 +1,5 @@
 /*
- * Premium vCard layouts (appended after styles.js). Same DOM and theme tokens as the base layouts:
+ * Premium Profile layouts (appended after styles.js). Same DOM and theme tokens as the base layouts:
  * --p --s --bg --tx --font --onp --ons --page --muted --card --line --chip --sh
  * `.deco` (initials, hidden by default) is an optional decorative hook in the header.
  */

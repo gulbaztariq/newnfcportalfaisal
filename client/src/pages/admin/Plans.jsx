@@ -40,7 +40,7 @@ export default function Plans() {
                   <p className="mt-5 font-display text-4xl font-extrabold tracking-tight">{money(p.price, p.currency)}</p>
                   {(Number(p.tax_rate) > 0 || p.custom_duration_days) && <p className="mt-1 text-xs text-muted-foreground">{[Number(p.tax_rate) > 0 && `+ ${p.tax_name || 'tax'} ${Number(p.tax_rate)}%`, p.custom_duration_days && `valid ${formatDays(p.custom_duration_days)}`].filter(Boolean).join(' · ')}</p>}
                   <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
-                    {[[IdCard, `${p.no_of_vcards} vCards`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]].map(([I, t]) => (
+                    {[[IdCard, `${p.no_of_vcards} profiles`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]].map(([I, t]) => (
                       <span key={t} className="flex items-center gap-1.5 rounded-xl bg-muted px-2.5 py-2 text-muted-foreground"><I className="size-3.5" />{t}</span>
                     ))}
                   </div>
@@ -98,11 +98,11 @@ export function PlanForm() {
               </Field>
               <Field label="Currency" required error={form.errors.currency_id}><Select value={v.currency_id} onChange={(x) => form.set('currency_id', x)} options={lookups.currencies.map((c) => ({ value: c.id, label: `${c.currency_code} (${c.currency_icon})` }))} invalid={!!form.errors.currency_id} /></Field>
               <Field label="Price" required error={form.errors.price}><Input {...form.input('price')} type="number" min="0" step="0.01" /></Field>
-              <Field label="Number of vCards" required error={form.errors.no_of_vcards}><Input {...form.input('no_of_vcards')} type="number" min="1" /></Field>
+              <Field label="Number of profiles" required error={form.errors.no_of_vcards}><Input {...form.input('no_of_vcards')} type="number" min="1" /></Field>
               <Field label="Trial days" hint="0 = no trial"><Input {...form.input('trial_days')} type="number" min="0" /></Field>
               <Field label="Storage limit (MB)"><Input {...form.input('storage_limit')} type="number" min="1" /></Field>
               <Field label="Custom duration (days)" hint="Optional, overrides the billing period (e.g. 730 = 2 years)"><Input {...form.input('custom_duration_days')} type="number" min="1" placeholder="-" /></Field>
-              <Field label="Monthly vCard visitors" hint="0 = unlimited"><Input {...form.input('no_of_visitors')} type="number" min="0" /></Field>
+              <Field label="Monthly profile visitors" hint="0 = unlimited"><Input {...form.input('no_of_visitors')} type="number" min="0" /></Field>
               <Field label="WhatsApp stores" hint="Needs the WhatsApp store feature"><Input {...form.input('no_of_whatsapp_stores')} type="number" min="0" /></Field>
               <Field label="Organisation members" hint="Needs the organisation feature"><Input {...form.input('no_of_organization_users')} type="number" min="0" /></Field>
               <Field label="Dynamic links" hint="Extra QR / redirect links, 0 = unlimited (needs the feature)"><Input {...form.input('no_of_short_links')} type="number" min="0" /></Field>

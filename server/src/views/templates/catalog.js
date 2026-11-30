@@ -1,6 +1,6 @@
 /**
- * vCard template catalogue. `layout` selects the structural design (see styles.js), the rest are the
- * default design tokens copied into a new vCard; users can change every colour/font afterwards.
+ * profile template catalogue. `layout` selects the structural design (see styles.js), the rest are the
+ * default design tokens copied into a new profile; users can change every colour/font afterwards.
  * Every font used here must also be listed in GOOGLE_FONTS (render.js).
  */
 const F = {

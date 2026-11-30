@@ -146,7 +146,7 @@ const Plan = sequelize.define('plan', {
   features: json('features', {}),
   tax_name: T.STRING(60),
   tax_rate: { type: T.DECIMAL(6, 2), defaultValue: 0 }, // percent added on top of the price
-  no_of_visitors: { type: T.INTEGER, defaultValue: 0 }, // vCard openings per plan period, 0 = unlimited
+  no_of_visitors: { type: T.INTEGER, defaultValue: 0 }, // profile openings per plan period, 0 = unlimited
   no_of_organization_users: { type: T.INTEGER, defaultValue: 0 },
   no_of_whatsapp_stores: { type: T.INTEGER, defaultValue: 0 },
   custom_duration_days: T.INTEGER, // optional custom plan length (e.g. 730 = 2 years), overrides frequency
@@ -308,7 +308,7 @@ const VcardEnquiry = sequelize.define('vcard_enquiry', {
   notes: T.TEXT, // owner's private follow-up notes
   google_contact: T.STRING(100), // Google Contacts resource name once the lead was added there
 });
-/** a WhatsApp Business number (Cloud API) whose incoming messages become leads on the chosen vCard */
+/** a WhatsApp Business number (Cloud API) whose incoming messages become leads on the chosen profile */
 const WhatsappLine = sequelize.define('whatsapp_line', {
   label: { type: T.STRING(80), allowNull: false },
   phone_number_id: { type: T.STRING(40), allowNull: false, unique: true },

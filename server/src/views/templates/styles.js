@@ -1,5 +1,5 @@
 /*
- * vCard stylesheet: base components + 24 structural layouts + CSS-only motion.
+ * profile stylesheet: base components + 24 structural layouts + CSS-only motion.
  * Theme tokens come from render.js (themeOf): --p --s --bg --tx --font --onp --ons --page --muted --card --line --chip --sh
  * Layout class sits on <main class="wrap l-{layout} is-dark|is-light has-av|no-av">.
  */

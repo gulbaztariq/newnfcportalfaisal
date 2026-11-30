@@ -18,7 +18,7 @@ async function uniqueCode(M, n = 7) {
   return randomCode(n + 3);
 }
 
-/** The default short link of a vCard (created on demand) */
+/** The default short link of a profile (created on demand) */
 async function forVcard(v) {
   const M = require('../models');
   let link = await M.ShortLink.findOne({ where: { vcard_id: v.id, target_type: 'vcard' }, order: [['id', 'ASC']] });

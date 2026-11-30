@@ -48,14 +48,14 @@ export const Cities = () => (
 );
 
 export const Languages = () => (
-  <CrudPage title="Languages" description="Enable the languages users can choose for their vCards." endpoint="/admin/languages" singular="Language" icon={LangIcon}
+  <CrudPage title="Languages" description="Enable the languages users can choose for their profiles." endpoint="/admin/languages" singular="Language" icon={LangIcon}
     columns={[
       { key: 'name', label: 'Language', render: (r) => <span className="font-medium">{r.name}</span> },
       { key: 'iso_code', label: 'ISO', render: (r) => <Badge tone="outline">{r.iso_code}</Badge> },
       { key: 'is_default', label: 'Default', render: (r) => (r.is_default ? <Badge tone="primary">Default</Badge> : '') },
       toggleCol('/admin/languages', 'status', 'Enabled'),
     ]}
-    fields={[{ name: 'name', label: 'Name', half: true, required: true }, { name: 'iso_code', label: 'ISO code', half: true, required: true, hint: 'e.g. en, fr, ar' }, { name: 'status', label: 'Enabled for vCards', type: 'switch' }]} />
+    fields={[{ name: 'name', label: 'Name', half: true, required: true }, { name: 'iso_code', label: 'ISO code', half: true, required: true, hint: 'e.g. en, fr, ar' }, { name: 'status', label: 'Enabled for profiles', type: 'switch' }]} />
 );
 
 function CouponUses({ coupon }) {
@@ -134,7 +134,7 @@ export const Subscribers = () => (
 );
 
 export const NfcCards = () => (
-  <CrudPage title="NFC Card Types" description="Physical NFC cards users can order for their vCards." endpoint="/admin/nfc-cards" singular="Card type" icon={CreditCard} size="lg"
+  <CrudPage title="NFC Card Types" description="Physical NFC cards users can order for their profiles." endpoint="/admin/nfc-cards" singular="Card type" icon={CreditCard} size="lg"
     columns={[
       { key: 'name', label: 'Card', render: (r) => <div className="flex items-center gap-2"><Thumb url={r.front_image} /><Thumb url={r.back_image} /><span className="ml-1 font-medium">{r.name}</span></div> },
       { key: 'price', label: 'Price', render: (r) => <span className="font-semibold">{money(r.price)}</span> },

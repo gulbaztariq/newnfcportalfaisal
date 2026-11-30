@@ -10,7 +10,7 @@
 const ADMIN_MODULES = {
   dashboard: 'Dashboard',
   users: 'Users',
-  vcards: 'vCards & templates',
+  vcards: 'Profiles & templates',
   shortlinks: 'Short links & QR',
   domains: 'Custom domains',
   stores: 'WhatsApp stores',
@@ -32,7 +32,7 @@ const ADMIN_MODULES = {
 };
 
 const COMPANY_MODULES = {
-  vcards: 'vCards',
+  vcards: 'Profiles',
   leads: 'Enquiries, appointments & subscribers',
   stores: 'WhatsApp stores',
   shortlinks: 'Short links',

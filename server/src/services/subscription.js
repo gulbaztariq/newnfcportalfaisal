@@ -60,7 +60,7 @@ async function assignDefaultPlan(userId) {
   return plan;
 }
 
-/** true when the owner's plan has expired (their public vCards go offline) */
+/** true when the owner's plan has expired (their public profiles go offline) */
 async function isExpired(userId) {
   const sub = await Subscription.findOne({ where: { user_id: userId, status: 'active' }, order: [['id', 'DESC']] });
   return !sub || new Date(sub.ends_at) < new Date();
