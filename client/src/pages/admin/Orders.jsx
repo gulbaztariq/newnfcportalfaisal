@@ -98,6 +98,37 @@ export function Orders() {
   );
 }
 
+/** a link for this order: the plan is chosen here, so every card link knows what the customer gets */
+function AddLinkDialog({ order, onClose, onDone }) {
+  const [plans, setPlans] = useState([]);
+  const [kind, setKind] = useState('vcard');
+  const [planId, setPlanId] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { api.get('/admin/lookups').then(({ data }) => setPlans(data.plans.map((x) => ({ value: String(x.id), label: x.name })))).catch(() => {}); }, []);
+  const save = async () => {
+    if (kind !== 'review' && !planId) { setErr('Choose a plan'); return; }
+    setBusy(true);
+    try {
+      const spec = { kind, plan_id: kind === 'review' ? undefined : Number(planId), ...(name.trim() ? { names: [name.trim()] } : { qty: 1, title: `Order ${order.order_number}` }) };
+      const { data } = await api.post('/admin/links/generate', { order_id: order.id, links: [spec] });
+      toast.success(data.message); onDone(data.data[0]);
+    } catch (e) { setErr(e.errors ? Object.values(e.errors)[0] : e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="sm" icon={Link2} title="Add a link" description="Write it to the NFC card or print it as a QR code. The first person who opens it confirms their e-mail and activates it."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Create link</Button></>}>
+      <div className="space-y-4">
+        <Field label="Link type"><Select value={kind} onChange={(v) => { setKind(v); setErr(''); }} options={[{ value: 'vcard', label: 'Business card (vCard)' }, { value: 'redirect', label: 'Redirect link' }, { value: 'review', label: 'Review link' }]} /></Field>
+        {kind !== 'review' && <Field label="Plan" required error={err === 'Choose a plan' ? err : undefined} hint="Counts from when the link is activated"><Select value={planId} onChange={(v) => { setPlanId(v); setErr(''); }} placeholder="Choose a plan" options={plans} /></Field>}
+        <Field label="Full name of the user" hint="Optional. The card is made in this name."><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>
+        {err && err !== 'Choose a plan' && <p className="text-sm text-danger">{err}</p>}
+      </div>
+    </Dialog>
+  );
+}
+
 /** the rest of the payment, and how it is paid, is decided when the order is closed */
 function RemainingPaymentDialog({ order, accounts, deliveryDefault, onClose, onSave, busy, closing }) {
   const ships = order.fulfilment === 'delivery';
@@ -130,6 +161,7 @@ export function OrderDetail() {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [vendorId, setVendorId] = useState('');
+  const [linkDlg, setLinkDlg] = useState(false);
   const [payDlg, setPayDlg] = useState(null); // { then: the status to move to once the remaining payment is saved }
   const load = () => api.get(`/admin/orders/${id}`).then(({ data }) => setD(data));
   useEffect(() => { load(); }, [id]); // eslint-disable-line
@@ -146,7 +178,7 @@ export function OrderDetail() {
   const copy = (t, msg = 'Copied') => { navigator.clipboard?.writeText(t); toast.success(msg); };
   const writeNfc = async () => {
     let link = d.links[0];
-    if (!link) { const r = await run(api.post(`/admin/orders/${id}/short-link`, {})); link = r.data; await load(); }
+    if (!link) { setLinkDlg(true); return; } // a new link asks for its plan first
     const url = link.short_url;
     if (!('NDEFReader' in window)) { copy(url, 'Dynamic link copied - write it with any NFC writer app (Web NFC needs Chrome on Android)'); return; }
     try {
@@ -164,6 +196,7 @@ export function OrderDetail() {
   const items = o.items?.length ? o.items : [{ id: 0, name: o.nfc_card?.name || 'NFC card', quantity: o.quantity, unit_price: o.unit_price, total: o.amount }];
   return (
     <>
+      {linkDlg && <AddLinkDialog order={o} onClose={() => setLinkDlg(false)} onDone={() => { setLinkDlg(false); load(); }} />}
       {payDlg && <RemainingPaymentDialog order={o} accounts={d.accounts || []} deliveryDefault={d.delivery_default || 0} closing={!!payDlg.then} busy={busy === 'pay'} onClose={() => setPayDlg(null)} onSave={saveRemaining} />}
       <Link to="/admin/orders" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All orders</Link>
       <PageHeader eyebrow={`${SOURCE[o.source]?.[0] || 'Portal'} order${o.order_source ? ` · ${o.order_source.name}` : ''}${o.order_type && o.order_type !== 'nfc_profile' ? ` · ${ORDER_TYPE_LABEL[o.order_type]}` : ''}${Number(o.sample_credit) > 0 ? ` · sample credit ${Number(o.sample_credit)}` : ''}${Number(o.plan_credit) > 0 ? ` · plan credit ${Number(o.plan_credit)}` : ''} · ${fmtDateTime(o.created_at)} · by ${createdBy(o)}`} title={o.order_number} description={`${o.name} · ${rs(o.amount)} · ${paymentLabel(o)}${o.fulfilment === 'collection' ? ' · Office collection' : ''}`}>
@@ -255,7 +288,7 @@ export function OrderDetail() {
           </div>
           <div className="grid gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader icon={Link2} title="Dynamic links" description="QR / NFC links of this order - change their destination any time" actions={<Button size="xs" variant="outline" onClick={() => act('link', () => run(api.post(`/admin/orders/${id}/short-link`, {})))}><Plus />Add</Button>} />
+            <CardHeader icon={Link2} title="Dynamic links" description="QR / NFC links of this order - change their destination any time" actions={<Button size="xs" variant="outline" onClick={() => setLinkDlg(true)}><Plus />Add</Button>} />
             <CardBody className="space-y-2">
               {!d.links.length && <p className="text-sm text-muted-foreground">No link yet. One is created when you write the NFC chip.</p>}
               {d.links.map((l) => (
