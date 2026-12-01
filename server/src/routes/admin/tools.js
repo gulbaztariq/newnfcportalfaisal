@@ -46,6 +46,40 @@ r.post('/settings/db-upgrade', isSuperAdmin, wrap(async (_req, res) => {
   res.json({ message: added.length ? `Database upgraded: ${added.length} new field(s) added` : 'The database is already up to date', added });
 }));
 
+/* -------------------------------------------------------- clean slate (super admin) */
+/**
+ * Removes every order, every guest customer, every account except the super admins named in `keep`, and every plan.
+ * Needs { keep: [e-mails of super admins], confirm: 'DELETE' }. Nothing else (settings, templates, products, finance, links of pre-printed tags) is touched.
+ */
+r.post('/maintenance/clean-slate', isSuperAdmin, wrap(async (req, res) => {
+  const keep = [...new Set((Array.isArray(req.body.keep) ? req.body.keep : []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+  if (req.body.confirm !== 'DELETE') fail(422, 'Send confirm: "DELETE" to run this');
+  if (!keep.length) fail(422, 'Name the super admins to keep');
+  const { Op } = require('sequelize');
+  const keepers = await M.User.findAll({ where: { email: keep, role: 'super_admin' }, attributes: ['id', 'email'] });
+  if (keepers.length !== keep.length) fail(422, `Not every e-mail is an existing super admin (found ${keepers.map((k) => k.email).join(', ') || 'none'})`);
+  const keepIds = keepers.map((k) => k.id);
+  const out = { orders: 0, guests: 0, users: 0, plans: 0, links: 0, failed: [] };
+  const step = async (what, fn) => { try { await fn(); } catch (e) { out.failed.push(`${what}: ${e.message}`); } };
+
+  for (const o of await M.NfcOrder.findAll()) await step(`order ${o.order_number}`, async () => { await M.ShortLink.destroy({ where: { nfc_order_id: o.id } }); await o.destroy(); out.orders += 1; });
+  await step('guest customers', async () => { out.guests = await M.GuestCustomer.destroy({ where: {} }); });
+  for (const u of await M.User.findAll({ where: { id: { [Op.notIn]: keepIds } } })) {
+    await step(`user ${u.email}`, async () => {
+      await M.ShortLink.destroy({ where: { [Op.or]: [{ user_id: u.id }, { ordered_for: u.id }] } });
+      await M.Vcard.destroy({ where: { user_id: u.id } });
+      if (u.is_organisation) { await M.User.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null }, { where: { organisation_id: u.id } }); await M.Organisation.destroy({ where: { owner_id: u.id } }); }
+      await u.destroy(); out.users += 1;
+    });
+  }
+  await step('subscriptions', async () => { await M.Subscription.destroy({ where: { user_id: { [Op.notIn]: keepIds } } }); });
+  for (const p of await M.Plan.findAll()) await step(`plan ${p.name}`, async () => { await M.Subscription.destroy({ where: { plan_id: p.id } }); await p.setTemplates([]); await p.destroy(); out.plans += 1; });
+  await step('links', async () => { await M.ShortLink.update({ plan_id: null }, { where: { plan_id: { [Op.ne]: null } } }); });
+  require('../../services/security').audit(req, 'maintenance.clean_slate', 'system', null, { kept: keep, ...out });
+  settings.clearCache();
+  res.json({ message: 'Done', kept: keep, ...out });
+}));
+
 /* ------------------------------------------------------ custom domain guide */
 r.get('/custom-domains/guide', wrap(async (_req, res) => {
   const host = appUrl.replace(/^https?:\/\//, '');
