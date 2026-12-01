@@ -53,12 +53,13 @@ export function LinkRows({ rows, setRows }) {
 }
 
 /** a generated link: copy / QR */
-export function MadeLinks({ made }) {
+export function MadeLinks({ made, plans = [] }) {
+  const planName = (id) => plans.find((p) => String(p.id) === String(id))?.name;
   return (
     <div className="space-y-2">
       {made.map((l) => (
         <div key={l.id} className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-sm">
-          <div className="min-w-0"><p className="truncate font-mono font-semibold">{l.short_url}</p><p className="text-xs text-muted-foreground">{kindLabel(l.kind)}</p></div>
+          <div className="min-w-0">{l.title && !/^Order /.test(l.title) && <p className="truncate text-sm font-semibold">{l.title}</p>}<p className="truncate font-mono text-xs">{l.short_url}</p><p className="text-xs text-muted-foreground">{kindLabel(l.kind)}{planName(l.plan_id) ? ` · ${planName(l.plan_id)}` : ''}</p></div>
           <div className="flex shrink-0 gap-1">
             <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard?.writeText(l.short_url); toast.success('Link copied'); }}><Copy />Copy</Button>
             <ButtonLink size="sm" variant="ghost" href={`/api/admin/short-links/${l.id}/qrcode?size=800`}><QrCode />QR</ButtonLink>

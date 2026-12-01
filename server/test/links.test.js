@@ -312,3 +312,31 @@ test('an order with several users: each user gets their own link type, plan and 
   const bad = await admin.post('/api/admin/orders', { name: 'Walk In', phone: '03001234567', address: 'Shop 1', city: 'Karachi', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], links: [{ kind: 'vcard', names: ['No Plan'] }] });
   assert.equal(bad.status, 422, 'a card link without a plan is refused and no order is made');
 });
+
+test('one customer, ten cards: metal in three colours with three plans, wood in two with two plans, an epoxy plate with a review link, blank cards and keyrings with no link', async () => {
+  const pro = await M.Plan.create({ name: 'Pro', price: 3, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const ultra = await M.Plan.create({ name: 'Ultra', price: 4, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const sig = await M.Plan.create({ name: 'Signature', price: 5, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const mk = (name, extra = {}) => M.NfcCard.create({ name, slug: `${name.toLowerCase().replace(/\W+/g, '-')}-${Date.now()}`, price: 100, status: true, ...extra });
+  const metal = await mk('Metal Card', { manage_stock: true, variants: [{ name: 'Gold', price: 9000, stock: 5 }, { name: 'Silver', price: 8000, stock: 5 }, { name: 'Black', price: 8500, stock: 5 }] });
+  const wood = await mk('Wooden Card', { manage_stock: true, variants: [{ name: 'Dark wood', price: 6000, stock: 5 }, { name: 'Light wood', price: 6000, stock: 5 }] });
+  const epoxy = await mk('Epoxy Plate'); const pvc = await mk('Blank PVC', { price: 300 }); const key = await mk('Keyring', { price: 500 });
+  const r = await admin.post('/api/admin/orders', { name: 'Big Customer', phone: '03001234567', address: 'Shop 1', city: 'Karachi', customer_type: 'guest', order_type: 'nfc_profile',
+    items: [
+      { product_id: metal.id, variant: 'Gold', quantity: 1 }, { product_id: metal.id, variant: 'Silver', quantity: 1 }, { product_id: metal.id, variant: 'Black', quantity: 1 },
+      { product_id: wood.id, variant: 'Dark wood', quantity: 1 }, { product_id: wood.id, variant: 'Light wood', quantity: 1 },
+      { product_id: epoxy.id, quantity: 1 }, { product_id: pvc.id, quantity: 2 }, { product_id: key.id, quantity: 2 }],
+    links: [
+      { kind: 'vcard', plan_id: pro.id, names: ['Ali Gold'], title: 'Ali Gold' }, { kind: 'vcard', plan_id: ultra.id, names: ['Sana Silver'], title: 'Sana Silver' }, { kind: 'vcard', plan_id: sig.id, names: ['Omar Black'], title: 'Omar Black' },
+      { kind: 'vcard', plan_id: ultra.id, names: ['Hina Dark'], title: 'Hina Dark' }, { kind: 'vcard', plan_id: sig.id, names: ['Zain Light'], title: 'Zain Light' },
+      { kind: 'review', names: ['Cafe Epoxy Plate'], title: 'Cafe Epoxy Plate' }] });
+  assert.equal(r.status, 201, r.text);
+  const order = await M.NfcOrder.findByPk(r.body.data.id, { include: [{ model: M.NfcOrderItem, as: 'items' }] });
+  assert.equal(order.items.reduce((a, i) => a + i.quantity, 0), 10, 'ten cards in one order'); assert.equal(order.items.length, 8);
+  assert.equal(Number(order.subtotal), 9000 + 8000 + 8500 + 6000 + 6000 + 100 + 2 * 300 + 2 * 500, 'every piece is priced by its own option');
+  assert.equal(Number(order.items.find((i) => i.variant === 'Silver').unit_price), 8000, 'each colour has its own price');
+  const rows = await M.ShortLink.findAll({ where: { nfc_order_id: order.id }, order: [['id', 'ASC']] });
+  assert.deepEqual(rows.map((x) => [x.title, x.kind, x.plan_id]), [['Ali Gold', 'vcard', pro.id], ['Sana Silver', 'vcard', ultra.id], ['Omar Black', 'vcard', sig.id], ['Hina Dark', 'vcard', ultra.id], ['Zain Light', 'vcard', sig.id], ['Cafe Epoxy Plate', 'review', null]], 'six links: five cards with a plan, one review link, none for the blank cards and keyrings');
+  const m = await M.NfcCard.findByPk(metal.id); assert.deepEqual(m.variants.map((v) => v.stock), [4, 4, 4], 'one piece of each colour left the stock');
+  assert.equal((await admin.post('/api/admin/orders', { name: 'X', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: epoxy.id, quantity: 1 }], links: [{ kind: 'review', names: ['A'] }, { kind: 'review', names: ['B'] }] })).status, 201, 'links are independent of the number of pieces');
+});
