@@ -183,9 +183,11 @@ export default function OrderWizard() {
   // one person = one card = one link: as many names as pieces
   const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
   // one row per piece: every user has their own name, link type and plan
-  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', ...(l.link.users?.[i] || {}) }));
-  const setUser = (l, i, patch) => { const u = usersOf(l); u[i] = { ...u[i], ...patch }; if (patch.kind === 'review') u[i].plan_id = ''; setLink(l, { users: u }); };
-  const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...x, kind: u[0].kind, plan_id: u[0].plan_id } : x)) }); };
+  // the plan of the chosen option (a variation made for a plan) is the starting plan of each link; the staff can still change it
+  const planOfLine = (l) => String(products[l.product_id]?.variants?.find((v) => v.name === l.variant)?.plan_id || products[l.product_id]?.plan_id || '');
+  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: planOfLine(l), ...(l.link.users?.[i] || {}) }));
+  const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'review') raw[i].plan_id = ''; setLink(l, { users: raw }); };
+  const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...(l.link.users?.[i] || {}), kind: u[0].kind, plan_id: u[0].plan_id } : l.link.users?.[0] || {})) }); };
   const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
 
   const validate = () => {

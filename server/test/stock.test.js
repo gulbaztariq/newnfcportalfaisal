@@ -91,3 +91,11 @@ test('colour x plan: variations of one colour share its stock (the plan is not a
   assert.deepEqual((await fresh(p.id)).variants.map((v) => v.stock), [2, 2, 4, 4], 'a manual change reaches the whole colour');
   const { summary } = require('../src/services/stock'); assert.equal(summary(await fresh(p.id)).qty, 6, 'the total counts each colour once');
 });
+
+test('a variation made for a plan carries that plan to the order form (the link starts on it)', async () => {
+  const plan = await M.Plan.create({ name: 'Ultra X', price: 4, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const p = await make({ name: 'Metal Plan Link', manage_stock: true, variants: JSON.stringify([{ name: 'Black / Ultra X', price: 4500, stock: 3, group: 'Black', plan_id: plan.id }, { name: 'Black / Plain', price: 3000, stock: 3, group: 'Black' }]) });
+  assert.equal(p.variants[0].plan_id, plan.id); assert.equal(p.variants[1].plan_id, undefined);
+  const meta = (await admin.get('/api/admin/orders-meta')).body;
+  const mp = meta.products.find((x) => x.id === p.id); assert.equal(mp.variants[0].plan_id, plan.id, 'the order form sees the plan of the option'); assert.equal(mp.variants[0].group, 'Black');
+});
