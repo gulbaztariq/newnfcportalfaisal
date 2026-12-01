@@ -445,7 +445,8 @@ const blankProduct = { product_kind: '', order_source_id: '', discount_type: 'fi
 export function stockInfo(p) {
   if (!p.manage_stock) return null;
   const vs = p.variants || []; const low = Number(p.low_stock_threshold) || 0;
-  const qs = vs.length ? vs.map((v) => Number(v.stock) || 0) : [Number(p.stock_qty) || 0];
+  const seen = new Set(); // variations of one group ("Black / Ultra", "Black / Pro") are one stock: count it once
+  const qs = vs.length ? vs.filter((v) => { if (!v.group) return true; if (seen.has(v.group)) return false; seen.add(v.group); return true; }).map((v) => Number(v.stock) || 0) : [Number(p.stock_qty) || 0];
   const total = qs.reduce((a, b) => a + b, 0);
   const status = qs.every((q) => q <= 0) ? 'out' : qs.some((q) => q > 0 && q <= low) ? 'low' : 'in';
   return { total, status };
@@ -453,7 +454,11 @@ export function stockInfo(p) {
 const STOCK_TONE = { in: 'success', low: 'warning', out: 'danger', backorder: 'warning' };
 const STOCK_LABEL = { in: 'In stock', low: 'Low stock', out: 'Out of stock', backorder: 'On backorder' };
 /** every combination of the attributes: [[Black, White], [PVC, Metal]] -> Black / PVC, Black / Metal, White / PVC, White / Metal */
-const combos = (lists) => lists.reduce((acc, vals) => acc.flatMap((a) => vals.map((v) => (a ? `${a} / ${v}` : v))), ['']);
+/** every combination as a list of values: [[Black, White], [Ultra, Pro]] -> [Black, Ultra], [Black, Pro], ... */
+const comboParts = (lists) => lists.reduce((acc, vals) => acc.flatMap((a) => vals.map((v) => [...a, v])), [[]]);
+const combos = (lists) => comboParts(lists).map((x) => x.join(' / '));
+/** an attribute holds physical stock unless it is a plan (the plan is not a thing on a shelf) */
+const holdsStock = (a) => (a.stock === undefined ? !/plan/i.test(a.name) : a.stock);
 
 export function Products() {
   const [rows, setRows] = useState(null);
@@ -528,14 +533,22 @@ function ProductForm({ product, onClose, onSaved }) {
     try { await run(product.id ? api.put(`/admin/nfc-cards/${product.id}`, toFormData(body)) : api.post('/admin/nfc-cards', toFormData(body))); onSaved(); } catch (e) { form.setErrors(e.errors || {}); } finally { setBusy(false); }
   };
   const generate = () => {
-    const lists = attrs.map((a) => a.values.split(',').map((x) => x.trim()).filter(Boolean)).filter((l) => l.length);
-    if (!lists.length) return;
-    const names = combos(lists); const have = new Map(v.variants.map((x) => [x.name.toLowerCase(), x]));
-    form.set('variants', names.map((name) => have.get(name.toLowerCase()) || { name, price: v.price || '', stock: 0 }).concat(v.variants.filter((x) => !names.some((n) => n.toLowerCase() === x.name.toLowerCase()))));
+    const used = attrs.filter((a) => a.values.split(',').some((x) => x.trim()));
+    if (!used.length) return;
+    const lists = used.map((a) => a.values.split(',').map((x) => x.trim()).filter(Boolean));
+    const parts = comboParts(lists); const mixed = used.some((a) => !holdsStock(a)) && used.some(holdsStock);
+    const have = new Map(v.variants.map((x) => [x.name.toLowerCase(), x]));
+    const made = parts.map((pt) => {
+      const name = pt.join(' / '); const group = mixed ? pt.filter((_, i) => holdsStock(used[i])).join(' / ') : undefined;
+      const old = have.get(name.toLowerCase()); const sibling = group && v.variants.find((x) => x.group === group);
+      return old ? { ...old, group: group ?? old.group } : { name, price: v.price || '', stock: sibling ? sibling.stock : 0, group };
+    });
+    form.set('variants', made.concat(v.variants.filter((x) => !made.some((n) => n.name.toLowerCase() === x.name.toLowerCase()))));
     form.set('manage_stock', true);
-    toast.success(`${names.length} variations ready. Write the price and quantity of each.`);
+    toast.success(mixed ? `${made.length} variations ready. Write the quantity once per ${used.filter(holdsStock).map((a) => a.name || 'option').join(' / ')}; the plan has no stock.` : `${made.length} variations ready. Write the price and quantity of each.`);
   };
-  const addVariation = () => { form.set('variants', [...v.variants, { name: '', price: v.price || '', stock: 0 }]); form.set('manage_stock', true); };
+  /** the quantity belongs to the whole group of variations that are the same physical piece */
+  const setStock = (i, val) => form.set('variants', v.variants.map((x, j) => (j === i || (v.variants[i].group && x.group === v.variants[i].group) ? { ...x, stock: val } : x)));
   const setVar = (i, k, val) => form.set('variants', v.variants.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
   const grid = 'sm:grid-cols-[1fr_7rem_5.5rem_2.5rem]';
   return (
@@ -568,6 +581,9 @@ function ProductForm({ product, onClose, onSaved }) {
               <div key={i} className="flex gap-2">
                 <Input className="w-36 shrink-0" value={a.name} onChange={(e) => setAttrs(attrs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Colour" aria-label="Attribute" />
                 <Input value={a.values} onChange={(e) => setAttrs(attrs.map((x, j) => (j === i ? { ...x, values: e.target.value } : x)))} placeholder="Black, White, Gold" aria-label="Values" />
+                <Tip content={holdsStock(a) ? 'This option has its own stock (a colour, a material). Tap to make it a plan: no stock.' : 'No stock of its own (a plan). Tap to count stock for it.'}>
+                  <button type="button" onClick={() => setAttrs(attrs.map((x, j) => (j === i ? { ...x, stock: !holdsStock(a) } : x)))} className={cn('shrink-0 cursor-pointer rounded-xl border px-2.5 text-xs font-medium', holdsStock(a) ? 'border-primary/40 bg-primary-soft text-primary' : 'border-border text-muted-foreground')}>{holdsStock(a) ? 'Has stock' : 'No stock'}</button>
+                </Tip>
                 <Button variant="ghost" size="icon" onClick={() => setAttrs(attrs.filter((_, j) => j !== i))} aria-label="Remove attribute"><Trash2 /></Button>
               </div>
             ))}
@@ -587,7 +603,9 @@ function ProductForm({ product, onClose, onSaved }) {
                     {x.sku && <p className="mt-0.5 truncate px-1 font-mono text-[11px] text-muted-foreground">SKU {x.sku}</p>}
                   </div>
                   <Input type="number" min="0" value={x.price ?? ''} onChange={(e) => setVar(i, 'price', e.target.value)} placeholder="Price" aria-label="Price" />
-                  <Input type="number" min="0" value={x.stock ?? 0} onChange={(e) => setVar(i, 'stock', e.target.value)} aria-label="Quantity" />
+                  {x.group && v.variants.findIndex((y) => y.group === x.group) !== i
+                    ? <p className="px-1 text-xs text-muted-foreground" title="Shares the quantity of the first one">= {x.group} ({x.stock ?? 0})</p>
+                    : <div><Input type="number" min="0" value={x.stock ?? 0} onChange={(e) => (x.group ? setStock(i, e.target.value) : setVar(i, 'stock', e.target.value))} aria-label="Quantity" />{x.group && <p className="mt-0.5 px-1 text-[11px] text-muted-foreground">all {x.group}</p>}</div>}
                   <Button variant="ghost" size="icon" onClick={() => form.set('variants', v.variants.filter((_, j) => j !== i))} aria-label="Remove variation"><Trash2 /></Button>
                 </div>
               ))}
@@ -628,7 +646,7 @@ function StockDialog({ product, onClose, onChanged }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" icon={Boxes} title={`Stock: ${p.name}`} description="Orders take pieces off by themselves. Use this when you receive new pieces, lose some or count the shelf.">
       <div className="space-y-4">
-        {vs.length > 0 && <Field label="Variation"><Select value={variant} onChange={setVariant} options={vs.map((x) => ({ value: x.name, label: `${x.name} (${Number(x.stock) || 0} in stock)` }))} /></Field>}
+        {vs.length > 0 && <Field label="Variation"><Select value={variant} onChange={setVariant} options={vs.filter((x, i) => !x.group || vs.findIndex((y) => y.group === x.group) === i).map((x) => ({ value: x.name, label: `${x.group || x.name} (${Number(x.stock) || 0} in stock)` }))} /></Field>}
         <div className="flex flex-wrap items-end gap-3">
           <Segmented id="stk-mode" value={mode} onChange={setMode} options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove' }, { value: 'set', label: 'Count' }]} />
           <Field label={mode === 'set' ? 'Pieces on the shelf' : 'Pieces'} hint={`Now ${current}`} className="w-40"><Input type="number" min="0" value={n} onChange={(e) => setN(e.target.value)} /></Field>

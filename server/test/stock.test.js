@@ -74,3 +74,20 @@ test('SKUs write themselves; a variation carries its own price and the product s
   assert.equal((await fresh(p.id)).category, 'Metal', 'products follow a renamed category');
   assert.ok((await admin.get('/api/admin/product-categories?all=1')).body.data.some((x) => x.name === 'Metal'));
 });
+
+test('colour x plan: variations of one colour share its stock (the plan is not a physical thing)', async () => {
+  const p = await make({ name: 'Metal Colour Plan', manage_stock: true, variants: JSON.stringify([
+    { name: 'Black / Ultra', price: 4500, stock: 5, group: 'Black' }, { name: 'Black / Pro', price: 3800, stock: 99, group: 'Black' },
+    { name: 'Bronze / Ultra', price: 4500, stock: 2, group: 'Bronze' }, { name: 'Bronze / Pro', price: 3800, stock: 2, group: 'Bronze' }]) });
+  assert.deepEqual(p.variants.map((v) => v.stock), [5, 5, 2, 2], 'a colour has one quantity: the first row wins');
+  assert.equal((await order([{ product_id: p.id, quantity: 3, variant: 'Black / Ultra' }])).status, 201);
+  let vs = (await fresh(p.id)).variants; assert.deepEqual(vs.map((v) => v.stock), [2, 2, 2, 2], 'both Black rows lost three pieces');
+  assert.equal((await order([{ product_id: p.id, quantity: 3, variant: 'Black / Pro' }])).status, 422, 'only 2 black cards left, whatever the plan');
+  // two lines of the same colour in one order are counted together
+  assert.equal((await order([{ product_id: p.id, quantity: 2, variant: 'Bronze / Ultra' }, { product_id: p.id, quantity: 1, variant: 'Bronze / Pro' }])).status, 422, 'together they need 3 bronze, 2 exist');
+  assert.equal((await order([{ product_id: p.id, quantity: 1, variant: 'Bronze / Ultra' }, { product_id: p.id, quantity: 1, variant: 'Bronze / Pro' }])).status, 201);
+  vs = (await fresh(p.id)).variants; assert.deepEqual(vs.map((v) => v.stock), [2, 2, 0, 0]);
+  const adj = await admin.post(`/api/admin/nfc-cards/${p.id}/stock`, { variant: 'Bronze / Pro', change: 4 }); assert.equal(adj.status, 200, adj.text);
+  assert.deepEqual((await fresh(p.id)).variants.map((v) => v.stock), [2, 2, 4, 4], 'a manual change reaches the whole colour');
+  const { summary } = require('../src/services/stock'); assert.equal(summary(await fresh(p.id)).qty, 6, 'the total counts each colour once');
+});
