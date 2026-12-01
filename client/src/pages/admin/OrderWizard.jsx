@@ -164,11 +164,18 @@ export default function OrderWizard() {
   };
   const setLine = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const pickProduct = (key, p) => setLine(key, { product_id: p ? p.id : '', variant: (sellable(p || {}).find((v) => !p.manage_stock || Number(v.stock) > 0) || sellable(p || {})[0])?.name ?? '', unit_price: '', quantity: type === 'sample' ? 1 : (type === 'wholesale' && p ? Number(meta.wholesale_tiers?.[0]?.min) || 1 : 1) });
+  // the same product with a different option (e.g. a metal card in gold, then silver, then black), starting with one piece
+  const addOption = (l) => {
+    const p = products[l.product_id]; const used = new Set(lines.filter((x) => x.product_id === l.product_id).map((x) => x.variant));
+    const next = sellable(p).find((v) => !used.has(v.name) && (!p.manage_stock || Number(v.stock) > 0)) || sellable(p).find((v) => !used.has(v.name));
+    if (!next) { toast.error('Every option of this product is already on the order'); return; }
+    setLines((ls) => { const at = ls.findIndex((x) => x.key === l.key); const nl = mkLine({ product_id: l.product_id, variant: next.name, quantity: 1, link: { on: l.link.on, users: [] } }); return [...ls.slice(0, at + 1), nl, ...ls.slice(at + 1)]; });
+  };
   const setQty = (l, raw) => { let n = Math.min(200, Math.max(1, parseInt(raw, 10) || 1)); const left = leftOf(products[l.product_id], l.variant); if (left !== null && left > 0 ) n = Math.min(n, left); if (type === 'sample') n = Math.min(sampleMax, n); setLine(l.key, { quantity: n }); };
   const srcName = (id) => meta.sources.find((x) => x.id === id)?.name;
   const searchProducts = (key) => (q) => {
-    const t = q.trim().toLowerCase(); const taken = new Set(valid.filter((l) => l.key !== key).map((l) => String(l.product_id)));
-    return Promise.resolve(pool.filter((p) => !taken.has(String(p.id)) && (!t || `${p.name} ${p.sku || ''} ${p.category || ''} ${srcName(p.order_source_id) || ''}`.toLowerCase().includes(t))).slice(0, 500));
+    const t = q.trim().toLowerCase(); // the same product may be on several lines (a different option on each)
+    return Promise.resolve(pool.filter((p) => (!t || `${p.name} ${p.sku || ''} ${p.category || ''} ${srcName(p.order_source_id) || ''}`.toLowerCase().includes(t))).slice(0, 500));
   };
   const setLink = (l, patch) => setLine(l.key, { link: { ...l.link, ...patch } });
   // each product with its link switch on gets its own links (a renewal or an upgrade changes the plan of someone who already has a link)
@@ -197,7 +204,8 @@ export default function OrderWizard() {
       else if (quote && !quote.error && a > Number(quote.total)) e.advance_amount = 'The advance is more than the order total';
       if (meta.accounts?.length && !form.advance_account_id) e.advance_account_id = 'Choose how the advance was paid';
     }
-    if (linkLines.some((l) => usersOf(l).some((u) => !u.name.trim()))) e.products = 'Enter the full name of every user who gets a link';
+    if (new Set(valid.map((l) => `${l.product_id}|${l.variant}`)).size < valid.length) e.products = 'Two lines have the same product and option. Raise the quantity of one line instead.';
+    else if (linkLines.some((l) => usersOf(l).some((u) => !u.name.trim()))) e.products = 'Enter the name of every user or link that gets a link';
     else if (linkLines.some((l) => usersOf(l).some((u) => u.kind !== 'review' && !u.plan_id))) e.products = 'Choose a plan for every link that needs one';
     return e;
   };
@@ -242,7 +250,7 @@ export default function OrderWizard() {
           )}
           {result.renewed && <p className="relative mt-1 font-medium text-success">Plan {o.order_type === 'upgrade' ? 'upgraded, valid until' : 'renewed until'} {new Date(result.renewed.ends_at).toLocaleDateString()}</p>}
           <p className="relative mt-1 text-muted-foreground">{planChange ? form.customer?.name : form.name} · {money(cur, o.amount)} · {o.fulfilment === 'digital' ? 'Digital, no shipping' : o.fulfilment === 'collection' ? 'No delivery' : 'Courier delivery'}</p>
-          {result.links?.length > 0 && <div className="relative mt-6 space-y-2 rounded-2xl border border-border bg-muted/40 p-4 text-left text-sm"><p className="flex items-center gap-2 font-semibold"><Link2 className="size-4 text-primary" />{result.links.length} link{result.links.length === 1 ? '' : 's'} generated</p><MadeLinks made={result.links} /></div>}
+          {result.links?.length > 0 && <div className="relative mt-6 space-y-2 rounded-2xl border border-border bg-muted/40 p-4 text-left text-sm"><p className="flex items-center gap-2 font-semibold"><Link2 className="size-4 text-primary" />{result.links.length} link{result.links.length === 1 ? '' : 's'} generated</p><MadeLinks made={result.links} plans={meta.plans || []} /></div>}
           <div className="relative mt-6 flex flex-wrap justify-center gap-2">
             {o.order_type === 'sample' && <Button variant="outline" onClick={() => navigate(`/admin/orders/new?sample=${o.id}`)}><Boxes />Bulk order from this sample</Button>}
             {result.guest && <Button variant="outline" onClick={() => navigate(`/admin/guest-customers/${result.guest.id}`)}><UserRound />Guest journey</Button>}
@@ -333,7 +341,7 @@ export default function OrderWizard() {
                                 </div>
                                 {usersOf(l).map((u, k) => (
                                   <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr]">
-                                    <Field label={`User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
+                                    <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
                                     <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
                                     {u.kind !== 'review'
                                       ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>
@@ -346,6 +354,7 @@ export default function OrderWizard() {
                         )}
                       </>
                     )}
+                    {p && !planChange && sellable(p).length > 1 && <div><Button size="xs" variant="soft" onClick={() => addOption(l)}><Plus />Another option of {p.name}</Button></div>}
                     {i === 0 && errors.products && <p className="text-sm text-danger">{errors.products}</p>}
                   </div>
                 );

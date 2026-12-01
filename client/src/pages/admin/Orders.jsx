@@ -537,7 +537,7 @@ function ProductForm({ product, onClose, onSaved }) {
   };
   const addVariation = () => { form.set('variants', [...v.variants, { name: '', price: v.price || '', stock: 0 }]); form.set('manage_stock', true); };
   const setVar = (i, k, val) => form.set('variants', v.variants.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
-  const grid = 'sm:grid-cols-[1fr_7rem_5.5rem_3.5rem_2.5rem]';
+  const grid = 'sm:grid-cols-[1fr_7rem_5.5rem_2.5rem]';
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="xl" icon={Package} title={product.id ? `Edit ${product.name}` : 'New product'}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save product</Button></>}>
@@ -579,16 +579,15 @@ function ProductForm({ product, onClose, onSaved }) {
           {form.errors.variants && <p className="text-sm text-danger">{form.errors.variants}</p>}
           {hasVars && (
             <div className="space-y-2">
-              <div className={cn('hidden gap-2 px-1 text-xs font-medium text-muted-foreground sm:grid', grid)}><span>Variation</span><span>Price (Rs)</span><span>Qty</span><span>On sale</span><span /></div>
+              <div className={cn('hidden gap-2 px-1 text-xs font-medium text-muted-foreground sm:grid', grid)}><span>Variation</span><span>Price (Rs)</span><span>Qty</span><span /></div>
               {v.variants.map((x, i) => (
-                <div key={i} className={cn('grid gap-2 sm:items-center', grid, x.enabled === false && 'opacity-60')}>
+                <div key={i} className={cn('grid gap-2 sm:items-center', grid)}>
                   <div className="min-w-0">
                     <Input value={x.name} onChange={(e) => setVar(i, 'name', e.target.value)} placeholder="e.g. Black / PVC" aria-label="Variation" />
                     {x.sku && <p className="mt-0.5 truncate px-1 font-mono text-[11px] text-muted-foreground">SKU {x.sku}</p>}
                   </div>
                   <Input type="number" min="0" value={x.price ?? ''} onChange={(e) => setVar(i, 'price', e.target.value)} placeholder="Price" aria-label="Price" />
                   <Input type="number" min="0" value={x.stock ?? 0} onChange={(e) => setVar(i, 'stock', e.target.value)} aria-label="Quantity" />
-                  <Switch size="sm" checked={x.enabled !== false} onChange={(on) => setVar(i, 'enabled', on)} />
                   <Button variant="ghost" size="icon" onClick={() => form.set('variants', v.variants.filter((_, j) => j !== i))} aria-label="Remove variation"><Trash2 /></Button>
                 </div>
               ))}
