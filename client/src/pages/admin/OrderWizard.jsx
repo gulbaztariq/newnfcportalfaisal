@@ -117,7 +117,14 @@ export default function OrderWizard() {
   const actualOf = (l) => (l.unit_price !== '' ? Number(l.unit_price) : r2(estimate(meta, products[l.product_id], l.variant, Number(l.quantity) || 1, type)));
   const saleOf = (l) => (l.sale_price !== '' && Number(l.sale_price) < actualOf(l) ? Number(l.sale_price) : null);
   const discountOf = (l) => (saleOf(l) === null ? 0 : (actualOf(l) - saleOf(l)) * (Number(l.quantity) || 1));
+  // each product with its link switch on gets its own links, one per piece: every user has their own name, link type, plan and (optionally) plan price
+  const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
+  const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
+  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
+  // the plans are priced apart from the cards: every link with a plan adds the plan price (or the price typed for it)
+  const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id) || undefined, price: u.price === '' ? undefined : u.price })));
   const payload = () => ({
+    links: planSpecs(),
     items: valid.map((l) => ({ product_id: l.product_id, variant: l.variant, quantity: l.quantity, unit_price: saleOf(l) === null ? l.unit_price : actualOf(l), customization: false })),
     order_type: type, social_variant: type === 'social' ? SOCIAL_KIND[products[valid[0]?.product_id]?.product_kind] : undefined,
     sample_order_id: type === 'wholesale' ? form.sample_order?.id : undefined, plan_credit: type === 'upgrade' && form.plan_credit !== '' ? form.plan_credit : undefined,
@@ -142,14 +149,14 @@ export default function OrderWizard() {
       api.get(`/admin/orders/${params.get('reorder')}`).then(({ data }) => {
         const o = data.data;
         fill({ ...base(o) });
-        setLines(o.items?.length ? o.items.map((it) => mkLine({ product_id: it.nfc_card_id, variant: it.variant || '', quantity: it.quantity, unit_price: String(Number(it.unit_price)) })) : [newLine()]);
+        setLines(o.items?.some((it) => it.nfc_card_id) ? o.items.filter((it) => it.nfc_card_id).map((it) => mkLine({ product_id: it.nfc_card_id, variant: it.variant || '', quantity: it.quantity, unit_price: String(Number(it.unit_price)) })) : [newLine()]);
         setReorderOf(o.order_number);
       }).catch(() => toast.error('Could not load the order to reorder'));
     } else if (params.get('bulk') || params.get('sample')) {
       api.get(`/admin/orders/${params.get('bulk') || params.get('sample')}`).then(({ data }) => {
         const o = data.data; const minQty = meta.wholesale_tiers?.[0]?.min || 25;
         fill({ ...base(o), type_override: 'wholesale', sample_order: o.order_type === 'sample' ? { id: o.id, order_number: o.order_number, credit: (o.items || []).reduce((a, i) => a + Number(i.total), 0) } : null });
-        setLines((o.items?.length ? o.items : []).map((it) => mkLine({ product_id: it.nfc_card_id, variant: it.variant || '', quantity: minQty })));
+        setLines((o.items || []).filter((it) => it.nfc_card_id).map((it) => mkLine({ product_id: it.nfc_card_id, variant: it.variant || '', quantity: minQty })));
         setReorderOf(`bulk from ${o.order_number}`);
       }).catch(() => toast.error('Could not load the order'));
     } else if (params.get('guest')) {
@@ -178,14 +185,6 @@ export default function OrderWizard() {
     return Promise.resolve(pool.filter((p) => (!t || `${p.name} ${p.sku || ''} ${p.category || ''} ${srcName(p.order_source_id) || ''}`.toLowerCase().includes(t))).slice(0, 500));
   };
   const setLink = (l, patch) => setLine(l.key, { link: { ...l.link, ...patch } });
-  // each product with its link switch on gets its own links (a renewal or an upgrade changes the plan of someone who already has a link)
-  const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
-  // one person = one card = one link: as many names as pieces
-  const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
-  // one row per piece: every user has their own name, link type and plan
-  // the plan of the chosen option (a variation made for a plan) is the starting plan of each link; the staff can still change it
-  const planOfLine = (l) => String(products[l.product_id]?.variants?.find((v) => v.name === l.variant)?.plan_id || products[l.product_id]?.plan_id || '');
-  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: planOfLine(l), ...(l.link.users?.[i] || {}) }));
   const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'review') raw[i].plan_id = ''; setLink(l, { users: raw }); };
   const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...(l.link.users?.[i] || {}), kind: u[0].kind, plan_id: u[0].plan_id } : l.link.users?.[0] || {})) }); };
   const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
@@ -222,7 +221,7 @@ export default function OrderWizard() {
         customer_type: planChange ? 'existing' : 'guest', user_id: planChange ? form.customer.id : undefined, guest_customer_id: planChange ? undefined : form.guest?.id,
         advance_amount: form.advance_on ? form.advance_amount : undefined, advance_account_id: form.advance_on && form.advance_account_id ? form.advance_account_id : undefined,
       };
-      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), names: [u.name.trim()], title: u.name.trim() }))) }));
+      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), price: u.price === '' ? undefined : u.price, names: [u.name.trim()], title: u.name.trim() }))) }));
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
@@ -341,15 +340,19 @@ export default function OrderWizard() {
                                   <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
                                   {qty > 1 && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
                                 </div>
-                                {usersOf(l).map((u, k) => (
-                                  <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr]">
-                                    <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
-                                    <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
-                                    {u.kind !== 'review'
-                                      ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>
-                                      : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
-                                  </div>
-                                ))}
+                                {usersOf(l).map((u, k) => {
+                                  const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
+                                  return (
+                                    <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_7rem]">
+                                      <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
+                                      <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
+                                      {u.kind !== 'review'
+                                        ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${money(cur, x.price)}` }))} /></Field>
+                                        : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
+                                      {u.kind !== 'review' ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: decimal(e.target.value) })} /></Field> : <span />}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>
@@ -411,6 +414,11 @@ export default function OrderWizard() {
                     <span className="shrink-0">{quote?.lines?.[i] ? money(cur, quote.lines[i].total) : '…'}</span>
                   </li>
                 ))}
+              </ul>
+            )}
+            {(quote?.plan_lines || []).length > 0 && (
+              <ul className="space-y-1.5 border-t border-border pt-3">
+                {quote.plan_lines.map((pl, i) => <li key={i} className="flex justify-between gap-3"><span className="min-w-0 truncate">{pl.name} <span className="text-muted-foreground">× {pl.quantity}</span></span><span className="shrink-0">{money(cur, pl.total)}</span></li>)}
               </ul>
             )}
             <div className="space-y-1.5 border-t border-border pt-3">

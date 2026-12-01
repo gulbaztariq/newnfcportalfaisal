@@ -256,7 +256,7 @@ r.get('/orders-meta', wrap(async (_req, res) => {
   const [sources, products, plans, accounts] = await Promise.all([
     M.OrderSource.findAll({ where: { status: true }, attributes: ['id', 'name', 'url', 'last_synced_at', 'platform'], order: [['name', 'ASC']] }),
     M.NfcCard.findAll({ where: { status: true }, attributes: ['id', 'name', 'category', 'source_price', 'sku', 'images', 'price', 'variants', 'customization_price', 'plan_id', 'front_image', 'product_kind', 'order_source_id', 'discount_type', 'discount_value', 'sample_price', 'wholesale_tiers', 'no_wholesale_tiers', 'tags_per_unit', 'manage_stock', 'stock_qty', 'low_stock_threshold', 'allow_backorder'], include: [{ model: M.Plan, as: 'plan', attributes: ['id', 'name', 'price', 'frequency'] }], order: [['sort', 'ASC'], ['id', 'ASC']] }),
-    M.Plan.findAll({ where: { status: true }, attributes: ['id', 'name'] }),
+    M.Plan.findAll({ where: { status: true }, attributes: ['id', 'name', 'price', 'frequency'] }),
     M.FinanceAccount.findAll({ where: { status: true }, attributes: ['id', 'name', 'type'], order: [['id', 'ASC']] }),
   ]);
   res.json({
@@ -275,7 +275,8 @@ r.get('/sample-orders', wrap(async (req, res) => {
   res.json({ data: rows.filter((o) => !used.has(o.id)).map((o) => ({ id: o.id, order_number: o.order_number, name: o.name, company_name: o.company_name, phone: o.phone, status: o.order_status, credit: r2((o.items || []).reduce((a, i) => a + Number(i.total), 0)), created_at: o.created_at })) });
 }));
 r.post('/orders/quote', wrap(async (req, res) => {
-  res.json(quoteJson(await orders.quote(jsonList(req.body.items), await adminQuoteOpts(req.body))));
+  const q = await orders.quote(jsonList(req.body.items), await adminQuoteOpts(req.body));
+  res.json(quoteJson(await orders.applyPlanCharges(q, jsonList(req.body.links)))); // the plans of the links are priced on their own
 }));
 
 /*
@@ -313,6 +314,7 @@ r.post('/orders', wrap(async (req, res) => {
     if (!['existing', 'organisation'].includes(type)) fail(422, 'Validation failed', { user_id: 'Choose the customer whose plan is being renewed' });
   }
   const q = await orders.quote(jsonList(b.items), await adminQuoteOpts(b));
+  await orders.applyPlanCharges(q, jsonList(b.links));
   if (['renewal', 'upgrade'].includes(b.order_type) && !q.lines.every((l) => l.product.plan_id)) fail(422, 'Validation failed', { items: `A ${b.order_type} needs a plan product` });
   if (b.order_type === 'upgrade' && q.lines.length !== 1) fail(422, 'Validation failed', { items: 'Choose one plan to upgrade to' });
   const email = b.email ? String(b.email).toLowerCase().trim() : null;

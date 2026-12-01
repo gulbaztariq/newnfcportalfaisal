@@ -100,7 +100,6 @@ export function Orders() {
 
 /** a link for this order: the plan is chosen here, so every card link knows what the customer gets */
 function AddLinkDialog({ order, onClose, onDone }) {
-  const [plans, setPlans] = useState([]);
   const [kind, setKind] = useState('vcard');
   const [planId, setPlanId] = useState('');
   const [name, setName] = useState('');
@@ -458,9 +457,6 @@ const STOCK_LABEL = { in: 'In stock', low: 'Low stock', out: 'Out of stock', bac
 const comboParts = (lists) => lists.reduce((acc, vals) => acc.flatMap((a) => vals.map((v) => [...a, v])), [[]]);
 const combos = (lists) => comboParts(lists).map((x) => x.join(' / '));
 /** an attribute holds physical stock unless it is a plan (the plan is not a thing on a shelf) */
-const modeOf = (a) => a.mode || (/plan/i.test(a.name) ? 'plan' : 'stock');
-const holdsStock = (a) => modeOf(a) === 'stock';
-const MODES = [{ value: 'stock', label: 'Option with stock' }, { value: 'other', label: 'Option, no stock' }, { value: 'plan', label: 'Plan' }];
 
 export function Products() {
   const [rows, setRows] = useState(null);
@@ -523,7 +519,6 @@ function ProductForm({ product, onClose, onSaved }) {
   const [cats, setCats] = useState([]);
   const [plans, setPlans] = useState([]);
   const [attrs, setAttrs] = useState([]);
-  useEffect(() => { api.get('/admin/lookups').then(({ data }) => setPlans(data.plans.map((x) => ({ id: x.id, name: x.name })))).catch(() => {}); }, []);
   useEffect(() => { api.get('/admin/product-categories', { params: { all: 1 } }).then(({ data }) => setCats(data.data.filter((c) => c.status).map((c) => ({ value: c.name, label: c.name })))).catch(() => {}); }, []);
   const v = form.values;
   const hasVars = v.variants.length > 0;
@@ -536,23 +531,16 @@ function ProductForm({ product, onClose, onSaved }) {
     for (const k of ['id', 'created_at', 'updated_at', 'components', 'images', 'slug', 'plan']) delete body[k];
     try { await run(product.id ? api.put(`/admin/nfc-cards/${product.id}`, toFormData(body)) : api.post('/admin/nfc-cards', toFormData(body))); onSaved(); } catch (e) { form.setErrors(e.errors || {}); } finally { setBusy(false); }
   };
-  const valuesOf = (a) => (modeOf(a) === 'plan' ? plans.filter((x) => (a.plans || []).includes(x.id)).map((x) => x.name) : a.values.split(',').map((x) => x.trim()).filter(Boolean));
+  const valuesOf = (a) => a.values.split(',').map((x) => x.trim()).filter(Boolean);
   const generate = () => {
     const used = attrs.filter((a) => valuesOf(a).length);
     if (!used.length) return;
-    const parts = comboParts(used.map(valuesOf));
-    const anyOther = used.some((a) => !holdsStock(a));
+    const names = combos(used.map(valuesOf));
     const have = new Map(v.variants.map((x) => [x.name.toLowerCase(), x]));
-    const made = parts.map((pt) => {
-      const name = pt.join(' / ');
-      const group = anyOther ? (pt.filter((_, i) => holdsStock(used[i])).join(' / ') || 'All') : undefined; // the same colour in any plan is one stock
-      const planAt = used.findIndex((a) => modeOf(a) === 'plan'); const plan_id = planAt >= 0 ? plans.find((x) => x.name === pt[planAt])?.id : undefined;
-      const old = have.get(name.toLowerCase()); const sibling = group && v.variants.find((x) => x.group === group);
-      return old ? { ...old, group: group ?? old.group, plan_id: plan_id ?? old.plan_id } : { name, price: v.price || '', stock: sibling ? sibling.stock : 0, group, plan_id };
-    });
-    form.set('variants', made.concat(v.variants.filter((x) => !made.some((n) => n.name.toLowerCase() === x.name.toLowerCase()))));
+    const made = names.map((name) => have.get(name.toLowerCase()) || { name, price: v.price || '', stock: 0 });
+    form.set('variants', made.concat(v.variants.filter((x) => !names.some((n) => n.toLowerCase() === x.name.toLowerCase()))));
     form.set('manage_stock', true);
-    toast.success(anyOther ? `${made.length} variations ready. Write each price, and the quantity once per ${used.filter(holdsStock).map((a) => a.name || 'option').join(' / ') || 'product'}.` : `${made.length} variations ready. Write the price and quantity of each.`);
+    toast.success(`${made.length} variations ready. Write the price and quantity of each. Plans are priced separately, on the order.`);
   };
   const addVariation = () => { form.set('variants', [...v.variants, { name: '', price: v.price || '', stock: 0 }]); form.set('manage_stock', true); };
   /** the quantity belongs to the whole group of variations that are the same physical piece */
@@ -580,28 +568,20 @@ function ProductForm({ product, onClose, onSaved }) {
         </div>
         <div className="space-y-3 rounded-2xl border border-border p-4 sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-sm font-semibold">Variations</p><p className="text-xs text-muted-foreground">Make colours x plans in one go: a plan has no stock, a colour does. Each combination gets its own price and the plan it activates.</p></div>
+            <div><p className="text-sm font-semibold">Variations</p><p className="text-xs text-muted-foreground">Sizes, colours, materials. Each one has its own price and quantity; the SKU is written for you. Plans are priced separately, on the order.</p></div>
             <Button size="xs" variant="soft" onClick={addVariation}><Plus />Add variation</Button>
           </div>
           <div className="space-y-2 rounded-xl bg-muted/40 p-3">
             <p className="text-xs font-medium text-muted-foreground">Make them from attributes: give each attribute its values, separated by commas</p>
-            {attrs.map((a, i) => {
-              const upd = (patch) => setAttrs(attrs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-              return (
-                <div key={i} className="grid gap-2 sm:grid-cols-[9rem_11rem_1fr_2.5rem] sm:items-start">
-                  <Input value={a.name} onChange={(e) => upd({ name: e.target.value })} placeholder="Colour or Plan" aria-label="Attribute" />
-                  <Select value={modeOf(a)} onChange={(m) => upd({ mode: m })} options={MODES} />
-                  {modeOf(a) === 'plan' ? (
-                    <div className="flex flex-wrap gap-1.5" aria-label="Plans">
-                      {plans.length ? plans.map((pl) => { const on = (a.plans || []).includes(pl.id); return <button key={pl.id} type="button" onClick={() => upd({ plans: on ? a.plans.filter((x) => x !== pl.id) : [...(a.plans || []), pl.id] })} className={cn('cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium', on ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:border-primary')}>{pl.name}</button>; }) : <p className="text-xs text-muted-foreground">No plans yet. Add them under Plans.</p>}
-                    </div>
-                  ) : <Input value={a.values} onChange={(e) => upd({ values: e.target.value })} placeholder="Black, Gold, Silver" aria-label="Values" />}
-                  <Button variant="ghost" size="icon" onClick={() => setAttrs(attrs.filter((_, j) => j !== i))} aria-label="Remove attribute"><Trash2 /></Button>
-                </div>
-              );
-            })}
+            {attrs.map((a, i) => (
+              <div key={i} className="flex gap-2">
+                <Input className="w-36 shrink-0" value={a.name} onChange={(e) => setAttrs(attrs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Colour" aria-label="Attribute" />
+                <Input value={a.values} onChange={(e) => setAttrs(attrs.map((x, j) => (j === i ? { ...x, values: e.target.value } : x)))} placeholder="Black, Gold, Silver" aria-label="Values" />
+                <Button variant="ghost" size="icon" onClick={() => setAttrs(attrs.filter((_, j) => j !== i))} aria-label="Remove attribute"><Trash2 /></Button>
+              </div>
+            ))}
             <div className="flex flex-wrap gap-2">
-              <Button size="xs" variant="outline" onClick={() => setAttrs([...attrs, { name: '', values: '', plans: [] }])}><Plus />Add attribute</Button>
+              <Button size="xs" variant="outline" onClick={() => setAttrs([...attrs, { name: '', values: '' }])}><Plus />Add attribute</Button>
               <Button size="xs" onClick={generate} disabled={!attrs.some((a) => valuesOf(a).length)}>Make variations</Button>
             </div>
           </div>
@@ -613,7 +593,7 @@ function ProductForm({ product, onClose, onSaved }) {
                 <div key={i} className={cn('grid gap-2 sm:items-center', grid)}>
                   <div className="min-w-0">
                     <Input value={x.name} onChange={(e) => setVar(i, 'name', e.target.value)} placeholder="e.g. Black / PVC" aria-label="Variation" />
-                    {(x.sku || x.plan_id) && <p className="mt-0.5 truncate px-1 text-[11px] text-muted-foreground">{x.sku && <span className="font-mono">SKU {x.sku}</span>}{x.plan_id && <span className="ml-2 font-medium text-primary">Plan: {plans.find((pl) => pl.id === Number(x.plan_id))?.name || x.plan_id}</span>}</p>}
+                    {x.sku && <p className="mt-0.5 truncate px-1 font-mono text-[11px] text-muted-foreground">SKU {x.sku}</p>}
                   </div>
                   <Input type="number" min="0" value={x.price ?? ''} onChange={(e) => setVar(i, 'price', e.target.value)} placeholder="Price" aria-label="Price" />
                   {x.group && v.variants.findIndex((y) => y.group === x.group) !== i

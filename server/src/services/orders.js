@@ -128,6 +128,33 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
   };
 }
 
+/**
+ * Plans are priced on their own, apart from the cards: every card link that activates a plan adds that plan's price to the order
+ * (or the price typed for that link). specs: [{ kind, plan_id, price? }]. Adds q.plan_lines and moves subtotal, tax and total.
+ */
+async function applyPlanCharges(q, specs) {
+  const { Plan } = M();
+  const wanted = (Array.isArray(specs) ? specs : []).filter((x) => x && x.kind !== 'review' && Number(x.plan_id) > 0).slice(0, 500);
+  q.plan_lines = [];
+  if (!wanted.length) return q;
+  const plans = new Map((await Plan.findAll({ where: { id: [...new Set(wanted.map((x) => Number(x.plan_id)))] }, attributes: ['id', 'name', 'price'] })).map((p) => [p.id, p]));
+  const by = new Map();
+  for (const x of wanted) {
+    const plan = plans.get(Number(x.plan_id)); if (!plan) continue;
+    const typed = x.price !== undefined && x.price !== null && x.price !== '';
+    const unit = typed ? Math.max(0, r2(x.price)) : r2(plan.price);
+    const k = `${plan.id}|${unit}`; const row = by.get(k) || { plan_id: plan.id, name: `Plan: ${plan.name}`, quantity: 0, unit_price: unit, total: 0 };
+    row.quantity += 1; row.total = r2(row.unit_price * row.quantity); by.set(k, row);
+  }
+  q.plan_lines = [...by.values()];
+  const extra = r2(q.plan_lines.reduce((a, l) => a + l.total, 0));
+  const s = await settings.all();
+  q.subtotal = r2(q.subtotal + extra);
+  q.tax = r2(((q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0)) * Number(s.nfc_tax_rate || 0)) / 100);
+  q.total = r2(q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0) + q.tax + q.delivery + q.cod);
+  return q;
+}
+
 /** Create an order + its items. data: customer fields, source, user_id, vcard_id, design fields */
 async function create(data, q) {
   const { NfcOrder, NfcOrderItem, sequelize } = M();
@@ -144,6 +171,7 @@ async function create(data, q) {
     for (const l of q.lines) {
       await NfcOrderItem.create({ nfc_order_id: o.id, nfc_card_id: l.product.id, name: l.name, variant: l.variant, quantity: l.quantity, unit_price: l.unit_price, customization: l.customization, customization_price: l.customization_price, total: l.total }, { transaction: t });
     }
+    for (const pl of q.plan_lines || []) await NfcOrderItem.create({ nfc_order_id: o.id, nfc_card_id: null, name: pl.name, variant: null, quantity: pl.quantity, unit_price: pl.unit_price, customization: false, customization_price: 0, total: pl.total }, { transaction: t });
     await stock.take(q.lines, o, t); // pieces leave the product / variation stock; refused when there are not enough
     return o;
   });
@@ -218,4 +246,4 @@ async function applyRenewal(order) {
 /** Revenue-recognised orders (for analytics): delivered, or paid and not cancelled/returned */
 const revenueWhere = () => ({ [Op.or]: [{ order_status: 'delivered' }, { payment_status: 'paid', order_status: { [Op.notIn]: ['cancelled', 'returned'] } }] });
 
-module.exports = { NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };
+module.exports = { applyPlanCharges, NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };
