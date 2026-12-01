@@ -157,8 +157,10 @@ r.use('/nfc-cards', crud(M.NfcCard, {
         const price = hasPrice ? r2(v.price) : r2(Number(data.price ?? row?.price ?? 0) + Number(v.price_delta || 0));
         let sku = String(v.sku || before.get(name.toLowerCase())?.sku || '').trim().toUpperCase().slice(0, 60);
         if (!sku) { next += 1; sku = `${productSku}-${String(next).padStart(2, '0')}`; }
-        return { name, sku, price, stock: Math.max(0, parseInt(v.stock, 10) || 0), plan_id: Number(v.plan_id) || undefined, enabled: v.enabled === false || v.enabled === 'false' ? false : undefined };
+        return { name, sku, price, stock: Math.max(0, parseInt(v.stock, 10) || 0), group: String(v.group || '').trim().slice(0, 60) || undefined, plan_id: Number(v.plan_id) || undefined, enabled: v.enabled === false || v.enabled === 'false' ? false : undefined };
       });
+      // variations of one group are the same physical piece: they share the quantity of the first of them
+      const first = new Map(); for (const v of data.variants) if (v.group) { if (!first.has(v.group)) first.set(v.group, v.stock); v.stock = first.get(v.group); }
       if (data.variants.length) data.price = Math.min(...data.variants.map((v) => v.price)); // a product with variations shows its lowest price
     }
     if (data.stock_qty !== undefined) data.stock_qty = Math.max(0, parseInt(data.stock_qty, 10) || 0);

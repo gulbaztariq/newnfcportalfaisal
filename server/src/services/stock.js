@@ -8,6 +8,8 @@ const { HttpError } = require('../utils/http');
 
 const M = () => require('../models');
 const whole = (n) => Math.trunc(Number(n) || 0);
+/** variations that share one physical stock ("Black / Ultra" and "Black / Pro" are the same black card) carry the same `group` */
+const groupOf = (p, name) => (Array.isArray(p.variants) ? p.variants.find((x) => x.name === name)?.group : null) || null;
 
 /** what is left of a product (or one of its variations); tracked=false means unlimited */
 function available(p, variantName) {
@@ -23,7 +25,7 @@ function summary(p) {
   if (!p.manage_stock) return { tracked: false, status: 'in', qty: null };
   const vs = Array.isArray(p.variants) ? p.variants : [];
   if (!vs.length) { const q = whole(p.stock_qty); return { tracked: true, status: statusOf(q, p), qty: q }; }
-  const qs = vs.map((v) => whole(v.stock)); const total = qs.reduce((a, b) => a + b, 0);
+  const seen = new Set(); const qs = vs.filter((v) => { if (!v.group) return true; if (seen.has(v.group)) return false; seen.add(v.group); return true; }).map((v) => whole(v.stock)); const total = qs.reduce((a, b) => a + b, 0);
   const status = qs.every((q) => q <= 0) ? statusOf(0, p) : qs.some((q) => q > 0 && q <= whole(p.low_stock_threshold)) ? 'low' : 'in';
   return { tracked: true, status, qty: total };
 }
@@ -31,21 +33,22 @@ function summary(p) {
 /** write the new quantity into the product (stock_qty, or the variation inside the variants list) */
 async function write(p, variantName, qty, t) {
   const vs = Array.isArray(p.variants) ? p.variants : [];
-  if (vs.length) { await p.update({ variants: vs.map((v) => (v.name === variantName ? { ...v, stock: qty } : v)) }, { transaction: t }); } else await p.update({ stock_qty: qty }, { transaction: t });
+  const g = groupOf(p, variantName);
+  if (vs.length) { await p.update({ variants: vs.map((v) => (v.name === variantName || (g && v.group === g) ? { ...v, stock: qty } : v)) }, { transaction: t }); } else await p.update({ stock_qty: qty }, { transaction: t });
 }
 
 async function move(p, variantName, change, { reason, order, note, actor, t }) {
   const cur = available(p, variantName).qty;
   const balance = cur + change;
   await write(p, variantName, balance, t);
-  await M().ProductStockLog.create({ nfc_card_id: p.id, variant: variantName || null, change, balance, reason, note: note ? String(note).slice(0, 300) : null, nfc_order_id: order?.id || null, created_by: actor?.id || null }, { transaction: t });
+  await M().ProductStockLog.create({ nfc_card_id: p.id, variant: groupOf(p, variantName) || variantName || null, change, balance, reason, note: note ? String(note).slice(0, 300) : null, nfc_order_id: order?.id || null, created_by: actor?.id || null }, { transaction: t });
   return balance;
 }
 
 /** take the ordered pieces off the stock (inside the order's transaction). Refuses when there is not enough and backorders are off. */
 async function take(lines, order, t) {
   const need = new Map();
-  for (const l of lines) { const k = `${l.product.id}|${l.variant || ''}`; need.set(k, { id: l.product.id, variant: l.variant || '', qty: (need.get(k)?.qty || 0) + whole(l.quantity) }); }
+  for (const l of lines) { const k = `${l.product.id}|${groupOf(l.product, l.variant) ? `g:${groupOf(l.product, l.variant)}` : l.variant || ''}`; need.set(k, { id: l.product.id, variant: l.variant || '', qty: (need.get(k)?.qty || 0) + whole(l.quantity) }); }
   let any = false;
   for (const n of need.values()) {
     const p = await M().NfcCard.findByPk(n.id, { transaction: t, lock: t.LOCK.UPDATE }); // two orders at once cannot both take the last piece
