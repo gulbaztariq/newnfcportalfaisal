@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Youtube as YtIcon, Instagram as InstaIcon, Linkedin as LinkedIcon } from '@/components/BrandIcons';
 import {
   Film, Image as ImageIcon, Code2, MapPin, Plus, Trash2, Wallet, FileText, QrCode, Download,
-  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck,
+  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck, Wifi,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -166,6 +166,33 @@ export function PaymentLinksTab({ v, form, locked, Upgrade }) {
 }
 
 /* ----------------------------------------------------------- legal */
+/** Wi-Fi: a Connect button on the card that shows the network, its password and a QR code phones can scan to join */
+export function WifiTab({ v, form, locked, Upgrade }) {
+  const w = (v.extras || {}).wifi || { enabled: false, ssid: '', security: 'WPA', password: '', hidden: false };
+  const set = (patch) => form.set('extras', { ...(v.extras || {}), wifi: { ...w, ...patch } });
+  const [show, setShow] = useState(false);
+  if (locked('wifi')) return <Card><CardHeader icon={Wifi} title="Wi-Fi" /><CardBody><Upgrade what="The Wi-Fi connect button" /></CardBody></Card>;
+  const open = w.security === 'nopass';
+  return (
+    <Card>
+      <CardHeader icon={Wifi} title="Wi-Fi" description="A Wi-Fi button appears on your card. Visitors tap it to see the network, copy the password or scan a QR code to join." />
+      <CardBody className="space-y-4">
+        <SwitchRow id="wf-on" title="Show the Wi-Fi button on my card" description="Anyone who opens your card can see this network and password, so use a guest network." checked={!!w.enabled} onChange={(on) => set({ enabled: on })} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Network name" required={!!w.enabled} error={form.errors.wifi_ssid} hint="Exactly as it appears on phones (up to 32 characters)"><Input value={w.ssid || ''} maxLength={32} autoComplete="off" onChange={(e) => set({ ssid: e.target.value })} placeholder="e.g. Cafe Guest" /></Field>
+          <Field label="Security"><Select value={w.security || 'WPA'} onChange={(x) => set({ security: x, ...(x === 'nopass' ? { password: '' } : {}) })} options={[{ value: 'WPA', label: 'WPA / WPA2 / WPA3 (most networks)' }, { value: 'WEP', label: 'WEP (old)' }, { value: 'nopass', label: 'Open, no password' }]} /></Field>
+          {!open && (
+            <Field label="Password" required={!!w.enabled} error={form.errors.wifi_password} hint="8 to 63 characters">
+              <div className="flex gap-2"><Input type={show ? 'text' : 'password'} value={w.password || ''} maxLength={63} autoComplete="off" onChange={(e) => set({ password: e.target.value })} /><Button type="button" variant="outline" onClick={() => setShow((x) => !x)}>{show ? 'Hide' : 'Show'}</Button></div>
+            </Field>
+          )}
+        </div>
+        <SwitchRow id="wf-hid" title="Hidden network" description="Turn on if the network name is not broadcast" checked={!!w.hidden} onChange={(on) => set({ hidden: on })} />
+      </CardBody>
+    </Card>
+  );
+}
+
 export function LegalTab({ v, form }) {
   return (
     <>

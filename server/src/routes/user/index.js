@@ -215,6 +215,18 @@ const cleanSocial = (o, strict = false) => {
   }
   return out;
 };
+/** the Wi-Fi a card offers: a name (max 32), a password (8-63, none for an open network) and the security type */
+const cleanWifi = (w, features) => {
+  if (!w || typeof w !== 'object') return null;
+  const ssid = cutStr(w.ssid, 32); const security = ['WPA', 'WEP', 'nopass'].includes(w.security) ? w.security : 'WPA';
+  const password = security === 'nopass' ? '' : String(w.password ?? '').replace(/[\u0000-\u001f]/g, '').slice(0, 63);
+  const enabled = toBool(w.enabled);
+  if (!ssid && !password && !enabled) return null;
+  if (enabled && !features.wifi) fail(422, 'Validation failed', { wifi_ssid: 'Wi-Fi is not included in your plan. Upgrade to unlock it.' });
+  if (enabled && !ssid) fail(422, 'Validation failed', { wifi_ssid: 'Enter the name of the Wi-Fi network' });
+  if (enabled && security !== 'nopass' && password.length < 8) fail(422, 'Validation failed', { wifi_password: 'The Wi-Fi password needs at least 8 characters' });
+  return { enabled, ssid, security, password, hidden: toBool(w.hidden) };
+};
 /** which networks are switched off and in what order the owner wants them (kept inside the card's extras) */
 const cleanSocialPrefs = (x) => {
   const keys = (list) => [...new Set((Array.isArray(list) ? list : []).map((k) => String(k)).filter((k) => /^[a-z]{3,20}$/.test(k)))].slice(0, 30);
@@ -318,6 +330,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
       terms_checkbox: toBool(x.terms_checkbox), share_sheet: x.share_sheet === undefined ? true : toBool(x.share_sheet),
       dob_icon: /^ri-[a-z0-9-]{2,40}$/.test(String(x.dob_icon || '')) ? x.dob_icon : '', store_id: storeId, whatsapp_text: str(x.whatsapp_text, 300).replace(/[\r\n]+/g, ' '),
       ...cleanSocialPrefs(x),
+      wifi: cleanWifi(x.wifi, features),
     };
   } else delete data.extras;
   if (b.qr_settings) {

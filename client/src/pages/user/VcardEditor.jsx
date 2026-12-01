@@ -2,7 +2,7 @@ import { GalleryMedia } from './EditorExtras2';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
-import { AtSign, ArrowLeft, ExternalLink, QrCode, Save, IdCard, Palette, Share2, Link2, Briefcase, Images, MessageSquareQuote, Clock, Settings2, Lock, Plus, Pencil, Trash2, ArrowUp, ArrowDown, RotateCcw, Smartphone, RefreshCw, Globe, MessageCircle, Music2, Send, Sparkles } from 'lucide-react';
+import { Wifi, AtSign, ArrowLeft, ExternalLink, QrCode, Save, IdCard, Palette, Share2, Link2, Briefcase, Images, MessageSquareQuote, Clock, Settings2, Lock, Plus, Pencil, Trash2, ArrowUp, ArrowDown, RotateCcw, Smartphone, RefreshCw, Globe, MessageCircle, Music2, Send, Sparkles } from 'lucide-react';
 import { Facebook, Instagram, Twitter, Linkedin, Youtube } from '@/components/BrandIcons';
 import { Github, Dribbble } from '@/components/BrandIcons';
 import { check } from '@/lib/validate';
@@ -15,7 +15,7 @@ import CopyToCards from './CopyToCards';
 import DesignStudio, { LivePreview, useDesignHistory, designOf, themePayload } from './DesignStudio';
 import { toast } from 'sonner';
 import AiButton from '@/components/AiButton';
-import { MediaTab, PaymentLinksTab, LegalTab, QrTab, AppointmentsTab, ProductsTab, BlogTab, PagesTab, AdvancedExtras } from './EditorExtras';
+import { MediaTab, PaymentLinksTab, LegalTab, WifiTab, QrTab, AppointmentsTab, ProductsTab, BlogTab, PagesTab, AdvancedExtras } from './EditorExtras';
 import { GripVertical, Eye, EyeOff, BookOpen, Upload } from 'lucide-react';
 import { Copy } from 'lucide-react';
 import { Film, Package, CalendarClock, Newspaper, FileStack, Wallet as WalletIcon, QrCode as QrIcon, Scale, BarChart3 } from 'lucide-react';
@@ -52,7 +52,7 @@ const TABS = [
   ['basic', IdCard, 'Basic details'], ['design', Palette, 'Design'], ['menu', BookOpen, 'Menu / catalogue'], ['media', Film, 'Media & embeds'], ['social', Share2, 'Social links'],
   ['links', Link2, 'Custom links'], ['services', Briefcase, 'Services'], ['products', Package, 'Products'], ['gallery', Images, 'Gallery'],
   ['testimonials', MessageSquareQuote, 'Testimonials'], ['appointments', CalendarClock, 'Appointments'], ['blog', Newspaper, 'Blog'],
-  ['pages', FileStack, 'Custom pages'], ['payments', WalletIcon, 'Payments & bank accounts'], ['hours', Clock, 'Business hours'], ['qr', QrIcon, 'QR code'],
+  ['pages', FileStack, 'Custom pages'], ['payments', WalletIcon, 'Payments & bank accounts'], ['hours', Clock, 'Business hours'], ['wifi', Wifi, 'Wi-Fi'], ['qr', QrIcon, 'QR code'],
   ['legal', Scale, 'Terms & privacy'], ['advanced', Settings2, 'Advanced & SEO'],
 ];
 
@@ -341,6 +341,7 @@ export default function VcardEditor() {
             {tab === 'blog' && <BlogTab vcardId={id} alias={data.url_alias} locked={locked} Upgrade={Upgrade} onChanged={() => setRev((r) => r + 1)} />}
             {tab === 'pages' && <PagesTab vcardId={id} alias={data.url_alias} locked={locked} Upgrade={Upgrade} onChanged={() => setRev((r) => r + 1)} />}
             {tab === 'payments' && <PaymentLinksTab v={v} form={form} locked={locked} Upgrade={Upgrade} />}
+            {tab === 'wifi' && <WifiTab v={v} form={form} locked={locked} Upgrade={Upgrade} />}
             {tab === 'qr' && <QrTab v={v} form={form} locked={locked} vcardId={id} alias={data.url_alias} rev={rev} />}
             {tab === 'legal' && <LegalTab v={v} form={form} />}
             {tab === 'advanced' && <AdvancedExtras v={v} form={form} locked={locked} data={data} />}

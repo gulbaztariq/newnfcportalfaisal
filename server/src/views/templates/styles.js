@@ -196,6 +196,9 @@ form.enq label{font-size:13px;color:var(--muted)}
 .lb img{max-height:85vh;border-radius:14px}
 .lb iframe{width:min(900px,95vw);aspect-ratio:16/9;border:0;border-radius:14px}
 .lb .x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
+.wifi-fab{position:fixed;top:14px;right:14px;z-index:35;display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 16px;border:0;border-radius:99px;cursor:pointer;font:600 14px/1 inherit;color:var(--onp);background:var(--p);box-shadow:0 10px 24px -10px var(--p),0 2px 8px rgba(0,0,0,.2);transition:transform .2s}
+.wifi-fab:active{transform:scale(.96)}.wifi-fab i{font-size:19px}
+@media(min-width:768px){.wifi-fab{top:20px;right:20px}}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(5,6,10,.55);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center}
 .modal.show{display:flex}
 .modal .sheet{width:100%;max-width:480px;background:var(--bg);color:var(--tx);border-radius:28px 28px 0 0;padding:14px 22px 26px;animation:sheet .45s cubic-bezier(.16,1,.3,1)}

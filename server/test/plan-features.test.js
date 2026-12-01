@@ -92,3 +92,31 @@ test('password protection counts only while the plan includes it; a downgrade hi
   assert.ok((await page(free.alias)).includes('Plan'), 'no password gate without the feature');
   assert.equal(await M.VcardService.count({ where: { vcard_id: free.card.id } }), 1, 'the saved service still exists');
 });
+
+/* ------------------------------------------------ Wi-Fi connect button */
+const wifiBody = (over = {}) => ({ extras: { wifi: { enabled: true, ssid: 'Cafe Guest', security: 'WPA', password: 'sup3rsecret', hidden: false, ...over } } });
+test('Wi-Fi: saved in the editor, shown as a button with the network, password and a QR; only for plans that include it', async () => {
+  const yes = await scenario({ wifi: true }); const no = await scenario({});
+  const save = await yes.c.put(`/api/user/vcards/${yes.card.id}`, wifiBody()); assert.equal(save.status, 200, save.text);
+  assert.equal((await M.Vcard.findByPk(yes.card.id)).extras.wifi.ssid, 'Cafe Guest');
+  const html = await page(yes.alias);
+  assert.ok(html.includes('id="wfb"') && html.includes('Cafe Guest') && html.includes('sup3rsecret') && html.includes(`/${yes.alias}/wifi.svg`), 'button, network, password and QR address on the card');
+  const qr = await client(ctx.base).get(`/${yes.alias}/wifi.svg`); assert.equal(qr.status, 200); assert.match(qr.headers.get('content-type'), /svg/); assert.equal(qr.headers.get('cache-control'), 'no-store');
+  // a plan without the feature: refused when saving, and an already stored configuration never shows
+  assert.equal((await no.c.put(`/api/user/vcards/${no.card.id}`, wifiBody())).status, 422);
+  await no.card.update({ extras: { wifi: { enabled: true, ssid: 'Hidden Net', security: 'WPA', password: 'password123' } } });
+  assert.ok(!(await page(no.alias)).includes('id="wfb"') && !(await page(no.alias)).includes('Hidden Net')); assert.equal((await client(ctx.base).get(`/${no.alias}/wifi.svg`)).status, 404);
+  // a card with nothing set up has no button
+  const bare = await scenario({ wifi: true }); assert.ok(!(await page(bare.alias)).includes('id="wfb"'));
+});
+
+test('Wi-Fi: validation (name, password length, open network), special characters in the QR text, switching off', async () => {
+  const s = await scenario({ wifi: true }); const put = (o) => s.c.put(`/api/user/vcards/${s.card.id}`, wifiBody(o));
+  assert.equal((await put({ ssid: '' })).status, 422); assert.equal((await put({ password: 'short' })).status, 422);
+  assert.equal((await put({ ssid: 'x'.repeat(40) })).status, 200); assert.equal((await M.Vcard.findByPk(s.card.id)).extras.wifi.ssid.length, 32, 'a network name is at most 32 characters');
+  assert.equal((await put({ security: 'nopass', password: '' })).status, 200, 'an open network needs no password');
+  assert.ok(!(await page(s.alias)).includes('id="wfc"'), 'no copy button for an open network');
+  assert.equal((await put({ ssid: 'A;B,C:"D\\', security: 'WPA', password: 'pa;ss:wo"rd1', hidden: true })).status, 200);
+  const svg = (await client(ctx.base).get(`/${s.alias}/wifi.svg`)); assert.equal(svg.status, 200);
+  assert.equal((await put({ enabled: false })).status, 200); assert.ok(!(await page(s.alias)).includes('id="wfb"'), 'switched off: no button'); assert.equal((await client(ctx.base).get(`/${s.alias}/wifi.svg`)).status, 404);
+});
