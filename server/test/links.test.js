@@ -332,11 +332,26 @@ test('one customer, ten cards: metal in three colours with three plans, wood in 
       { kind: 'review', names: ['Cafe Epoxy Plate'], title: 'Cafe Epoxy Plate' }] });
   assert.equal(r.status, 201, r.text);
   const order = await M.NfcOrder.findByPk(r.body.data.id, { include: [{ model: M.NfcOrderItem, as: 'items' }] });
-  assert.equal(order.items.reduce((a, i) => a + i.quantity, 0), 10, 'ten cards in one order'); assert.equal(order.items.length, 8);
-  assert.equal(Number(order.subtotal), 9000 + 8000 + 8500 + 6000 + 6000 + 100 + 2 * 300 + 2 * 500, 'every piece is priced by its own option');
+  const cards = order.items.filter((i) => i.nfc_card_id);
+  assert.equal(cards.reduce((a, i) => a + i.quantity, 0), 10, 'ten cards in one order'); assert.equal(cards.length, 8);
+  // plans are priced apart from the cards: Pro 3 + Ultra 4 x2 + Signature 5 x2 = 21, the review link adds nothing
+  const planItems = order.items.filter((i) => !i.nfc_card_id); assert.deepEqual(planItems.map((i) => [i.name, i.quantity, Number(i.total)]).sort(), [['Plan: Pro', 1, 3], ['Plan: Signature', 2, 10], ['Plan: Ultra', 2, 8]]);
+  assert.equal(Number(order.subtotal), 9000 + 8000 + 8500 + 6000 + 6000 + 100 + 2 * 300 + 2 * 500 + 21, 'cards by their own option, plus the plans');
   assert.equal(Number(order.items.find((i) => i.variant === 'Silver').unit_price), 8000, 'each colour has its own price');
   const rows = await M.ShortLink.findAll({ where: { nfc_order_id: order.id }, order: [['id', 'ASC']] });
   assert.deepEqual(rows.map((x) => [x.title, x.kind, x.plan_id]), [['Ali Gold', 'vcard', pro.id], ['Sana Silver', 'vcard', ultra.id], ['Omar Black', 'vcard', sig.id], ['Hina Dark', 'vcard', ultra.id], ['Zain Light', 'vcard', sig.id], ['Cafe Epoxy Plate', 'review', null]], 'six links: five cards with a plan, one review link, none for the blank cards and keyrings');
   const m = await M.NfcCard.findByPk(metal.id); assert.deepEqual(m.variants.map((v) => v.stock), [4, 4, 4], 'one piece of each colour left the stock');
   assert.equal((await admin.post('/api/admin/orders', { name: 'X', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: epoxy.id, quantity: 1 }], links: [{ kind: 'review', names: ['A'] }, { kind: 'review', names: ['B'] }] })).status, 201, 'links are independent of the number of pieces');
+});
+
+test('plan price is separate from the card price: the quote shows plan lines, a typed price replaces the plan price, review links add nothing', async () => {
+  const plan = await M.Plan.create({ name: 'Charge Plan', price: 2000, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const p = await M.NfcCard.create({ name: 'Charge card', slug: `ch-${Date.now()}`, price: 1000, status: true });
+  const body = { order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 3 }], delivery_charges: '0', links: [{ kind: 'vcard', plan_id: plan.id }, { kind: 'vcard', plan_id: plan.id, price: 1500 }, { kind: 'review' }] };
+  const q = (await admin.post('/api/admin/orders/quote', body)).body;
+  assert.equal(q.subtotal, 3000 + 2000 + 1500); assert.equal(q.total, 6500);
+  assert.deepEqual(q.plan_lines.map((l) => [l.name, l.quantity, l.unit_price, l.total]), [['Plan: Charge Plan', 1, 2000, 2000], ['Plan: Charge Plan', 1, 1500, 1500]]);
+  const r = await admin.post('/api/admin/orders', { ...body, name: 'Walk In', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', links: [{ kind: 'vcard', plan_id: plan.id, names: ['A'], title: 'A' }, { kind: 'vcard', plan_id: plan.id, names: ['B'], title: 'B', price: 1500 }, { kind: 'review', names: ['C'], title: 'C' }] });
+  assert.equal(r.status, 201, r.text); assert.equal(Number(r.body.data.amount), 6500);
+  const nocharge = (await admin.post('/api/admin/orders/quote', { order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], delivery_charges: '0' })).body; assert.equal(nocharge.total, 1000, 'no links, no plan charge');
 });
