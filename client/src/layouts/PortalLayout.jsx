@@ -170,7 +170,9 @@ export default function PortalLayout({ area }) {
   const [mobile, setMobile] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [sub, setSub] = useState(area === 'user' ? null : undefined);
-  const menu = useMemo(() => (area === 'admin' ? adminMenu(user) : userMenu(user)), [area, user]);
+  const [planFeatures, setPlanFeatures] = useState(null);
+  useEffect(() => { if (area === 'user') api.get('/user/features').then(({ data }) => setPlanFeatures(data.data)).catch(() => {}); }, [area, user?.id]);
+  const menu = useMemo(() => (area === 'admin' ? adminMenu(user) : userMenu(user, planFeatures)), [area, user, planFeatures]);
   const items = useMemo(() => flatten(menu), [menu]);
   const home = area === 'admin' ? '/admin/dashboard' : '/user/dashboard';
   const appName = settings.app_name || 'NFC Profile';

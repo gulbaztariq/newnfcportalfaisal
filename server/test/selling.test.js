@@ -9,7 +9,7 @@ let ctx; let owner; let card; let product; let c; let other;
 before(async () => {
   ctx = await boot();
   owner = await makeUser({}); other = await makeUser({});
-  const plan = await M.Plan.create({ name: 'Sell plan', price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365 });
+  const plan = await M.Plan.create({ name: 'Sell plan', price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365, features: { products: true, appointments: true, enquiry_form: true } });
   for (const u of [owner, other]) await require('../src/services/subscription').activate(u.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'sell-t', status: true });
   card = await M.Vcard.create({ user_id: owner.id, name: 'Shop card', url_alias: `sell-${Date.now()}`, template_id: tpl.id, status: true, appointment_settings: { enabled: true, paid: true, price: 500, duration: 30, slots: { mon: [{ from: '09:00', to: '17:00' }], tue: [{ from: '09:00', to: '17:00' }], wed: [{ from: '09:00', to: '17:00' }], thu: [{ from: '09:00', to: '17:00' }], fri: [{ from: '09:00', to: '17:00' }], sat: [{ from: '09:00', to: '17:00' }], sun: [{ from: '09:00', to: '17:00' }] } } });

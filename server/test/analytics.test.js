@@ -183,7 +183,7 @@ async function login(user, plain = 'Passw0rd!x') {
   const c = client(ctx.base); const r = await c.post('/api/auth/login', { email: user.email, password: plain }); assert.equal(r.status, 200, r.text); return c;
 }
 async function subscribed() {
-  const u = await makeUser(); const plan = await M.Plan.create({ name: `An plan ${++seq}`, price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365 }); await subs.activate(u.id, plan); return u;
+  const u = await makeUser(); const plan = await M.Plan.create({ name: `An plan ${++seq}`, price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365, features: { analytics: true } }); await subs.activate(u.id, plan); return u;
 }
 
 test('user dashboard API: only your own cards, anonymous refused, other people\'s cards are not found', async () => {
