@@ -120,3 +120,17 @@ test('Wi-Fi: validation (name, password length, open network), special character
   const svg = (await client(ctx.base).get(`/${s.alias}/wifi.svg`)); assert.equal(svg.status, 200);
   assert.equal((await put({ enabled: false })).status, 200); assert.ok(!(await page(s.alias)).includes('id="wfb"'), 'switched off: no button'); assert.equal((await client(ctx.base).get(`/${s.alias}/wifi.svg`)).status, 404);
 });
+
+test('Wi-Fi on iPhone: a configuration profile joins the network in one go; gated like the QR code', async () => {
+  const s = await scenario({ wifi: true }); const no = await scenario({});
+  assert.equal((await s.c.put(`/api/user/vcards/${s.card.id}`, wifiBody({ ssid: 'Cafe <Guest> & Co', password: 'pw&1<2>3"4' }))).status, 200);
+  const r = await client(ctx.base).get(`/${s.alias}/wifi.mobileconfig`); assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /apple-aspen-config/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.ok(r.text.includes('<string>com.apple.wifi.managed</string>') && r.text.includes('<key>SSID_STR</key><string>Cafe &lt;Guest&gt; &amp; Co</string>') && r.text.includes('<key>Password</key><string>pw&amp;1&lt;2&gt;3&quot;4</string>'), 'network and password, escaped');
+  assert.match(r.text, /<key>EncryptionType<\/key><string>WPA<\/string>/);
+  assert.equal((await s.c.put(`/api/user/vcards/${s.card.id}`, wifiBody({ security: 'nopass', password: '' }))).status, 200);
+  const open = (await client(ctx.base).get(`/${s.alias}/wifi.mobileconfig`)).text; assert.ok(open.includes('<string>None</string>') && !open.includes('<key>Password</key>'), 'an open network has no password');
+  await no.card.update({ extras: { wifi: { enabled: true, ssid: 'X', security: 'WPA', password: 'password123' } } });
+  assert.equal((await client(ctx.base).get(`/${no.alias}/wifi.mobileconfig`)).status, 404, 'not in the plan: nothing');
+  assert.ok((await page(s.alias)).includes('wifi.mobileconfig'), 'the card button sends iPhones to the profile');
+});

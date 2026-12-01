@@ -698,6 +698,43 @@ pages.get('/:alias/wifi.svg', wrap(async (req, res, next) => {
   const text = `WIFI:T:${w.security === 'nopass' ? 'nopass' : w.security};S:${wifiEscape(w.ssid)};${w.security === 'nopass' ? '' : `P:${wifiEscape(w.password)};`}${w.hidden ? 'H:true;' : ''};`;
   res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(qrstyle.svg(text, { fg: '#111111', bg: '#ffffff', margin: 2, ec: 'M', size: 600 }));
 }));
+/* iPhone / iPad: a Wi-Fi configuration profile. Safari offers to install it and the phone joins the network (the only way a web page can do it) */
+const xml = (x) => String(x).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
+const uuidFor = (s) => { const h = require('crypto').createHash('sha256').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`.toUpperCase(); };
+pages.get('/:alias/wifi.mobileconfig', wrap(async (req, res, next) => {
+  const v = await findVcard(req.params.alias);
+  if (!v || (await lockedBy(req, v))) return next();
+  const f = await cardfeatures.featuresOf(v); const w = v.extras?.wifi;
+  if (!f.wifi || !w?.enabled || !w.ssid) return next();
+  const enc = w.security === 'nopass' ? 'None' : w.security === 'WEP' ? 'WEP' : 'WPA';
+  const id = `app.nfcprofile.wifi.${v.id}`;
+  const body = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>PayloadContent</key><array><dict>
+<key>AutoJoin</key><true/>
+<key>EncryptionType</key><string>${enc}</string>
+<key>HIDDEN_NETWORK</key>${w.hidden ? '<true/>' : '<false/>'}
+<key>IsHotspot</key><false/>${enc === 'None' ? '' : `\n<key>Password</key><string>${xml(w.password)}</string>`}
+<key>PayloadDescription</key><string>Joins the Wi-Fi network ${xml(w.ssid)}</string>
+<key>PayloadDisplayName</key><string>Wi-Fi ${xml(w.ssid)}</string>
+<key>PayloadIdentifier</key><string>${id}.network</string>
+<key>PayloadType</key><string>com.apple.wifi.managed</string>
+<key>PayloadUUID</key><string>${uuidFor(`${id}:network:${w.ssid}`)}</string>
+<key>PayloadVersion</key><integer>1</integer>
+<key>ProxyType</key><string>None</string>
+<key>SSID_STR</key><string>${xml(w.ssid)}</string>
+</dict></array>
+<key>PayloadDescription</key><string>Wi-Fi ${xml(w.ssid)}</string>
+<key>PayloadDisplayName</key><string>Wi-Fi ${xml(w.ssid)}</string>
+<key>PayloadIdentifier</key><string>${id}</string>
+<key>PayloadRemovalDisallowed</key><false/>
+<key>PayloadType</key><string>Configuration</string>
+<key>PayloadUUID</key><string>${uuidFor(`${id}:profile:${w.ssid}`)}</string>
+<key>PayloadVersion</key><integer>1</integer>
+</dict></plist>`;
+  res.set('Content-Type', 'application/x-apple-aspen-config').set('Content-Disposition', 'attachment; filename="wifi.mobileconfig"').set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(body);
+}));
 pages.get('/:alias/qr.svg', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
   if (!v) return next();
