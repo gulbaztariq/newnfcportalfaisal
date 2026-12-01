@@ -9,7 +9,7 @@ let ctx; let u; let card; let c; let calls = []; let realFetch; let tokenMode = 
 const idToken = `x.${Buffer.from(JSON.stringify({ email: 'owner@gmail.test' })).toString('base64url')}.y`;
 before(async () => {
   ctx = await boot(); u = await makeUser({});
-  const plan = await M.Plan.create({ name: 'GC plan', price: 1, frequency: 'yearly', no_of_vcards: 5, custom_duration_days: 365 }); await require('../src/services/subscription').activate(u.id, plan);
+  const plan = await M.Plan.create({ name: 'GC plan', price: 1, frequency: 'yearly', no_of_vcards: 5, custom_duration_days: 365, features: { enquiry_form: true } }); await require('../src/services/subscription').activate(u.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'gc-t', status: true });
   card = await M.Vcard.create({ user_id: u.id, template_id: tpl.id, url_alias: `gc-${Date.now()}`, name: 'GC card', status: true, enable_enquiry_form: true });
   c = client(ctx.base); await c.post('/api/auth/login', { email: u.email, password: 'Passw0rd!x' });

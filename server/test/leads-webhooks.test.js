@@ -8,7 +8,7 @@ const { sign } = require('../src/services/webhooks');
 let ctx; let u; let other; let card; let c; let oc; let sink; let hits = [];
 before(async () => {
   ctx = await boot(); u = await makeUser({}); other = await makeUser({});
-  const plan = await M.Plan.create({ name: 'LW plan', price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365, features: { enquiry_form: true } });
+  const plan = await M.Plan.create({ name: 'LW plan', price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365, features: { enquiry_form: true, newsletter: true, appointments: true } });
   for (const x of [u, other]) await require('../src/services/subscription').activate(x.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'x-t', status: true });
   card = await M.Vcard.create({ user_id: u.id, name: 'Lead card', first_name: 'Sara', url_alias: `lw-${Date.now()}`, template_id: tpl.id, status: true, enable_enquiry_form: true });

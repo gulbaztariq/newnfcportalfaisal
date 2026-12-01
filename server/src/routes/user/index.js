@@ -27,7 +27,8 @@ r.use(requireRole('user'), companyWorkspace);
 const org = require('../../services/organisation');
 // organisation members whose organisation locked card management
 const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
-const { trackStorage, removeOwned } = require('./helpers');
+const { trackStorage, removeOwned, requireFeature, featuresOf } = require('./helpers');
+const cardfeatures = require('../../services/cardfeatures');
 const { render: renderCard, vcardCsp } = require('../../views/templates/render');
 const { TEMPLATES: CATALOG, CATEGORIES, metaOf } = require('../../views/templates/catalog');
 const custom = require('../../views/templates/custom');
@@ -176,8 +177,11 @@ r.get('/vcards/:id/preview', wrap(async (req, res) => {
     M.VcardPage.findAll({ where: { vcard_id: v.id, status: true }, attributes: ['title', 'slug'], order: [['id', 'ASC']] }),
     settings.all(),
   ]);
+  // the preview shows what visitors will see: only what the plan includes
+  const f = (await links.subFor(v, req.user.id))?.plan?.features || {};
+  const part = cardfeatures.restrictParts({ services, gallery, testimonials, products, blogs, pages }, f);
   res.set({ 'Content-Security-Policy': vcardCsp(res.locals.nonce, clientUrl), 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' });
-  res.type('html').send(renderCard({ v: card, template, services, gallery, testimonials, products, blogs, pages, app, appUrl, nonce: res.locals.nonce, preview: { still: d.still === true } }));
+  res.type('html').send(renderCard({ v: cardfeatures.restrictCard(card, f), template, ...part, app, appUrl, nonce: res.locals.nonce, preview: { still: d.still === true } }));
 }));
 
 const vcardUpload = makeUpload('vcards', { maxMb: 5 }).fields([{ name: 'profile_image', maxCount: 1 }, { name: 'cover_image', maxCount: 1 }, { name: 'bg_image', maxCount: 1 }]);
@@ -250,13 +254,14 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
     if (v.theme?.bg_image && v.theme.bg_image !== theme.bg_image) removeOwned(req, v.theme.bg_image);
     data.theme = theme;
   }
-  if (b.social_links) data.social_links = cleanSocial(b.social_links, true);
+  if (b.social_links && features.social_links) data.social_links = cleanSocial(b.social_links, true); // only while the plan includes social links
   if (b.custom_links && features.custom_links) data.custom_links = cleanCustomLinks(b.custom_links);
   if (b.business_hours) data.business_hours = b.business_hours;
   if (b.sections) data.sections = sectionsOf(b.sections);
   if (Array.isArray(b.section_order)) data.section_order = orderOf(b.section_order);
   if (b.section_titles && typeof b.section_titles === 'object') data.section_titles = titlesOf(b.section_titles);
   for (const k of ['status', 'enable_enquiry_form', 'show_qr_code']) if (b[k] !== undefined) data[k] = toBool(b[k]);
+  if (!features.enquiry_form) delete data.enable_enquiry_form; // the enquiry form is a plan feature
   if (b.hide_branding !== undefined) data.hide_branding = features.hide_branding ? toBool(b.hide_branding) : false;
   if (b.password !== undefined && features.password) data.password = b.password ? await bcrypt.hash(String(b.password), 10) : null;
   for (const f of ['profile_image', 'cover_image']) if (req.files?.[f]?.[0]) { removeOwned(req, v[f]); data[f] = fileUrl('vcards', req.files[f][0]); }
@@ -452,7 +457,10 @@ r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, re
 }));
 
 /* analytics dashboard: every card of this user, or one (?vcard=id) */
+/** what the signed-in owner's plans include (the menu hides the rest) */
+r.get('/features', wrap(async (req, res) => res.json({ data: await featuresOf(req) })));
 r.get('/analytics', wrap(async (req, res) => {
+  await requireFeature(req, 'analytics', 'Analytics');
   const mine = await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id', 'name', 'url_alias', 'status'], order: [['id', 'ASC']], raw: true });
   const raw = req.query.vcard;
   const want = raw && raw !== 'all' ? Number(raw) : null;
@@ -509,6 +517,7 @@ r.get('/vcards/:id/analytics', wrap(async (req, res) => {
 const mediaUpload = makeUpload('vcards', { types: require('../../middleware/upload').MEDIA_TYPES, maxMb: 15 }).single('file');
 r.post('/vcards/:id/gallery-media', mediaUpload, trackStorage, wrap(async (req, res) => {
   const v = await ownVcard(req);
+  await cardfeatures.need(v, 'gallery', 'Gallery is not included in your plan. Upgrade to unlock it.', 422);
   if (!req.file) fail(422, 'Validation failed', { file: 'Please choose an audio, video or PDF file' });
   validate(req.body, { caption: 'required|max:150', category: 'max:80' }, { caption: 'Title', category: 'Category' });
   if ((await M.VcardGallery.count({ where: { vcard_id: v.id } })) >= 50) fail(422, 'Limit reached (50 items)');
@@ -519,6 +528,8 @@ r.post('/vcards/:id/gallery-media', mediaUpload, trackStorage, wrap(async (req, 
 
 /* profile sub resources: services, testimonials, gallery */
 const subUpload = makeUpload('vcards', { maxMb: 4 }).single('image');
+const FEATURE_OF = { services: 'products_services', testimonials: 'testimonials', gallery: 'gallery' };
+const FEATURE_NAME = { services: 'Services', testimonials: 'Testimonials', gallery: 'Gallery' };
 for (const [path, Model, fields, rules] of [
   ['services', M.VcardService, ['name', 'description', 'service_url', 'sort'], { name: 'required|max:150', service_url: 'url' }],
   ['testimonials', M.VcardTestimonial, ['name', 'description'], { name: 'required|max:120', description: 'required' }],
@@ -526,6 +537,7 @@ for (const [path, Model, fields, rules] of [
 ]) {
   r.post(`/vcards/:id/${path}`, subUpload, trackStorage, wrap(async (req, res) => {
     const v = await ownVcard(req);
+    await cardfeatures.need(v, FEATURE_OF[path], `${FEATURE_NAME[path]} is not included in your plan. Upgrade to unlock it.`, 422);
     validate(req.body, rules);
     if (path === 'gallery') {
       if (req.body.type === 'youtube') {
@@ -541,6 +553,7 @@ for (const [path, Model, fields, rules] of [
   }));
   r.put(`/vcards/:id/${path}/:itemId`, subUpload, trackStorage, wrap(async (req, res) => {
     const v = await ownVcard(req);
+    await cardfeatures.need(v, FEATURE_OF[path], `${FEATURE_NAME[path]} is not included in your plan. Upgrade to unlock it.`, 422);
     const item = await Model.findOne({ where: { id: req.params.itemId, vcard_id: v.id } });
     if (!item) fail(404, 'Not found');
     validate({ ...item.toJSON(), ...req.body }, rules);
@@ -697,6 +710,7 @@ r.get('/nfc-orders', wrap(async (req, res) => {
 }));
 const logoUpload = makeUpload('nfc', { maxMb: 3 }).single('logo');
 r.post('/nfc-orders', logoUpload, wrap(async (req, res) => {
+  await requireFeature(req, 'nfc_cards', 'NFC card orders');
   validate(req.body, { nfc_card_id: 'required', vcard_id: 'required', name: 'required|max:120', email: 'required|email', phone: 'required|phone', address: 'required|max:1000', quantity: 'required|integer|minv:1|maxv:1000', payment_type: `required|in:manual,${payments.NAMES.join(',')}` });
   const card = await M.NfcCard.findOne({ where: { id: req.body.nfc_card_id, status: true } });
   if (!card) fail(404, 'Card type not found');
@@ -723,6 +737,7 @@ r.post('/nfc-orders', logoUpload, wrap(async (req, res) => {
 
 /* ============================================================ affiliation */
 r.get('/affiliation', wrap(async (req, res) => {
+  await requireFeature(req, 'affiliation', 'Affiliation');
   const [referrals, withdrawals] = await Promise.all([
     M.AffiliateUser.findAll({ where: { affiliated_by: req.user.id }, include: [{ model: M.User, as: 'referred', attributes: ['first_name', 'last_name', 'email'] }], order: [['id', 'DESC']] }),
     M.Withdrawal.findAll({ where: { user_id: req.user.id }, order: [['id', 'DESC']] }),

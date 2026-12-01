@@ -31,7 +31,19 @@ async function ownVcardOf(req, id) {
 
 /** plan features of the signed-in user (cached per request) */
 async function featuresOf(req) {
-  if (!req._features) { const sub = await subs.current(req.user.id); req._sub = sub; req._features = sub?.plan?.features || {}; }
+  if (!req._features) {
+    const sub = await subs.current(req.user.id); req._sub = sub;
+    const f = { ...(sub?.plan?.features || {}) };
+    // an owner whose cards come from activated links has no plan of their own: what their link plans include counts as theirs
+    const { Op } = require('sequelize');
+    const rows = await M.ShortLink.findAll({ where: { user_id: req.user.id, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, status: true }, attributes: ['plan_id', 'expires_at'] });
+    for (const l of rows) {
+      if (l.expires_at && new Date(l.expires_at) < new Date()) continue;
+      const plan = await M.Plan.findByPk(l.plan_id, { attributes: ['id', 'features'] });
+      for (const [k, on] of Object.entries(plan?.features || {})) if (on) f[k] = true;
+    }
+    req._features = f;
+  }
   return req._features;
 }
 async function requireFeature(req, key, label) {

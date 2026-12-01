@@ -95,7 +95,7 @@ export const adminMenu = (user) => filterMenu([
   },
 ], (perm) => (perm === 'super' ? user?.role === 'super_admin' : !perm || can(user, `${perm}.view`)));
 
-export const userMenu = (user) => filterMenu([
+export const userMenu = (user, features) => hideByPlan(filterMenu([
   { group: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/user/dashboard', perm: 'vcards' }, { label: 'Analytics', icon: BarChart3, to: '/user/analytics', perm: 'vcards' }, ...(MODULES.organisation && (user?.is_organisation || ['manager', 'supervisor'].includes(user?.company_role)) ? [{ label: 'Company analytics', icon: Building2, to: '/user/company-analytics', perm: 'analytics' }] : [])] },
   {
     group: 'My Cards', items: [
@@ -133,7 +133,14 @@ export const userMenu = (user) => filterMenu([
       { label: 'Profile', icon: UserCircle, to: '/user/profile' },
     ],
   },
-], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`));
+], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`)), features);
+
+/** menu entries whose feature is not in the owner's plans are hidden (the server refuses them as well) */
+const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
+function hideByPlan(groups, features) {
+  if (!features) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => !PLAN_FEATURE[i.to] || features[PLAN_FEATURE[i.to]]) })).filter((g) => g.items.length);
+}
 
 /** flatten for the command palette */
 export const flatten = (menu) => menu.flatMap((g) => g.items.flatMap((i) => (i.children ? i.children.map((c) => ({ ...c, icon: i.icon, group: i.label })) : [{ ...i, group: g.group }])));

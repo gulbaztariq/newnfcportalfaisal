@@ -9,6 +9,7 @@ const analytics = require('../services/analytics');
 const M = require('../models');
 const { wrap, fail, validate, HttpError } = require('../utils/http');
 const links = require('../services/links');
+const cardfeatures = require('../services/cardfeatures');
 const { issueToken } = require('../middleware/auth');
 const settings = require('../services/settings');
 const subs = require('../services/subscription');
@@ -176,7 +177,7 @@ api.post('/vcards/:alias/event', eventLimiter, wrap(async (req, res) => {
 api.post('/vcards/:alias/enquiry', formLimiter, enquiryUpload, wrap(async (req, res) => {
   if (req.body.website) return res.json({ message: 'Thank you!' });
   const v = await liveVcard(req.params.alias);
-  if (!v.enable_enquiry_form && req.body.message !== 'Downloaded the contact card') fail(404, 'Not found');
+  if ((!v.enable_enquiry_form || !(await cardfeatures.featuresOf(v)).enquiry_form) && req.body.message !== 'Downloaded the contact card') fail(404, 'Not found');
   needsTerms(v, req.body);
   validate(req.body, { name: 'required|max:120', email: 'email|max:191', phone: 'phone', message: 'required|max:2000', product_name: 'max:150' });
   await guardEmail(req.body.email);
@@ -204,6 +205,7 @@ api.get('/integrations/google/callback', wrap(async (req, res) => {
 
 api.post('/vcards/:alias/subscribe', formLimiter, wrap(async (req, res) => {
   const v = await liveVcard(req.params.alias);
+  await cardfeatures.need(v, 'newsletter');
   validate(req.body, { email: 'required|email|max:191' });
   await guardEmail(req.body.email);
   const [sub, fresh] = await M.VcardSubscriber.findOrCreate({ where: { vcard_id: v.id, email: String(req.body.email).toLowerCase().trim() } });
@@ -231,10 +233,12 @@ async function freeSlots(v, date) {
 }
 api.get('/vcards/:alias/slots', wrap(async (req, res) => {
   const v = await liveVcard(req.params.alias);
+  await cardfeatures.need(v, 'appointments');
   res.set('Cache-Control', 'no-store').json({ data: await freeSlots(v, String(req.query.date || '')) });
 }));
 api.post('/vcards/:alias/appointments', formLimiter, wrap(async (req, res) => {
   const v = await liveVcard(req.params.alias);
+  await cardfeatures.need(v, 'appointments');
   validate(req.body, { name: 'required|max:120', email: 'email|max:191', phone: 'phone', date: 'required|date', from_time: 'required', to_time: 'required', notes: 'max:1000', service_name: 'max:150' });
   if (!req.body.email && !req.body.phone) fail(422, 'Please leave an e-mail or phone number');
   needsTerms(v, req.body);
@@ -273,6 +277,7 @@ api.post('/stores/:alias/subscribe', formLimiter, wrap(async (req, res) => {
 /* ------------------------------------------- buy a product on a profile */
 api.post('/vcards/:alias/orders', orderLimiter, wrap(async (req, res) => {
   const v = await liveVcard(req.params.alias);
+  await cardfeatures.need(v, 'products');
   validate(req.body, { product_id: 'required|integer', customer_name: 'required|max:120', customer_email: 'email|max:191', customer_phone: 'phone', customer_address: 'max:500', notes: 'max:1000', quantity: 'integer|minv:1|maxv:99', method: 'required' },
     { product_id: 'Product', customer_name: 'Name', customer_email: 'E-mail address', customer_phone: 'Phone number', customer_address: 'Address', method: 'Payment method' });
   if (!req.body.customer_email && !req.body.customer_phone) fail(422, 'Please leave an e-mail address or phone number', { customer_phone: 'Please leave an e-mail address or phone number' });
@@ -421,13 +426,15 @@ async function planGate(v) {
 }
 
 const locked = (req, v) => v.password && req.cookies[`vc_unlock_${v.id}`] !== unlockSig(v);
+/** password protection only counts while the plan includes it */
+const lockedBy = async (req, v) => !!v.password && !!(await cardfeatures.featuresOf(v)).password && locked(req, v);
 
 async function vcardPage(req, res, v) {
   const s = await settings.all();
   setCsp(res);
   const reason = await planGate(v);
   if (reason) return res.status(503).send(renderUnavailable({ v, app: s, reason }));
-  if (locked(req, v)) return res.send(renderLocked({ v, app: s, nonce: res.locals.nonce }));
+  if ((await lockedBy(req, v))) return res.send(renderLocked({ v, app: s, nonce: res.locals.nonce }));
   const [services, gallery, testimonials, products, blogs, pageList] = await Promise.all([
     M.VcardService.findAll({ where: { vcard_id: v.id }, order: [['sort', 'ASC'], ['id', 'ASC']] }),
     M.VcardGallery.findAll({ where: { vcard_id: v.id }, limit: 60 }),
@@ -445,7 +452,9 @@ async function vcardPage(req, res, v) {
   }
   const payMethods = await usersettings.methods(v.user_id).catch(() => []);
   const store = v.extras?.store_id ? await M.WhatsappStore.findOne({ where: { id: v.extras.store_id, user_id: v.user_id, status: true }, attributes: ['name', 'url_alias', 'slogan', 'logo', 'cover_image'] }) : null;
-  res.send(render({ v, template: v.template, services, gallery, testimonials, products, blogs, pages: pageList, app: s, appUrl, nonce: res.locals.nonce, payMethods, store }));
+  const f = await cardfeatures.featuresOf(v);
+  const part = cardfeatures.restrictParts({ services, gallery, testimonials, products, blogs, pages: pageList }, f);
+  res.send(render({ v: cardfeatures.restrictCard(v.toJSON(), f), template: v.template, ...part, pages: part.pages, app: s, appUrl, nonce: res.locals.nonce, payMethods, store: f.whatsapp_store ? store : null }));
 }
 
 async function customCodeAllowed(v) {
@@ -456,7 +465,7 @@ async function customCodeAllowed(v) {
 pages.get('/c/:alias', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
   if (!v || !v.custom_code_enabled || !v.custom_code || !(await customCodeAllowed(v))) return next();
-  if (locked(req, v)) return res.redirect(302, `/${v.url_alias}`);
+  if ((await lockedBy(req, v))) return res.redirect(302, `/${v.url_alias}`);
   const vals = { name: [v.first_name, v.last_name].filter(Boolean).join(' ') || v.name, first_name: v.first_name, last_name: v.last_name, occupation: v.occupation, company: v.company, email: v.email, phone: v.phone ? `+${v.region_code || ''}${v.phone}` : '', location: v.location, description: v.description, profile_image: v.profile_image ? `${appUrl}${v.profile_image}` : '', cover_image: v.cover_image ? `${appUrl}${v.cover_image}` : '', vcf_url: `${appUrl}/${v.url_alias}/contact.vcf`, card_url: `${appUrl}/${v.url_alias}` };
   const html = String(v.custom_code).replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in vals ? esc(vals[k] ?? '') : m));
   res.set('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads; default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'");
@@ -620,16 +629,18 @@ async function subPage(req, res, next, build) {
   const s = await settings.all();
   setCsp(res);
   if (await planGate(v)) return res.status(503).send(renderUnavailable({ v, app: s }));
-  if (locked(req, v)) return res.redirect(302, `/${v.url_alias}`);
+  if ((await lockedBy(req, v))) return res.redirect(302, `/${v.url_alias}`);
   const data = await build(v);
   if (!data) return next();
   res.send(renderSubPage({ v, template: v.template, app: s, appUrl, nonce: res.locals.nonce, ...data }));
 }
 pages.get('/:alias/blog/:slug', wrap((req, res, next) => subPage(req, res, next, async (v) => {
+  if (!(await cardfeatures.featuresOf(v)).blog) return null;
   const b = await M.VcardBlog.findOne({ where: { vcard_id: v.id, slug: req.params.slug, status: true } });
   return b && { title: b.title, bodyHtml: b.description, image: b.image, date: b.created_at };
 })));
 pages.get('/:alias/p/:slug', wrap((req, res, next) => subPage(req, res, next, async (v) => {
+  if (!(await cardfeatures.featuresOf(v)).custom_pages) return null;
   const pg = await M.VcardPage.findOne({ where: { vcard_id: v.id, slug: req.params.slug, status: true } });
   return pg && { title: pg.title, bodyHtml: pg.content };
 })));
@@ -640,7 +651,7 @@ pages.get('/:alias/:doc', wrap((req, res, next) => (!['terms', 'privacy'].includ
 
 pages.get('/:alias/manifest.webmanifest', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
-  if (!v || !v.pwa_enable) return next();
+  if (!v || !v.pwa_enable || !(await cardfeatures.featuresOf(v)).pwa) return next();
   res.type('application/manifest+json').send(JSON.stringify(manifest(v, await settings.all())));
 }));
 
@@ -657,21 +668,21 @@ pages.post('/:alias/unlock', formLimiter, express.urlencoded({ extended: false }
 
 pages.get('/:alias/contact.vcf', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
-  if (!v || locked(req, v)) return next();
+  if (!v || (await lockedBy(req, v))) return next();
   countEvent(req, v, 'save');
   res.set('Content-Type', 'text/vcard; charset=utf-8').set('Content-Disposition', `attachment; filename="${v.url_alias}.vcf"`).send(vcardFile(v, { appUrl }));
 }));
 
 pages.get('/:alias/wallet.pkpass', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
-  if (!v || locked(req, v)) return next();
+  if (!v || (await lockedBy(req, v))) return next();
   let buf; try { buf = await wallet.applePass(v, appUrl); } catch (e) { if (e.status === 404) return next(); console.error('[wallet] apple:', e.message); return res.status(502).type('text').send('The Apple Wallet pass could not be created. Please try again later.'); }
   countEvent(req, v, 'save');
   res.set('Content-Type', 'application/vnd.apple.pkpass').set('Content-Disposition', `attachment; filename="${v.url_alias}.pkpass"`).set('Cache-Control', 'no-store').send(buf);
 }));
 pages.get('/:alias/wallet-google', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
-  if (!v || locked(req, v)) return next();
+  if (!v || (await lockedBy(req, v))) return next();
   let url; try { url = await wallet.googleSaveUrl(v, appUrl); } catch (e) { if (e.status === 404) return next(); console.error('[wallet] google:', e.message); return res.status(502).type('text').send('The Google Wallet link could not be created. Please try again later.'); }
   countEvent(req, v, 'save');
   res.set('Cache-Control', 'no-store').redirect(302, url);
