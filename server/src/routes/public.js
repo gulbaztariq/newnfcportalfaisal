@@ -688,6 +688,16 @@ pages.get('/:alias/wallet-google', wrap(async (req, res, next) => {
   res.set('Cache-Control', 'no-store').redirect(302, url);
 }));
 
+/* the Wi-Fi QR code: phones join the network when they scan it (the card is public on purpose: so is this) */
+const wifiEscape = (x) => String(x).replace(/([\\;,:"])/g, '\\$1');
+pages.get('/:alias/wifi.svg', wrap(async (req, res, next) => {
+  const v = await findVcard(req.params.alias);
+  if (!v || (await lockedBy(req, v))) return next();
+  const f = await cardfeatures.featuresOf(v); const w = v.extras?.wifi;
+  if (!f.wifi || !w?.enabled || !w.ssid) return next();
+  const text = `WIFI:T:${w.security === 'nopass' ? 'nopass' : w.security};S:${wifiEscape(w.ssid)};${w.security === 'nopass' ? '' : `P:${wifiEscape(w.password)};`}${w.hidden ? 'H:true;' : ''};`;
+  res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(qrstyle.svg(text, { fg: '#111111', bg: '#ffffff', margin: 2, ec: 'M', size: 600 }));
+}));
 pages.get('/:alias/qr.svg', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
   if (!v) return next();
