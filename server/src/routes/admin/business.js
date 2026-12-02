@@ -276,7 +276,7 @@ r.get('/sample-orders', wrap(async (req, res) => {
 }));
 r.post('/orders/quote', wrap(async (req, res) => {
   const q = await orders.quote(jsonList(req.body.items), await adminQuoteOpts(req.body));
-  res.json(quoteJson(await orders.applyPlanCharges(q, jsonList(req.body.links)))); // the plans of the links are priced on their own
+  res.json(quoteJson(await orders.applyPlanCharges(q, jsonList(req.body.links), { type: req.body.order_discount_type, value: req.body.order_discount_value }))); // plans are priced on their own; one more discount on the whole order
 }));
 
 /*
@@ -314,7 +314,7 @@ r.post('/orders', wrap(async (req, res) => {
     if (!['existing', 'organisation'].includes(type)) fail(422, 'Validation failed', { user_id: 'Choose the customer whose plan is being renewed' });
   }
   const q = await orders.quote(jsonList(b.items), await adminQuoteOpts(b));
-  await orders.applyPlanCharges(q, jsonList(b.links));
+  await orders.applyPlanCharges(q, jsonList(b.links), { type: b.order_discount_type, value: b.order_discount_value });
   if (['renewal', 'upgrade'].includes(b.order_type) && !q.lines.every((l) => l.product.plan_id)) fail(422, 'Validation failed', { items: `A ${b.order_type} needs a plan product` });
   if (b.order_type === 'upgrade' && q.lines.length !== 1) fail(422, 'Validation failed', { items: 'Choose one plan to upgrade to' });
   const email = b.email ? String(b.email).toLowerCase().trim() : null;

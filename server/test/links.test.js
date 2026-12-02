@@ -355,3 +355,18 @@ test('plan price is separate from the card price: the quote shows plan lines, a 
   assert.equal(r.status, 201, r.text); assert.equal(Number(r.body.data.amount), 6500);
   const nocharge = (await admin.post('/api/admin/orders/quote', { order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], delivery_charges: '0' })).body; assert.equal(nocharge.total, 1000, 'no links, no plan charge');
 });
+
+test('order discount: flat or percent, on the whole order (cards and plans), after any discounted price; capped at the order', async () => {
+  const plan = await M.Plan.create({ name: 'Disc Plan', price: 1000, frequency: 'yearly', no_of_vcards: 1, features: {} });
+  const p = await M.NfcCard.create({ name: 'Disc card', slug: `dc-${Date.now()}`, price: 2000, status: true });
+  const base = { order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 2 }], delivery_charges: '0', links: [{ kind: 'vcard', plan_id: plan.id }] }; // 4000 cards + 1000 plan
+  const q = async (extra) => (await admin.post('/api/admin/orders/quote', { ...base, ...extra })).body;
+  assert.equal((await q({})).total, 5000);
+  assert.equal((await q({ order_discount_type: 'percent', order_discount_value: 10 })).total, 4500, '10% of 5000');
+  assert.equal((await q({ order_discount_type: 'fixed', order_discount_value: 300 })).total, 4700, 'flat 300');
+  const both = await q({ discount_type: 'fixed', discount_value: 500, order_discount_type: 'percent', order_discount_value: 10 }); assert.equal(both.discount, 500 + 450, 'the percentage is taken after the discounted price'); assert.equal(both.total, 4050);
+  assert.equal((await q({ order_discount_type: 'fixed', order_discount_value: 99999 })).total, 0, 'never more than the order');
+  assert.equal((await q({ order_discount_type: 'percent', order_discount_value: 250 })).total, 0, 'a percentage is capped at 100');
+  const r = await admin.post('/api/admin/orders', { ...base, name: 'Walk In', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', links: [{ kind: 'vcard', plan_id: plan.id, names: ['A'], title: 'A' }], order_discount_type: 'percent', order_discount_value: 10 });
+  assert.equal(r.status, 201, r.text); assert.equal(Number(r.body.data.amount), 4500); assert.equal(Number(r.body.data.discount), 500);
+});

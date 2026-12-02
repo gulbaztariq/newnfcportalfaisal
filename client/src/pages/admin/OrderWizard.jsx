@@ -78,7 +78,7 @@ export default function OrderWizard() {
   const [lines, setLines] = useState([newLine()]);
   const [form, setValues] = useState({
     type_override: '', order_source_id: '', name: '', phone: '', email: '', customer: null, guest: null,
-    advance_on: false, advance_amount: '', advance_account_id: '', admin_note: '', sample_order: null, plan_credit: '',
+    order_discount_type: 'fixed', order_discount_value: '', advance_on: false, advance_amount: '', advance_account_id: '', admin_note: '', sample_order: null, plan_credit: '',
     more: false,
   });
   const [errors, setErrors] = useState({});
@@ -124,7 +124,7 @@ export default function OrderWizard() {
   // the plans are priced apart from the cards: every link with a plan adds the plan price (or the price typed for it)
   const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id) || undefined, price: u.price === '' ? undefined : u.price })));
   const payload = () => ({
-    links: planSpecs(),
+    links: planSpecs(), order_discount_type: form.order_discount_type === 'percent' ? 'percent' : 'fixed', order_discount_value: form.order_discount_value === '' ? undefined : form.order_discount_value,
     items: valid.map((l) => ({ product_id: l.product_id, variant: l.variant, quantity: l.quantity, unit_price: saleOf(l) === null ? l.unit_price : actualOf(l), customization: false })),
     order_type: type, social_variant: type === 'social' ? SOCIAL_KIND[products[valid[0]?.product_id]?.product_kind] : undefined,
     sample_order_id: type === 'wholesale' ? form.sample_order?.id : undefined, plan_credit: type === 'upgrade' && form.plan_credit !== '' ? form.plan_credit : undefined,
@@ -197,6 +197,7 @@ export default function OrderWizard() {
     else if (valid.some((l) => (l.unit_price !== '' && Number(l.unit_price) < 0) || (l.sale_price !== '' && Number(l.sale_price) < 0))) e.products = 'Prices cannot be negative';
     else if (valid.some((l) => l.sale_price !== '' && Number(l.sale_price) > actualOf(l))) e.products = 'The discounted price cannot be higher than the actual price';
     else if (type === 'sample' && valid.some((l) => Number(l.quantity) > sampleMax)) e.products = `Samples are limited to ${sampleMax} pieces per product`;
+    if (form.order_discount_value !== '' && (Number(form.order_discount_value) < 0 || (form.order_discount_type === 'percent' && Number(form.order_discount_value) > 100))) e.order_discount_value = 'A percentage is between 0 and 100';
     if (form.phone && !/^\+?[\d\s().-]{7,20}$/.test(String(form.phone).trim())) e.phone = 'Phone number is not valid. Use digits only, like 03001234567';
     if (tagType && String(form.phone).replace(/\D/g, '').length < 7) e.phone = 'The tag owner\'s phone number is needed: messages are sent there';
     if (form.advance_on) {
@@ -225,7 +226,7 @@ export default function OrderWizard() {
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
-  const restart = () => { setResult(null); setLines([newLine()]); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', admin_note: '', sample_order: null })); };
+  const restart = () => { setResult(null); setLines([newLine()]); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', order_discount_value: '', admin_note: '', sample_order: null })); };
 
   if (!meta) return <div className="grid gap-6 lg:grid-cols-[1fr_340px]"><Skeleton className="h-[520px] rounded-3xl" /><Skeleton className="h-80 rounded-3xl" /></div>;
 
@@ -379,6 +380,15 @@ export default function OrderWizard() {
               )}
             </div>
 
+            <div className="space-y-3 rounded-2xl border border-border p-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div><p className="text-sm font-semibold">Discount</p><p className="text-xs text-muted-foreground">Taken off the whole order (cards and plans), on top of any discounted price above.</p></div>
+                <div className="flex items-center gap-2">
+                  <Field label="" error={errors.order_discount_value}><Input type="text" inputMode="decimal" autoComplete="off" className="w-32" aria-label="Discount" value={form.order_discount_value} placeholder="0" onChange={(e) => set('order_discount_value', decimal(e.target.value))} /></Field>
+                  <Segmented id="odt" value={form.order_discount_type} onChange={(v) => set('order_discount_type', v)} options={[{ value: 'fixed', label: cur || 'Rs' }, { value: 'percent', label: '%' }]} />
+                </div>
+              </div>
+            </div>
             <div className="space-y-3 rounded-2xl border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-sm font-semibold">Advance payment</p><p className="text-xs text-muted-foreground">Did the client already pay some amount? The rest, and how it is paid, is recorded when you complete the order.</p></div>
