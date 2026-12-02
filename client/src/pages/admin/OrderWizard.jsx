@@ -33,7 +33,7 @@ const LINK_KINDS = [{ value: 'vcard', label: 'Business card (Profile)' }, { valu
 const afterDisc = (price, t, v) => Math.max(0, t === 'percent' ? price * (1 - Math.min(100, Number(v) || 0) / 100) : t === 'fixed' ? price - (Number(v) || 0) : price);
 let lineId = 0;
 const newLink = () => ({ on: false, users: [] });
-const mkLine = (o = {}) => ({ key: ++lineId, product_id: '', variant: '', quantity: 1, unit_price: '', sale_price: '', link: newLink(), ...o });
+const mkLine = (o = {}) => ({ key: ++lineId, product_id: '', variant: '', quantity: 1, unit_price: '', disc_type: 'fixed', disc_value: '', link: newLink(), ...o });
 const newLine = () => mkLine();
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 const money = (cur, v) => `${cur} ${Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
@@ -78,7 +78,7 @@ export default function OrderWizard() {
   const [lines, setLines] = useState([newLine()]);
   const [form, setValues] = useState({
     type_override: '', order_source_id: '', name: '', phone: '', email: '', customer: null, guest: null,
-    order_discount_type: 'fixed', order_discount_value: '', advance_on: false, advance_amount: '', advance_account_id: '', admin_note: '', sample_order: null, plan_credit: '',
+    advance_on: false, advance_amount: '', advance_account_id: '', admin_note: '', sample_order: null, plan_credit: '',
     more: false,
   });
   const [errors, setErrors] = useState({});
@@ -115,7 +115,8 @@ export default function OrderWizard() {
 
   // the price per piece before any discount; the discounted price is what the client really pays per piece
   const actualOf = (l) => (l.unit_price !== '' ? Number(l.unit_price) : r2(estimate(meta, products[l.product_id], l.variant, Number(l.quantity) || 1, type)));
-  const saleOf = (l) => (l.sale_price !== '' && Number(l.sale_price) < actualOf(l) ? Number(l.sale_price) : null);
+  // the discount is per piece: a flat amount or a percentage of the actual price
+  const saleOf = (l) => { const dv = Number(l.disc_value) || 0; if (dv <= 0) return null; const a = actualOf(l); const sale = l.disc_type === 'percent' ? a * (1 - Math.min(100, dv) / 100) : a - dv; return Math.max(0, r2(sale)) < a ? Math.max(0, r2(sale)) : null; };
   const discountOf = (l) => (saleOf(l) === null ? 0 : (actualOf(l) - saleOf(l)) * (Number(l.quantity) || 1));
   // each product with its link switch on gets its own links, one per piece: every user has their own name, link type, plan and (optionally) plan price
   const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
@@ -124,7 +125,7 @@ export default function OrderWizard() {
   // the plans are priced apart from the cards: every link with a plan adds the plan price (or the price typed for it)
   const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id) || undefined, price: u.price === '' ? undefined : u.price })));
   const payload = () => ({
-    links: planSpecs(), order_discount_type: form.order_discount_type === 'percent' ? 'percent' : 'fixed', order_discount_value: form.order_discount_value === '' ? undefined : form.order_discount_value,
+    links: planSpecs(),
     items: valid.map((l) => ({ product_id: l.product_id, variant: l.variant, quantity: l.quantity, unit_price: saleOf(l) === null ? l.unit_price : actualOf(l), customization: false })),
     order_type: type, social_variant: type === 'social' ? SOCIAL_KIND[products[valid[0]?.product_id]?.product_kind] : undefined,
     sample_order_id: type === 'wholesale' ? form.sample_order?.id : undefined, plan_credit: type === 'upgrade' && form.plan_credit !== '' ? form.plan_credit : undefined,
@@ -194,10 +195,10 @@ export default function OrderWizard() {
     if (planChange) { if (!form.customer) e.customer = 'Search and choose the customer'; } else if (!form.name.trim()) e.name = 'Enter the name of the client';
     if (!valid.length) e.products = 'Select a product';
     else if (valid.some((l) => products[l.product_id]?.variants?.length && !l.variant)) e.products = 'Choose an option for every product';
-    else if (valid.some((l) => (l.unit_price !== '' && Number(l.unit_price) < 0) || (l.sale_price !== '' && Number(l.sale_price) < 0))) e.products = 'Prices cannot be negative';
-    else if (valid.some((l) => l.sale_price !== '' && Number(l.sale_price) > actualOf(l))) e.products = 'The discounted price cannot be higher than the actual price';
+    else if (valid.some((l) => (l.unit_price !== '' && Number(l.unit_price) < 0) || (l.disc_value !== '' && Number(l.disc_value) < 0))) e.products = 'Prices and discounts cannot be negative';
+    else if (valid.some((l) => l.disc_type === 'percent' && Number(l.disc_value) > 100)) e.products = 'A percentage discount is between 0 and 100';
+    else if (valid.some((l) => l.disc_type !== 'percent' && Number(l.disc_value) > actualOf(l))) e.products = 'The discount cannot be higher than the actual price';
     else if (type === 'sample' && valid.some((l) => Number(l.quantity) > sampleMax)) e.products = `Samples are limited to ${sampleMax} pieces per product`;
-    if (form.order_discount_value !== '' && (Number(form.order_discount_value) < 0 || (form.order_discount_type === 'percent' && Number(form.order_discount_value) > 100))) e.order_discount_value = 'A percentage is between 0 and 100';
     if (form.phone && !/^\+?[\d\s().-]{7,20}$/.test(String(form.phone).trim())) e.phone = 'Phone number is not valid. Use digits only, like 03001234567';
     if (tagType && String(form.phone).replace(/\D/g, '').length < 7) e.phone = 'The tag owner\'s phone number is needed: messages are sent there';
     if (form.advance_on) {
@@ -226,7 +227,7 @@ export default function OrderWizard() {
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
-  const restart = () => { setResult(null); setLines([newLine()]); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', order_discount_value: '', admin_note: '', sample_order: null })); };
+  const restart = () => { setResult(null); setLines([newLine()]); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', admin_note: '', sample_order: null })); };
 
   if (!meta) return <div className="grid gap-6 lg:grid-cols-[1fr_340px]"><Skeleton className="h-[520px] rounded-3xl" /><Skeleton className="h-80 rounded-3xl" /></div>;
 
@@ -319,7 +320,9 @@ export default function OrderWizard() {
                             </div>
                           </Field>
                           <Field label="Actual price" hint="Per piece"><Input type="text" inputMode="decimal" autoComplete="off" value={l.unit_price} placeholder={String(r2(estimate(meta, p, l.variant, qty, type)))} onChange={(e) => setLine(l.key, { unit_price: decimal(e.target.value) })} /></Field>
-                          <Field label="Discounted price" hint="Per piece. Empty = no discount"><Input type="text" inputMode="decimal" autoComplete="off" value={l.sale_price} placeholder="Same as actual" onChange={(e) => setLine(l.key, { sale_price: decimal(e.target.value) })} /></Field>
+                          <Field label="Discount" hint={saleOf(l) !== null ? `Pays ${money(cur, saleOf(l))} per piece` : 'Per piece. Empty = none'}>
+                            <div className="flex gap-2"><Input type="text" inputMode="decimal" autoComplete="off" value={l.disc_value} placeholder="0" aria-label="Discount" onChange={(e) => setLine(l.key, { disc_value: decimal(e.target.value) })} /><Segmented id={`dt-${l.key}`} value={l.disc_type} onChange={(v) => setLine(l.key, { disc_type: v })} options={[{ value: 'fixed', label: cur || 'Rs' }, { value: 'percent', label: '%' }]} /></div>
+                          </Field>
                           <Field label="Line total"><Input readOnly value={money(cur, (saleOf(l) ?? actualOf(l)) * qty)} /></Field>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -380,15 +383,6 @@ export default function OrderWizard() {
               )}
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-border p-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><p className="text-sm font-semibold">Discount</p><p className="text-xs text-muted-foreground">Taken off the whole order (cards and plans), on top of any discounted price above.</p></div>
-                <div className="flex items-center gap-2">
-                  <Field label="" error={errors.order_discount_value}><Input type="text" inputMode="decimal" autoComplete="off" className="w-32" aria-label="Discount" value={form.order_discount_value} placeholder="0" onChange={(e) => set('order_discount_value', decimal(e.target.value))} /></Field>
-                  <Segmented id="odt" value={form.order_discount_type} onChange={(v) => set('order_discount_type', v)} options={[{ value: 'fixed', label: cur || 'Rs' }, { value: 'percent', label: '%' }]} />
-                </div>
-              </div>
-            </div>
             <div className="space-y-3 rounded-2xl border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-sm font-semibold">Advance payment</p><p className="text-xs text-muted-foreground">Did the client already pay some amount? The rest, and how it is paid, is recorded when you complete the order.</p></div>
