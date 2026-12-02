@@ -132,11 +132,24 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
  * Plans are priced on their own, apart from the cards: every card link that activates a plan adds that plan's price to the order
  * (or the price typed for that link). specs: [{ kind, plan_id, price? }]. Adds q.plan_lines and moves subtotal, tax and total.
  */
-async function applyPlanCharges(q, specs) {
+async function applyPlanCharges(q, specs, extraDiscount = {}) {
   const { Plan } = M();
   const wanted = (Array.isArray(specs) ? specs : []).filter((x) => x && x.kind !== 'review' && Number(x.plan_id) > 0).slice(0, 500);
   q.plan_lines = [];
-  if (!wanted.length) return q;
+  const finish = async () => {
+    // one more discount on the whole order (cards and plans): a flat amount or a percentage
+    const dv = Math.max(0, Number(extraDiscount.value) || 0);
+    if (dv > 0) {
+      const base = r2(q.subtotal - q.discount);
+      const extra = Math.min(base, extraDiscount.type === 'percent' ? r2((base * Math.min(100, dv)) / 100) : r2(dv));
+      q.discount = r2(q.discount + extra); q.discount_type = 'fixed'; q.discount_value = q.discount; q.extra_discount = extra;
+    }
+    const s = await settings.all();
+    q.tax = r2(((q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0)) * Number(s.nfc_tax_rate || 0)) / 100);
+    q.total = r2(q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0) + q.tax + q.delivery + q.cod);
+    return q;
+  };
+  if (!wanted.length) return finish();
   const plans = new Map((await Plan.findAll({ where: { id: [...new Set(wanted.map((x) => Number(x.plan_id)))] }, attributes: ['id', 'name', 'price'] })).map((p) => [p.id, p]));
   const by = new Map();
   for (const x of wanted) {
@@ -147,12 +160,8 @@ async function applyPlanCharges(q, specs) {
     row.quantity += 1; row.total = r2(row.unit_price * row.quantity); by.set(k, row);
   }
   q.plan_lines = [...by.values()];
-  const extra = r2(q.plan_lines.reduce((a, l) => a + l.total, 0));
-  const s = await settings.all();
-  q.subtotal = r2(q.subtotal + extra);
-  q.tax = r2(((q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0)) * Number(s.nfc_tax_rate || 0)) / 100);
-  q.total = r2(q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0) + q.tax + q.delivery + q.cod);
-  return q;
+  q.subtotal = r2(q.subtotal + r2(q.plan_lines.reduce((a, l) => a + l.total, 0)));
+  return finish();
 }
 
 /** Create an order + its items. data: customer fields, source, user_id, vcard_id, design fields */
