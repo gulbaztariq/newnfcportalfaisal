@@ -72,8 +72,9 @@ test('quote: a product with options needs a valid option and adds its price diff
 });
 test('quote: tax is applied on the discounted amount', async () => {
   await settings.set({ nfc_tax_rate: '10' }); const p = await product();
-  const q = await orders.quote([{ product_id: p.id, quantity: 1 }], { discountType: 'fixed', discountValue: 100 });
-  assert.equal(q.tax, 90);
+  const q = await orders.quote([{ product_id: p.id, quantity: 1 }], { discountType: 'fixed', discountValue: 100, is_cod: true });
+  assert.equal(q.tax, 90, 'tax is charged on a cash-on-delivery parcel, on the discounted amount');
+  assert.equal((await orders.quote([{ product_id: p.id, quantity: 1 }], { discountType: 'fixed', discountValue: 100 })).tax, 0, 'no tax when it is not cash on delivery');
 });
 test('price tampering: a customer cannot set their own unit price through the public quote', async () => {
   const p = await product(); const c = client(ctx.base);

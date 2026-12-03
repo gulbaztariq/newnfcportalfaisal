@@ -115,7 +115,8 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
   const credit = type === 'wholesale' ? Math.min(Math.max(0, r2(sampleCredit)), r2(subtotal - disc)) : 0;
   // plan upgrade: the unused time of the current plan comes off the price
   const pcredit = type === 'upgrade' ? Math.min(Math.max(0, r2(planCredit)), r2(subtotal - disc)) : 0;
-  const tax = r2(((subtotal - disc - credit - pcredit) * Number(s.nfc_tax_rate || 0)) / 100);
+  // tax is only charged on a parcel that goes out cash on delivery
+  const tax = is_cod ? r2(((subtotal - disc - credit - pcredit) * Number(s.nfc_tax_rate || 0)) / 100) : 0;
   const freeAbove = Number(s.free_delivery_above || 0);
   const autoDelivery = freeAbove > 0 && subtotal - disc >= freeAbove ? 0 : r2(s.delivery_charges || 0);
   const manual = deliveryOverride !== undefined && deliveryOverride !== null && deliveryOverride !== '' ? Math.max(0, r2(deliveryOverride)) : null;
@@ -123,7 +124,7 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
   const delivery = noShip ? 0 : manual ?? autoDelivery;
   const cod = is_cod && !noShip ? r2(s.cod_charges || 0) : 0;
   return {
-    lines: out, order_type: type, sample_credit: credit, plan_credit: pcredit, warnings, subtotal, discount: disc, discount_type: dType, discount_value: dVal, tax, delivery, delivery_default: autoDelivery, cod,
+    lines: out, is_cod: !!is_cod, order_type: type, sample_credit: credit, plan_credit: pcredit, warnings, subtotal, discount: disc, discount_type: dType, discount_value: dVal, tax, delivery, delivery_default: autoDelivery, cod,
     total: r2(subtotal - disc - credit - pcredit + tax + delivery + cod), tax_name: s.nfc_tax_name || 'Tax', tax_rate: Number(s.nfc_tax_rate || 0),
   };
 }
@@ -145,7 +146,7 @@ async function applyPlanCharges(q, specs, extraDiscount = {}) {
       q.discount = r2(q.discount + extra); q.discount_type = 'fixed'; q.discount_value = q.discount; q.extra_discount = extra;
     }
     const s = await settings.all();
-    q.tax = r2(((q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0)) * Number(s.nfc_tax_rate || 0)) / 100);
+    q.tax = q.is_cod ? r2(((q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0)) * Number(s.nfc_tax_rate || 0)) / 100) : 0;
     q.total = r2(q.subtotal - q.discount - (q.sample_credit || 0) - (q.plan_credit || 0) + q.tax + q.delivery + q.cod);
     return q;
   };
