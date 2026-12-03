@@ -370,3 +370,17 @@ test('order discount: flat or percent, on the whole order (cards and plans), aft
   const r = await admin.post('/api/admin/orders', { ...base, name: 'Walk In', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', links: [{ kind: 'vcard', plan_id: plan.id, names: ['A'], title: 'A' }], order_discount_type: 'percent', order_discount_value: 10 });
   assert.equal(r.status, 201, r.text); assert.equal(Number(r.body.data.amount), 4500); assert.equal(Number(r.body.data.discount), 500);
 });
+
+test('tax is charged only on a cash-on-delivery parcel, added when the order is completed with COD and removed again if it is paid another way', async () => {
+  await settings.set({ nfc_tax_rate: '10' });
+  const p = await M.NfcCard.create({ name: 'Tax card', slug: `tx-${Date.now()}`, price: 1000, status: true });
+  const r = await admin.post('/api/admin/orders', { name: 'Walk In', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 2 }], delivery_charges: '0' });
+  assert.equal(r.status, 201, r.text); const id = r.body.data.id;
+  assert.equal(Number(r.body.data.tax_amount), 0); assert.equal(Number(r.body.data.amount), 2000, 'no tax when the order is made');
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { remaining_payment: { type: 'cod' }, delivery_charges: 150 })).status, 200);
+  let o = await M.NfcOrder.findByPk(id); assert.equal(Number(o.tax_amount), 200); assert.equal(Number(o.amount), 2000 + 150 + 200, 'COD at completion adds the tax');
+  const acc = await M.FinanceAccount.create({ name: 'Cash', type: 'cash', status: true });
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { remaining_payment: { type: 'cash', account_id: acc.id } })).status, 200);
+  o = await M.NfcOrder.findByPk(id); assert.equal(Number(o.tax_amount), 0); assert.equal(Number(o.amount), 2150, 'paid another way: no tax');
+  await settings.set({ nfc_tax_rate: '0' });
+});

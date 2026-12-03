@@ -240,7 +240,7 @@ r.get('/orders/:id', wrap(async (req, res) => {
     M.Vendor.findAll({ where: { status: true }, attributes: ['id', 'name', 'type'] }),
     M.FinanceAccount.findAll({ where: { status: true }, attributes: ['id', 'name', 'type'], order: [['id', 'ASC']] }),
   ]);
-  res.json({ accounts, delivery_default: Number((await settings.get('delivery_charges')) || 0), data: o, invoice, messages, movements, links: links.map((l) => ({ ...l.toJSON(), short_url: shortlinks.shortUrl(l.code) })), vendors, labels: orders.LABELS, steps: orders.STEPS, track_url: `${appUrl}/track/${o.order_number}?t=${o.access_token}` });
+  res.json({ tax_rate: Number(await settings.get('nfc_tax_rate')) || 0, tax_name: (await settings.get('nfc_tax_name')) || 'Tax', accounts, delivery_default: Number((await settings.get('delivery_charges')) || 0), data: o, invoice, messages, movements, links: links.map((l) => ({ ...l.toJSON(), short_url: shortlinks.shortUrl(l.code) })), vendors, labels: orders.LABELS, steps: orders.STEPS, track_url: `${appUrl}/track/${o.order_number}?t=${o.access_token}` });
 }));
 
 /* ---------------------------------------------- admin creates an order (wizard: phone / WhatsApp / walk-in / other websites) */
@@ -643,6 +643,14 @@ r.patch('/orders/:id', wrap(async (req, res) => {
       if (!acc) fail(422, 'Validation failed', { remaining_payment: 'Choose the payment method the money was received in' });
       data.payment_type = rp.type; data.payment_account_id = acc.id; data.payment_status = 'paid';
     }
+  }
+  // tax is charged only on a cash-on-delivery parcel, when the order is completed: choosing COD adds it, any other way to pay takes it off
+  if (rp && typeof rp === 'object' && o.payment_status !== 'paid') {
+    const rate = Number(await settings.get('nfc_tax_rate')) || 0;
+    const base = Number(o.subtotal) - Number(o.discount || 0) - Number(o.sample_credit || 0) - Number(o.plan_credit || 0);
+    const tax = rp.type === 'cod' ? r2((base * rate) / 100) : 0;
+    data.tax_amount = tax; data.amount = r2(Number(data.amount ?? o.amount) - Number(o.tax_amount || 0) + tax);
+    if (Number(data.advance_amount ?? o.advance_amount) > data.amount) fail(422, 'Validation failed', { remaining_payment: 'The advance is already more than the new total' });
   }
   if (Object.keys(data).length) await o.update(data);
   if (data.payment_status === 'paid') await orders.applyRenewal(o);
