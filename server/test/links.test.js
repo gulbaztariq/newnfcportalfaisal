@@ -384,3 +384,28 @@ test('tax is charged only on a cash-on-delivery parcel, added when the order is 
   o = await M.NfcOrder.findByPk(id); assert.equal(Number(o.tax_amount), 0); assert.equal(Number(o.amount), 2150, 'paid another way: no tax');
   await settings.set({ nfc_tax_rate: '0' });
 });
+
+test('an optional client e-mail gets the whole journey; the delivery fee is decided before dispatch, the total follows it', async () => {
+  const p = await M.NfcCard.create({ name: 'Journey card', slug: `jr-${Date.now()}`, price: 1000, status: true });
+  const to = `client_${Date.now()}@example.com`;
+  const r = await admin.post('/api/admin/orders', { name: 'Walk In', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', email: to, items: [{ product_id: p.id, quantity: 1 }], delivery_charges: '0' });
+  assert.equal(r.status, 201, r.text); const id = r.body.data.id;
+  const mails = () => outbox.filter((m) => m.to === to);
+  await new Promise((x) => setTimeout(x, 150)); assert.ok(mails().some((m) => m.key === 'order_placed'), 'placed: the client is told');
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { order_status: 'confirmed' })).status, 200);
+  // dispatch needs the courier and tracking number; the fee is set just before, and the total follows
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { courier: 'TCS', tracking_number: 'TRK123' })).status, 200);
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { delivery_charges: 250 })).status, 200);
+  assert.equal(Number((await M.NfcOrder.findByPk(id)).amount), 1250, 'the total follows the delivery fee');
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { order_status: 'shipped' })).status, 200);
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { order_status: 'delivered' })).status, 200);
+  await new Promise((x) => setTimeout(x, 300));
+  const steps = mails().filter((m) => m.key === 'nfc_status');
+  assert.deepEqual(steps.map((m) => m.values.status), ['Confirmed', 'Dispatched', 'Delivered'], 'one e-mail per step');
+  const shipped = steps.find((m) => m.values.status === 'Dispatched');
+  assert.ok(shipped.values.details_html.includes('TCS') && shipped.values.details_html.includes('TRK123') && shipped.values.details_html.includes('250'), 'the dispatch e-mail carries courier, tracking and the fee');
+  assert.match(shipped.values.track_url, /\/track\/.+\?t=/);
+  // no e-mail typed: nobody is mailed (the order still works)
+  const none = await admin.post('/api/admin/orders', { name: 'No Mail', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], delivery_charges: '0' });
+  assert.equal(none.status, 201);
+});

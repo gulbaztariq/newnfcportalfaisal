@@ -200,6 +200,7 @@ export default function OrderWizard() {
     else if (valid.some((l) => l.disc_type !== 'percent' && Number(l.disc_value) > actualOf(l))) e.products = 'The discount cannot be higher than the actual price';
     else if (type === 'sample' && valid.some((l) => Number(l.quantity) > sampleMax)) e.products = `Samples are limited to ${sampleMax} pieces per product`;
     if (form.order_discount_value !== '' && (Number(form.order_discount_value) < 0 || (form.order_discount_type === 'percent' && Number(form.order_discount_value) > 100))) e.order_discount_value = 'A percentage is between 0 and 100';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) e.email = 'Enter a valid e-mail address';
     if (form.phone && !/^\+?[\d\s().-]{7,20}$/.test(String(form.phone).trim())) e.phone = 'Phone number is not valid. Use digits only, like 03001234567';
     if (tagType && String(form.phone).replace(/\D/g, '').length < 7) e.phone = 'The tag owner\'s phone number is needed: messages are sent there';
     if (form.advance_on) {
@@ -286,7 +287,10 @@ export default function OrderWizard() {
                   renderItem={(u) => <PersonLine p={u} sub={[u.email, u.contact].filter(Boolean).join(' · ')} />} renderValue={(u) => <PersonLine p={u} sub={[u.email, u.contact].filter(Boolean).join(' · ')} />} />
               </Field>
             ) : (
-              <Field label="Name of client" required error={errors.name}><Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Client name" autoComplete="off" /></Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Name of client" required error={errors.name}><Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Client name" autoComplete="off" /></Field>
+                <Field label="Client e-mail" error={errors.email} hint="Optional. With an e-mail the client gets a message at every step of the order, from placed to delivered."><Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="client@example.com" autoComplete="off" /></Field>
+              </div>
             )}
 
             {/* products: every product added on the Products page is in the list */}

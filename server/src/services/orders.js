@@ -220,7 +220,13 @@ async function setStatus(order, status, { actor, note, vendorId } = {}) {
   if (status === 'delivered') { data.delivered_at = new Date(); if (!order.is_cod && order.payment_type === 'collection') data.payment_status = 'paid'; }
   await order.update(data);
   // e-mail for portal orders (existing template) + WhatsApp/SMS step messages
-  if (order.email && !(await isDummyEmail(order.email))) mail.sendTemplate('nfc_status', order.email, { order: order.order_number, status: LABELS[status] }).catch(() => {});
+  if (order.email && !(await isDummyEmail(order.email))) {
+    // every step of the journey is e-mailed with a link to follow the order; the dispatch step carries the courier and tracking number
+    const { appUrl } = require('../config'); const esc = mail.esc;
+    const details = status === 'shipped' && (order.courier || order.tracking_number) ? `<p><b>Courier:</b> ${esc(order.courier || '-')}<br><b>Tracking number:</b> ${esc(order.tracking_number || '-')}</p>${Number(order.delivery_charges) > 0 ? `<p><b>Delivery fee:</b> ${esc(Number(order.delivery_charges).toLocaleString('en-US'))}</p>` : ''}`
+      : status === 'delivered' ? '<p>Thank you for your order!</p>' : status === 'cancelled' ? '<p>If you did not ask for this, please contact us.</p>' : '';
+    mail.sendTemplate('nfc_status', order.email, { order: order.order_number, status: LABELS[status], details_html: details, track_url: `${appUrl}/track/${order.order_number}?t=${order.access_token}` }).catch(() => {});
+  }
   messaging.orderEvent(`order_${status}`, order).catch(() => {});
   if (status === 'shipped') messaging.orderEvent('admin_order_shipped', order).catch(() => {});
   if (status === 'confirmed' && prev === 'pending' && (await settings.get('invoice_auto_orders')) !== '0') require('./invoices').fromOrder(order.id).catch((e) => console.error('[invoice]', e.message));
