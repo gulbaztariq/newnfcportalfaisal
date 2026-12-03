@@ -8,7 +8,7 @@ import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   Package, Eye, Nfc, Plus, Truck, RefreshCw, FileText, MessageCircle, Check, Clock, Palette, Printer, PackageCheck, Home, Undo2, XCircle, ArrowLeft,
-  ExternalLink, Copy, Link2, Trash2, Pencil, Boxes, ShoppingBag, Search, Phone, MapPin, Mail, Banknote, Calculator, Sparkles, Upload, Download, Store, Globe, IdCard, UserRound, Building2, Repeat, Wand2,
+  ExternalLink, Copy, Link2, Trash2, Pencil, Boxes, ShoppingBag, Search, Phone, MapPin, Mail, Banknote, Calculator, Sparkles, Upload, X, Download, Store, Globe, IdCard, UserRound, Building2, Repeat, Wand2,
 } from 'lucide-react';
 import CrudPage from '@/components/CrudPage';
 import api, { toFormData } from '@/lib/api';
@@ -526,10 +526,20 @@ function ProductForm({ product, onClose, onSaved }) {
     const clean = v.variants.filter((x) => String(x.name || '').trim());
     if (clean.some((x) => x.price === '' || x.price === undefined || Number(x.price) < 0)) { toast.error('Enter the price of every variation'); return; }
     setBusy(true);
-    const body = { ...v, price: clean.length ? Math.min(...clean.map((x) => Number(x.price))) : v.price, variants: JSON.stringify(clean) };
+    // images are uploaded after the product is saved (they need its id); _file / _remove are only for this form
+    const body = { ...v, price: clean.length ? Math.min(...clean.map((x) => Number(x.price))) : v.price, variants: JSON.stringify(clean.map(({ _file, _remove, ...x }) => x)) };
     for (const k of ['front_image', 'back_image']) if (!(body[k] instanceof File)) delete body[k];
     for (const k of ['id', 'created_at', 'updated_at', 'components', 'images', 'slug', 'plan']) delete body[k];
-    try { await run(product.id ? api.put(`/admin/nfc-cards/${product.id}`, toFormData(body)) : api.post('/admin/nfc-cards', toFormData(body))); onSaved(); } catch (e) { form.setErrors(e.errors || {}); } finally { setBusy(false); }
+    try {
+      const out = await run(product.id ? api.put(`/admin/nfc-cards/${product.id}`, toFormData(body)) : api.post('/admin/nfc-cards', toFormData(body)));
+      const pid = product.id || out?.data?.id;
+      for (const x of clean) {
+        const name = String(x.name).trim();
+        if (pid && x._file) { const f = new FormData(); f.append('variant', name); f.append('image', x._file); await api.post(`/admin/nfc-cards/${pid}/variant-image`, f).catch((e) => toast.error(`${name}: ${e.message}`)); }
+        else if (pid && x._remove && x.image) await api.delete(`/admin/nfc-cards/${pid}/variant-image`, { params: { variant: name } }).catch(() => {});
+      }
+      onSaved();
+    } catch (e) { form.setErrors(e.errors || {}); } finally { setBusy(false); }
   };
   const valuesOf = (a) => a.values.split(',').map((x) => x.trim()).filter(Boolean);
   const generate = () => {
@@ -546,7 +556,7 @@ function ProductForm({ product, onClose, onSaved }) {
   /** the quantity belongs to the whole group of variations that are the same physical piece */
   const setStock = (i, val) => form.set('variants', v.variants.map((x, j) => (j === i || (v.variants[i].group && x.group === v.variants[i].group) ? { ...x, stock: val } : x)));
   const setVar = (i, k, val) => form.set('variants', v.variants.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
-  const grid = 'sm:grid-cols-[1fr_7rem_5.5rem_2.5rem]';
+  const grid = 'sm:grid-cols-[3rem_1fr_7rem_5.5rem_2.5rem]';
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="xl" icon={Package} title={product.id ? `Edit ${product.name}` : 'New product'}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save product</Button></>}>
@@ -588,9 +598,16 @@ function ProductForm({ product, onClose, onSaved }) {
           {form.errors.variants && <p className="text-sm text-danger">{form.errors.variants}</p>}
           {hasVars && (
             <div className="space-y-2">
-              <div className={cn('hidden gap-2 px-1 text-xs font-medium text-muted-foreground sm:grid', grid)}><span>Variation</span><span>Price (Rs)</span><span>Qty</span><span /></div>
+              <div className={cn('hidden gap-2 px-1 text-xs font-medium text-muted-foreground sm:grid', grid)}><span>Image</span><span>Variation</span><span>Price (Rs)</span><span>Qty</span><span /></div>
               {v.variants.map((x, i) => (
                 <div key={i} className={cn('grid gap-2 sm:items-center', grid)}>
+                  <div className="relative size-12">
+                    <label className="grid size-12 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40 text-muted-foreground hover:border-primary" title="Image of this variation">
+                      {x._file || (x.image && !x._remove) ? <img src={x._file ? URL.createObjectURL(x._file) : x.image} alt="" className="size-full object-cover" /> : <Upload className="size-4" />}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Image of ${x.name || 'variation'}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) { if (f.size > 4 * 1024 * 1024) toast.error('The image is over 4 MB'); else form.set('variants', v.variants.map((y, j) => (j === i ? { ...y, _file: f, _remove: false } : y))); } e.target.value = ''; }} />
+                    </label>
+                    {(x._file || (x.image && !x._remove)) && <button type="button" onClick={() => form.set('variants', v.variants.map((y, j) => (j === i ? { ...y, _file: undefined, _remove: !!y.image } : y)))} className="absolute -top-1.5 -right-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-danger text-white" aria-label="Remove image"><X className="size-3" /></button>}
+                  </div>
                   <div className="min-w-0">
                     <Input value={x.name} onChange={(e) => setVar(i, 'name', e.target.value)} placeholder="e.g. Black / PVC" aria-label="Variation" />
                     {x.sku && <p className="mt-0.5 truncate px-1 font-mono text-[11px] text-muted-foreground">SKU {x.sku}</p>}
