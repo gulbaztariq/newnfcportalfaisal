@@ -99,3 +99,20 @@ test('a variation made for a plan carries that plan to the order form (the link 
   const meta = (await admin.get('/api/admin/orders-meta')).body;
   const mp = meta.products.find((x) => x.id === p.id); assert.equal(mp.variants[0].plan_id, plan.id, 'the order form sees the plan of the option'); assert.equal(mp.variants[0].group, 'Black');
 });
+
+test('each variation can have its own image: upload, keep it when the product is edited, replace and remove', async () => {
+  const p = await make({ name: 'Image Variants', variants: JSON.stringify([{ name: 'Gold', price: 100, stock: 1 }, { name: 'Black', price: 100, stock: 1 }]) });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const up = async (variant) => { const f = new FormData(); f.append('variant', variant); f.append('image', new Blob([png], { type: 'image/png' }), 'x.png'); const res = await fetch(`${ctx.base}/api/admin/nfc-cards/${p.id}/variant-image`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', Cookie: Object.entries(admin.cookies()).map(([k, v]) => `${k}=${v}`).join('; ') }, body: f }); const text = await res.text(); return { status: res.status, text, body: JSON.parse(text) }; };
+  const r = await up('Gold'); assert.equal(r.status, 200, r.text); assert.match(r.body.data.image, /^\/uploads\/nfc\//);
+  assert.equal((await up('Nope')).status, 422, 'only an existing variation');
+  let vs = (await fresh(p.id)).variants; assert.equal(vs.find((v) => v.name === 'Gold').image, r.body.data.image); assert.equal(vs.find((v) => v.name === 'Black').image, undefined);
+  // editing the product (the form sends no image for variations) keeps the images
+  assert.equal((await admin.put(`/api/admin/nfc-cards/${p.id}`, { variants: JSON.stringify([{ name: 'Gold', price: 120, stock: 1 }, { name: 'Black', price: 100, stock: 1 }]) })).status, 200);
+  assert.equal((await fresh(p.id)).variants.find((v) => v.name === 'Gold').image, r.body.data.image, 'the image stays');
+  assert.equal((await admin.put(`/api/admin/nfc-cards/${p.id}`, { variants: JSON.stringify([{ name: 'Gold', image: 'javascript:alert(1)', price: 120, stock: 1 }]) })).status, 200);
+  assert.equal((await fresh(p.id)).variants[0].image, r.body.data.image, 'an address that is not an upload is ignored');
+  assert.equal((await admin.del(`/api/admin/nfc-cards/${p.id}/variant-image?variant=Gold`)).status, 200);
+  assert.equal((await fresh(p.id)).variants[0].image, undefined);
+  const meta = (await admin.get('/api/admin/orders-meta')).body; assert.ok(meta.products.find((x) => x.id === p.id));
+});

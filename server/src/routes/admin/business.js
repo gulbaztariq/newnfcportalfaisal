@@ -12,7 +12,7 @@ const M = require('../../models');
 const { isSuperAdmin } = require('../../middleware/auth');
 const crud = require('../../utils/crud');
 const { wrap, fail, validate, pick, toBool, paginate, paged } = require('../../utils/http');
-const { makeUpload, fileUrl, DOC_TYPES } = require('../../middleware/upload');
+const { makeUpload, fileUrl, removeFile, DOC_TYPES } = require('../../middleware/upload');
 const settings = require('../../services/settings');
 const orders = require('../../services/orders');
 const leopards = require('../../services/leopards');
@@ -79,6 +79,25 @@ r.use('/product-categories', crud(M.ProductCategory, { fields: ['name', 'sort', 
     return data;
   },
   afterSave: async (row, req) => { if (req._oldName && req._oldName !== row.name) await M.NfcCard.update({ category: row.name }, { where: { category: req._oldName } }); },
+}));
+/** one image per variation (a colour, a material): uploaded after the product exists */
+const variantImage = makeUpload('nfc', { maxMb: 4 }).single('image');
+r.post('/nfc-cards/:id/variant-image', variantImage, wrap(async (req, res) => {
+  const p = await M.NfcCard.findByPk(req.params.id); if (!p) fail(404, 'Not found');
+  const name = String(req.body.variant || '');
+  if (!(p.variants || []).some((v) => v.name === name)) fail(422, 'Validation failed', { variant: 'Choose one of the product\'s variations' });
+  if (!req.file) fail(422, 'Validation failed', { image: 'Choose an image' });
+  const url = fileUrl('nfc', req.file); const old = p.variants.find((v) => v.name === name)?.image;
+  await p.update({ variants: p.variants.map((v) => (v.name === name ? { ...v, image: url } : v)) });
+  if (old && old !== url) removeFile(old);
+  res.json({ data: { variant: name, image: url }, message: 'Image saved' });
+}));
+r.delete('/nfc-cards/:id/variant-image', wrap(async (req, res) => {
+  const p = await M.NfcCard.findByPk(req.params.id); if (!p) fail(404, 'Not found');
+  const name = String(req.query.variant || ''); const old = (p.variants || []).find((v) => v.name === name)?.image;
+  await p.update({ variants: (p.variants || []).map((v) => (v.name === name ? { ...v, image: undefined } : v)) });
+  if (old) removeFile(old);
+  res.json({ message: 'Image removed' });
 }));
 /** manual stock change: { variant, change: +5 / -2 } adds or removes pieces, { variant, set: 40 } counts them again; always logged */
 r.post('/nfc-cards/:id/stock', wrap(async (req, res) => {
@@ -157,7 +176,7 @@ r.use('/nfc-cards', crud(M.NfcCard, {
         const price = hasPrice ? r2(v.price) : r2(Number(data.price ?? row?.price ?? 0) + Number(v.price_delta || 0));
         let sku = String(v.sku || before.get(name.toLowerCase())?.sku || '').trim().toUpperCase().slice(0, 60);
         if (!sku) { next += 1; sku = `${productSku}-${String(next).padStart(2, '0')}`; }
-        return { name, sku, price, stock: Math.max(0, parseInt(v.stock, 10) || 0), group: String(v.group || '').trim().slice(0, 60) || undefined, plan_id: Number(v.plan_id) || undefined, enabled: v.enabled === false || v.enabled === 'false' ? false : undefined };
+        return { name, image: (/^\/uploads\/[\w./-]+$/.test(String(v.image || '')) ? String(v.image) : (before.get(name.toLowerCase())?.image || undefined)), sku, price, stock: Math.max(0, parseInt(v.stock, 10) || 0), group: String(v.group || '').trim().slice(0, 60) || undefined, plan_id: Number(v.plan_id) || undefined, enabled: v.enabled === false || v.enabled === 'false' ? false : undefined };
       });
       // variations of one group are the same physical piece: they share the quantity of the first of them
       const first = new Map(); for (const v of data.variants) if (v.group) { if (!first.has(v.group)) first.set(v.group, v.stock); v.stock = first.get(v.group); }
