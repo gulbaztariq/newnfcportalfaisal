@@ -41,7 +41,13 @@ export function UserPlans() {
   const [coupon, setCoupon] = useState({ code: '', quote: null, error: '' });
   const [pay, setPay] = useState({ payment_type: '', notes: '', attachment: null });
   const [busy, setBusy] = useState(false);
-  const load = () => api.get('/user/plans').then(({ data }) => { setD(data); if (data.current?.plan) setFreq(data.current.plan.frequency); });
+  const load = () => api.get('/user/plans').then(({ data }) => {
+    setD(data);
+    // start on the tab that has plans: the current plan's, else monthly, else the first one that exists (all-yearly plans must not show an empty page)
+    const have = ['monthly', 'yearly', 'unlimited'].filter((f) => data.data.some((p) => p.frequency === f));
+    const want = data.current?.plan?.frequency;
+    setFreq(want && have.includes(want) ? want : have.includes('monthly') ? 'monthly' : have[0] || 'monthly');
+  });
   useEffect(() => { load(); if (params.get('cancelled')) toast.warning('Payment was cancelled'); }, []); // eslint-disable-line
   if (!d) return <div className="grid gap-5 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[520px] rounded-3xl" />)}</div>;
   const freqs = ['monthly', 'yearly', 'unlimited'].filter((f) => d.data.some((p) => p.frequency === f));
