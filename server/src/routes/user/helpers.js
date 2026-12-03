@@ -29,6 +29,19 @@ async function ownVcardOf(req, id) {
   return v;
 }
 
+/** every template the signed-in user's plans include: their own plan's and the plans of the card links they activated */
+async function allowedTemplateIds(req) {
+  const ids = new Set(((await subs.current(req.user.id))?.plan?.templates || []).map((t) => t.id));
+  const { Op } = require('sequelize');
+  const rows = await M.ShortLink.findAll({ where: { user_id: req.user.id, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, status: true }, attributes: ['plan_id', 'expires_at'] });
+  for (const l of rows) {
+    if (l.expires_at && new Date(l.expires_at) < new Date()) continue;
+    const plan = await M.Plan.findByPk(l.plan_id, { include: [M.Template] });
+    for (const t of plan?.templates || []) ids.add(t.id);
+  }
+  return ids;
+}
+
 /** plan features of the signed-in user (cached per request) */
 async function featuresOf(req) {
   if (!req._features) {
@@ -50,4 +63,4 @@ async function requireFeature(req, key, label) {
   if (!(await featuresOf(req))[key]) fail(422, `${label} is not included in your plan. Upgrade to unlock it.`);
 }
 
-module.exports = { trackStorage, removeOwned, ownVcardOf, featuresOf, requireFeature };
+module.exports = { trackStorage, removeOwned, ownVcardOf, featuresOf, requireFeature, allowedTemplateIds };

@@ -358,7 +358,7 @@ function CardsTable({ rows, admin, onFocus, focusId }) {
                 <td className="px-3 py-3 text-right">{c.change === null && rows.length ? <span className="text-xs text-muted-foreground">-</span> : <Delta change={c.change} />}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{nf.format(c.visitors)}</td><td className="px-3 py-3 text-right tabular-nums">{nf.format(c.actions)}</td><td className="px-3 py-3 text-right tabular-nums">{nf.format(c.saves)}</td><td className="px-3 py-3 text-right tabular-nums">{nf.format(c.leads)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{c.conversion === null ? '-' : `${c.conversion}%`}</td>
-                <td className="px-5 py-3 text-right whitespace-nowrap">{!admin && <Tip content="Edit this profile"><Button as={Link} to={`/user/vcards/${c.id}/edit`} variant="ghost" size="icon" aria-label={`Edit ${c.name}`}><Pencil /></Button></Tip>}<Tip content={String(focusId) === String(c.id) ? 'Showing only this card' : 'Show only this card'}><Button variant={String(focusId) === String(c.id) ? 'soft' : 'ghost'} size="icon" onClick={() => onFocus(c)} aria-label={`Filter to ${c.name}`}><Filter /></Button></Tip></td>
+                <td className="px-5 py-3 text-right whitespace-nowrap">{!admin && <Tip content="Edit this profile"><Button as={Link} to={`/user/profiles/${c.id}/edit`} variant="ghost" size="icon" aria-label={`Edit ${c.name}`}><Pencil /></Button></Tip>}<Tip content={String(focusId) === String(c.id) ? 'Showing only this card' : 'Show only this card'}><Button variant={String(focusId) === String(c.id) ? 'soft' : 'ghost'} size="icon" onClick={() => onFocus(c)} aria-label={`Filter to ${c.name}`}><Filter /></Button></Tip></td>
               </tr>
             ))}
             {!list.length && <tr><td colSpan={9} className="px-5 py-10 text-center text-muted-foreground">{rows.length ? 'No cards match your search' : 'No card activity in this period'}</td></tr>}
@@ -545,7 +545,7 @@ export function AnalyticsDashboard({ endpoint, admin = false, company = false, i
         {toolbar}
         {err ? <Card><EmptyState icon={AlertTriangle} title="Could not load analytics" description={err} action={<Button onClick={() => setTick((n) => n + 1)}>Try again</Button>} /></Card>
           : !d ? <AnalyticsSkeleton />
-            : !cards.length && !admin ? <Card><EmptyState icon={BarChart3} title="Create a card to see analytics" description="Views, taps and leads appear here as soon as people open your card." action={<Button as={Link} to="/user/vcards/create">Create a card</Button>} /></Card>
+            : !cards.length && !admin ? <Card><EmptyState icon={BarChart3} title="Create a card to see analytics" description="Views, taps and leads appear here as soon as people open your card." action={<Button as={Link} to="/user/profiles/create">Create a card</Button>} /></Card>
               : (
                 <div className={cn('space-y-6 transition-opacity', busy && 'pointer-events-none opacity-60')} aria-busy={busy}>
                   {!d.hasData && (

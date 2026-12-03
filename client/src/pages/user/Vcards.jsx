@@ -28,16 +28,16 @@ export function VcardList() {
   return (
     <>
       <PageHeader title="My Profiles" description="Your digital business cards. Click one to edit it.">
-        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : <ButtonLink as={Link} to="/user/vcards/create"><Plus />New Profile</ButtonLink>}
+        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : <ButtonLink as={Link} to="/user/profiles/create"><Plus />New Profile</ButtonLink>}
       </PageHeader>
       {!rows ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[420px] rounded-3xl" />)}</div> : !rows.length ? (
-        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && <ButtonLink as={Link} to="/user/vcards/create" size="lg"><Plus />Create Profile</ButtonLink>} /></Card>
+        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && <ButtonLink as={Link} to="/user/profiles/create" size="lg"><Plus />Create Profile</ButtonLink>} /></Card>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((v, i) => (
             <motion.div key={v.id} layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
               <Card hover className="group overflow-hidden">
-                <Link to={`/user/vcards/${v.id}/edit`} className="relative block">
+                <Link to={`/user/profiles/${v.id}/edit`} className="relative block">
                   <Preview src={url(v)} title={v.name} />
                   <span className="absolute inset-0 grid place-items-center bg-zinc-950/0 opacity-0 transition duration-300 group-hover:bg-zinc-950/40 group-hover:opacity-100"><span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-zinc-900 shadow-lg"><Pencil className="size-4" />Edit card</span></span>
                   <div className="absolute top-3 left-3 flex gap-1.5"><StatusBadge value={v.status ? 'active' : 'inactive'}>{v.status ? 'Live' : 'Hidden'}</StatusBadge>{v.has_password && <Badge tone="warning"><Lock className="size-3" />Locked</Badge>}</div>
@@ -106,14 +106,14 @@ export function VcardCreate() {
         if (draft.theme && Object.keys(draft.theme).length) await api.put(`/user/vcards/${d.data.id}`, toFormData({ theme: { ...(d.data.theme || {}), ...draft.theme } })).catch(() => {});
         for (const sv of (draft.services || []).slice(0, 4)) await api.post(`/user/vcards/${d.data.id}/services`, toFormData(sv)).catch(() => {});
       }
-      navigate(`/user/vcards/${d.data.id}/edit`);
+      navigate(`/user/profiles/${d.data.id}/edit`);
     } catch (e) { form.setErrors(e.errors); if (e.errors?.name) setStep(0); } finally { setBusy(false); }
   };
   const steps = ['Basics', 'Template'];
   const canNext = !!form.values.name;
   return (
     <>
-      <Link to="/user/vcards" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My Profiles</Link>
+      <Link to="/user/profiles" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My Profiles</Link>
       <PageHeader title="Create a new profile" description="Two quick steps. You can change everything later." />
       <div className="mb-8 flex items-center gap-3">
         {steps.map((s, i) => (

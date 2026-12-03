@@ -222,7 +222,7 @@ export function UserNfcOrders() {
   return (
     <>
       <PageHeader title="NFC card orders" description="Order physical NFC cards that open your profile with a tap." />
-      {!vcards.length && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Nfc className="size-5 text-warning" /><span className="flex-1">Create a profile first. The NFC card will open it when tapped.</span><ButtonLink as={Link} to="/user/vcards/create" size="sm"><Plus />Create Profile</ButtonLink></div>}
+      {!vcards.length && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm"><Nfc className="size-5 text-warning" /><span className="flex-1">Create a profile first. The NFC card will open it when tapped.</span><ButtonLink as={Link} to="/user/profiles/create" size="sm"><Plus />Create Profile</ButtonLink></div>}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((c, i) => (
           <motion.div key={c.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>

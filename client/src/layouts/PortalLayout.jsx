@@ -223,7 +223,7 @@ export default function PortalLayout({ area }) {
             <Search className="size-4 shrink-0" /><span className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-left sm:block">Go to a page...</span><span className="hidden shrink-0 sm:inline-flex"><Kbd>Ctrl K</Kbd></span>
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
-            {area === 'user' && <ButtonLink as={Link} to="/user/vcards/create" size="sm" className="hidden sm:inline-flex"><Plus />New Profile</ButtonLink>}
+            {area === 'user' && <ButtonLink as={Link} to="/user/profiles/create" size="sm" className="hidden sm:inline-flex"><Plus />New Profile</ButtonLink>}
             <AnnouncementBell />
             <Tip content="View website"><a aria-label="View website" href={`${settings.app_url || ''}/`} target="_blank" rel="noreferrer" className="grid size-9 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"><Globe className="size-[18px]" /></a></Tip>
             <Tip content={dark ? 'Light mode' : 'Dark mode'}>

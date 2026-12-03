@@ -112,7 +112,7 @@ function LinkCard({ l, reload, ask }) {
         {l.state === 'details_pending' ? <Button size="sm" onClick={() => ask('details', l)}>Add details</Button> : (
           <>
             <ButtonLink size="sm" variant="outline" href={open} target="_blank" rel="noreferrer"><ExternalLink />Open</ButtonLink>
-            {l.vcard ? <ButtonLink as={Link} size="sm" to={`/user/vcards/${l.vcard.id}/edit`}><Pencil />Edit card</ButtonLink> : <Button size="sm" onClick={() => ask('destination', l)} disabled={l.locked}><Pencil />Edit link</Button>}
+            {l.vcard ? <ButtonLink as={Link} size="sm" to={`/user/profiles/${l.vcard.id}/edit`}><Pencil />Edit card</ButtonLink> : <Button size="sm" onClick={() => ask('destination', l)} disabled={l.locked}><Pencil />Edit link</Button>}
           </>
         )}
         <Menu>

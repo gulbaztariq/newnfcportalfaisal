@@ -50,7 +50,7 @@ export default function ClaimLink() {
       const { data } = await api.post(`/public/links/${code}/claim/verify`, { email: f.email, code: f.code, details: details() });
       setUser(data.user); toast.success(data.message);
       // a new card opens straight in its editor; other links go to the dashboard
-      navigate(data.data?.kind === 'vcard' && data.data?.vcard_id ? `/user/vcards/${data.data.vcard_id}/edit` : homeFor(data.user), { replace: true });
+      navigate(data.data?.kind === 'vcard' && data.data?.vcard_id ? `/user/profiles/${data.data.vcard_id}/edit` : homeFor(data.user), { replace: true });
     } catch (e) { fail(e); if (e.errors && !e.errors.code) setStep(0); } finally { setBusy(false); }
   };
 

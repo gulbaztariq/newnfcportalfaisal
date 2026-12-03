@@ -145,10 +145,10 @@ export default function VcardEditor() {
 
   return (
     <>
-      <Link to="/user/vcards" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My Profiles</Link>
+      <Link to="/user/profiles" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />My Profiles</Link>
       <PageHeader title={data.name} description={<a href={link} target="_blank" rel="noreferrer" className="text-primary hover:underline">{link.replace(/^https?:\/\//, '')}</a>}>
         {!orgLocks.has('manage_cards') && <Button variant="outline" onClick={() => setCopying({ id: Number(id), name: data.name })}><Copy />Copy to my other cards</Button>}
-        <ButtonLink as={Link} to={`/user/vcards/${id}/analytics`} variant="outline"><BarChart3 />Analytics</ButtonLink>
+        <ButtonLink as={Link} to={`/user/profiles/${id}/analytics`} variant="outline"><BarChart3 />Analytics</ButtonLink>
         <ButtonLink href={`/api/user/vcards/${id}/qrcode`} variant="outline"><QrCode />QR code</ButtonLink>
         <ButtonLink href={link} target="_blank" rel="noreferrer" variant="outline"><ExternalLink />Open</ButtonLink>
         <Button onClick={save} loading={saving} disabled={!dirty && !saving}><Save />Save</Button>

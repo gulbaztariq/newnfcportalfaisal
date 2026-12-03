@@ -51,7 +51,7 @@ export const adminMenu = (user) => filterMenu([
       user?.role === 'super_admin' && { label: 'WhatsApp leads', icon: MessageSquareText, to: '/admin/whatsapp-leads', perm: 'super' },
       { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
       { label: 'Profile Templates', icon: LayoutTemplate, to: '/admin/templates', perm: 'vcards' },
-      { label: 'Profiles', icon: IdCard, to: '/admin/vcards', perm: 'vcards' },
+      { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Custom Domains', icon: Link2, to: '/admin/custom-domains', perm: 'domains' },
       { label: 'WhatsApp Stores', icon: Store, to: '/admin/whatsapp-stores', perm: 'stores' },
     ],
@@ -100,7 +100,7 @@ export const userMenu = (user, features) => hideByPlan(filterMenu([
   {
     group: 'My Cards', items: [
       { label: 'My links & cards', icon: Link2, to: '/user/links', perm: 'vcards' },
-      { label: 'Profiles', icon: IdCard, to: '/user/vcards', perm: 'vcards' },
+      { label: 'Profiles', icon: IdCard, to: '/user/profiles', perm: 'vcards' },
       { label: 'Dynamic links & QR', icon: QrCode, to: '/user/short-links', perm: 'shortlinks' },
       { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
       { label: 'Email signature', icon: Mail, to: '/user/signatures', perm: 'vcards' },
