@@ -121,7 +121,10 @@ async function startOtp(link, email, purpose, payload = {}, action = 'confirm') 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await M.LinkOtp.create({ link_id: link.id, email, purpose, code_hash: hashOf(link.id, email, purpose, code), expires_at: dayjs().add(OTP_MINUTES, 'minute').toDate(), payload });
   try {
-    await mail.sendTemplate('link_code', email, { code, minutes: OTP_MINUTES, action, link: shortlinks.shortUrl(link.code) });
+    const info = await mail.sendTemplate('link_code', email, { code, minutes: OTP_MINUTES, action, link: shortlinks.shortUrl(link.code) });
+    // say what the mail server answered, so a code that never arrives can be traced (accepted / rejected / the server's own reply)
+    console.log('[mail] link code to', email, 'accepted:', JSON.stringify(info?.accepted || []), 'rejected:', JSON.stringify(info?.rejected || []), 'reply:', String(info?.response || '').slice(0, 160));
+    if ((info?.rejected || []).length) throw Object.assign(new Error(`the mail server refused ${email}`), { code: 'REJECTED' });
   } catch (e) {
     // say what the mail server answered in the server log, and tell the visitor plainly (the code row is removed so a retry is not blocked by the cool-down)
     console.error('[mail] link code to', email, 'failed:', e.code || '', e.responseCode || '', e.message);
