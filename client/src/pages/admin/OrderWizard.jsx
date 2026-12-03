@@ -311,8 +311,8 @@ export default function OrderWizard() {
                     </div>
                     {p && (
                       <>
-                        <div className="grid gap-3 sm:grid-cols-4">
-                          {p.variants?.length > 0 && <Field label="Option" className="sm:col-span-4"><div className="flex items-center gap-3">{p.variants.find((x) => x.name === l.variant)?.image && <img src={p.variants.find((x) => x.name === l.variant).image} alt="" className="size-12 shrink-0 rounded-xl object-cover" />}<div className="min-w-0 flex-1"><Select value={l.variant} onChange={(v) => setLine(l.key, { variant: v, unit_price: '' })} options={sellable(p).map((v) => ({ value: v.name, label: `${v.name}${v.price !== undefined && v.price !== null ? ` · ${money(cur, v.price)}` : Number(v.price_delta) ? ` (${Number(v.price_delta) > 0 ? '+' : ''}${v.price_delta})` : ''}${p.manage_stock ? (Number(v.stock) > 0 ? ` · ${v.stock} in stock` : ' · out of stock') : ''}` }))} /></div></div></Field>}
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          {p.variants?.length > 0 && <Field label="Option" className="sm:col-span-3"><div className="flex items-center gap-3">{p.variants.find((x) => x.name === l.variant)?.image && <img src={p.variants.find((x) => x.name === l.variant).image} alt="" className="size-12 shrink-0 rounded-xl object-cover" />}<div className="min-w-0 flex-1"><Select value={l.variant} onChange={(v) => setLine(l.key, { variant: v, unit_price: '' })} options={sellable(p).map((v) => ({ value: v.name, label: `${v.name}${v.price !== undefined && v.price !== null ? ` · ${money(cur, v.price)}` : Number(v.price_delta) ? ` (${Number(v.price_delta) > 0 ? '+' : ''}${v.price_delta})` : ''}${p.manage_stock ? (Number(v.stock) > 0 ? ` · ${v.stock} in stock` : ' · out of stock') : ''}` }))} /></div></div></Field>}
                           <Field label="Qty">
                             <div className="flex items-center gap-1">
                               <Button type="button" size="icon" variant="outline" onClick={() => setQty(l, qty - 1)} disabled={qty <= 1} aria-label="Decrease quantity"><Minus /></Button>
@@ -321,9 +321,6 @@ export default function OrderWizard() {
                             </div>
                           </Field>
                           <Field label="Actual price" hint="Per piece"><Input type="text" inputMode="decimal" autoComplete="off" value={l.unit_price} placeholder={String(r2(estimate(meta, p, l.variant, qty, type)))} onChange={(e) => setLine(l.key, { unit_price: decimal(e.target.value) })} /></Field>
-                          <Field label="Discount" hint={saleOf(l) !== null ? `Pays ${money(cur, saleOf(l))} per piece` : 'Per piece. Empty = none'}>
-                            <div className="flex gap-2"><Input type="text" inputMode="decimal" autoComplete="off" value={l.disc_value} placeholder="0" aria-label="Discount" onChange={(e) => setLine(l.key, { disc_value: decimal(e.target.value) })} /><Segmented id={`dt-${l.key}`} value={l.disc_type} onChange={(v) => setLine(l.key, { disc_type: v })} options={[{ value: 'fixed', label: cur || 'Rs' }, { value: 'percent', label: '%' }]} /></div>
-                          </Field>
                           <Field label="Line total"><Input readOnly value={money(cur, (saleOf(l) ?? actualOf(l)) * qty)} /></Field>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -331,8 +328,7 @@ export default function OrderWizard() {
                           {type === 'sample' && <Badge tone="warning">Sample price</Badge>}
                           {leftOf(p, l.variant) !== null && (leftOf(p, l.variant) > 0 ? <Badge tone={leftOf(p, l.variant) <= Number(p.low_stock_threshold) ? 'warning' : 'success'}>{leftOf(p, l.variant)} in stock</Badge> : <Badge tone="danger">Out of stock</Badge>)}
                           {p.plan && <Badge tone="primary"><IdCard className="size-3" />Plan: {p.plan.name}</Badge>}
-                          {discountOf(l) > 0 && <Badge tone="success">Discount {money(cur, discountOf(l))}</Badge>}
-                        </div>
+                                                  </div>
                         {!planChange && (
                           <div className="space-y-3 border-t border-border pt-3">
                             <div className="flex flex-wrap items-center justify-between gap-3">
