@@ -65,9 +65,9 @@ export default function Dashboard() {
 
       <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <StatCard index={0} icon={Users} color="violet" label="Active users" value={stats.activeUsers} hint="Currently able to sign in" to="/admin/users" />
-        <StatCard index={1} icon={IdCard} color="pink" label="Active Profiles" value={stats.activeVcards} hint="Published and public" to="/admin/vcards" />
+        <StatCard index={1} icon={IdCard} color="pink" label="Active Profiles" value={stats.activeVcards} hint="Published and public" to="/admin/profiles" />
         <StatCard index={2} icon={UserX} color="amber" label="Deactivated users" value={stats.inactiveUsers} to="/admin/users" />
-        <StatCard index={3} icon={EyeOff} color="sky" label="Deactivated Profiles" value={stats.inactiveVcards} to="/admin/vcards" />
+        <StatCard index={3} icon={EyeOff} color="sky" label="Deactivated Profiles" value={stats.inactiveVcards} to="/admin/profiles" />
         {MODULES.organisation && <StatCard index={4} icon={Building2} color="emerald" label="Organisations" value={stats.organisations || 0} hint="Team accounts" to="/admin/users" />}
         <StatCard index={5} icon={Store} color="rose" label="WhatsApp stores" value={stats.stores || 0} hint="Product catalogues" to="/admin/whatsapp-stores" />
       </div>
@@ -120,7 +120,7 @@ export default function Dashboard() {
               <p className="text-sm text-white/70">Quick actions</p>
               <h3 className="mt-1 font-display text-2xl font-bold">Keep things moving</h3>
               <div className="mt-6 grid gap-2">
-                {[[LayoutTemplate, 'Manage templates', '/admin/templates'], [IdCard, 'Review Profiles', '/admin/vcards'], [Wallet, 'Approve cash payments', '/admin/cash-payments'], [Mail, 'Send an e-mail', '/admin/send-email']].map(([I, l, to]) => (
+                {[[LayoutTemplate, 'Manage templates', '/admin/templates'], [IdCard, 'Review Profiles', '/admin/profiles'], [Wallet, 'Approve cash payments', '/admin/cash-payments'], [Mail, 'Send an e-mail', '/admin/send-email']].map(([I, l, to]) => (
                   <Link key={to} to={to} className="group flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm font-medium backdrop-blur transition hover:bg-white/20">
                     <I className="size-4" />{l}<ArrowUpRight className="ml-auto size-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>

@@ -27,7 +27,7 @@ r.use(requireRole('user'), companyWorkspace);
 const org = require('../../services/organisation');
 // organisation members whose organisation locked card management
 const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
-const { trackStorage, removeOwned, requireFeature, featuresOf } = require('./helpers');
+const { trackStorage, removeOwned, requireFeature, featuresOf, allowedTemplateIds } = require('./helpers');
 const cardfeatures = require('../../services/cardfeatures');
 const { render: renderCard, vcardCsp } = require('../../views/templates/render');
 const { TEMPLATES: CATALOG, CATEGORIES, metaOf } = require('../../views/templates/catalog');
@@ -67,15 +67,18 @@ r.get('/vcards', wrap(async (req, res) => {
 }));
 
 r.get('/vcards/templates', wrap(async (req, res) => {
-  const sub = await subs.current(req.user.id);
-  const allowed = sub?.plan?.templates?.map((t) => t.id) || [];
+  // for one card: the plan of that card (a card on an activated link follows the link's plan); otherwise everything the user's plans include
+  let allowed; let features;
+  const card = req.query.vcard ? await M.Vcard.findOne({ where: { id: Number(req.query.vcard) || 0, user_id: req.user.id } }) : null;
+  if (card) { const sub = await links.subFor(card, req.user.id); allowed = sub?.plan?.templates?.map((t) => t.id) || []; features = sub?.plan?.features || {}; }
+  else { allowed = [...(await allowedTemplateIds(req))]; features = await featuresOf(req); }
   const all = await M.Template.findAll({ where: { status: true }, order: [['id', 'ASC']] });
   // gallery metadata (category, description, collection) lives in the catalogue, next to the layout itself
   const used = await M.Vcard.findAll({ attributes: ['template_id', [fn('COUNT', col('id')), 'n']], group: ['template_id'], raw: true });
   const uses = Object.fromEntries(used.map((u) => [u.template_id, Number(u.n)]));
   res.json({
     data: all.map((t) => ({ ...t.toJSON(), ...metaOf(CATALOG_BY_SLUG[t.slug] || t), avatar_fixed: custom.AVATAR_FIXED.has(CATALOG_BY_SLUG[t.slug]?.layout), uses: uses[t.id] || 0, allowed: allowed.includes(t.id) })),
-    categories: CATEGORIES, features: sub?.plan?.features || {},
+    categories: CATEGORIES, features,
     schema: { keys: custom.KEYS, colors: custom.COLORS, enums: custom.ENUMS, numbers: custom.NUMBERS, bools: custom.BOOLS, fonts: Object.keys(custom.GOOGLE_FONTS) },
   });
 }));

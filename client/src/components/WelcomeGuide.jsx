@@ -6,8 +6,8 @@ import { Dialog, Button, ButtonLink } from '@/components/ui';
 
 const STEPS = [
   { icon: PartyPopper, title: 'Welcome!', text: 'Your digital business card is a web page with your details. People open it by tapping your NFC card, scanning your QR code or following your link. This short guide shows the four things to do first.' },
-  { icon: IdCard, title: '1. Fill in your card', text: 'Open your profile and add your name, photo, phone, e-mail and social links. Everything you save is live at once, so a printed card never goes out of date.', to: '/user/vcards', cta: 'Open my profiles' },
-  { icon: Palette, title: '2. Pick a design', text: 'In the card editor choose a template, then set your colours and font. Use Preview to see it on a phone before you share it.', to: '/user/vcards', cta: 'Choose a design' },
+  { icon: IdCard, title: '1. Fill in your card', text: 'Open your profile and add your name, photo, phone, e-mail and social links. Everything you save is live at once, so a printed card never goes out of date.', to: '/user/profiles', cta: 'Open my profiles' },
+  { icon: Palette, title: '2. Pick a design', text: 'In the card editor choose a template, then set your colours and font. Use Preview to see it on a phone before you share it.', to: '/user/profiles', cta: 'Choose a design' },
   { icon: Share2, title: '3. Share it', text: 'Each card has a link and a QR code. Download the QR for print, order an NFC card, or just send the link. Analytics shows who opened it and what they tapped.', to: '/user/analytics', cta: 'See analytics' },
   { icon: CreditCard, title: '4. Get paid (optional)', text: 'Add products or paid appointments to your card, then switch on a payment method in Settings. Orders appear under Product Orders.', to: '/user/settings', cta: 'Set up payments' },
 ];

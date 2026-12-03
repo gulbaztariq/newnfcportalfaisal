@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { MODULES } from '@/lib/modules';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth, homeFor } from '@/lib/auth';
 import { CartProvider } from '@/lib/cart';
@@ -122,6 +122,9 @@ function NotFound() {
   );
 }
 
+/** the old /vcards addresses (bookmarks, e-mails) open the same page under /profiles */
+function OldProfilesPath() { const l = useLocation(); return <Navigate to={`${l.pathname.replace('/vcards', '/profiles')}${l.search}`} replace />; }
+
 export default function App() {
   return (
     <AuthProvider>
@@ -155,7 +158,8 @@ export default function App() {
                 <Route path="users" element={<A.Users role="user" />} />
                 <Route path="users/:id" element={<A.UserDetail />} />
                 <Route path="templates" element={<A.Templates />} />
-                <Route path="vcards" element={<A.Vcards />} />
+                <Route path="profiles" element={<A.Vcards />} />
+                <Route path="vcards/*" element={<OldProfilesPath />} />
                 <Route path="custom-domains" element={<AX.Domains />} />
                 <Route path="whatsapp-stores" element={<AX.Stores />} />
                 <Route path="cms/blog" element={<AX.Blog />} />
@@ -222,12 +226,13 @@ export default function App() {
               <Route path="/user" element={<Guard area="user"><PortalLayout area="user" /></Guard>}>
                 <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="dashboard" element={<U.Dashboard />} />
-                <Route path="vcards" element={<U.VcardList />} />
-                <Route path="vcards/create" element={<U.VcardCreate />} />
-                <Route path="vcards/:id/edit" element={<U.Editor />} />
+                <Route path="profiles" element={<U.VcardList />} />
+                <Route path="profiles/create" element={<U.VcardCreate />} />
+                <Route path="profiles/:id/edit" element={<U.Editor />} />
+                <Route path="vcards/*" element={<OldProfilesPath />} />
                 <Route path="analytics" element={<U.Analytics />} />
                 <Route path="company-analytics" element={<U.CompanyAnalytics />} />
-                <Route path="vcards/:id/analytics" element={<U.LegacyAnalytics />} />
+                <Route path="profiles/:id/analytics" element={<U.LegacyAnalytics />} />
                 <Route path="appointments" element={<U.Appointments />} />
                 <Route path="subscribers" element={<U.Subscribers />} />
                 <Route path="virtual-background" element={<U.VirtualBg />} />

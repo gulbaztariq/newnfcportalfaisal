@@ -409,3 +409,16 @@ test('an optional client e-mail gets the whole journey; the delivery fee is deci
   const none = await admin.post('/api/admin/orders', { name: 'No Mail', phone: '03001234567', address: 'x', city: 'k', customer_type: 'guest', order_type: 'nfc_profile', items: [{ product_id: p.id, quantity: 1 }], delivery_charges: '0' });
   assert.equal(none.status, 201);
 });
+
+test('a user whose card comes from an activated link sees that link plan\'s templates and features in the template gallery', async () => {
+  await clearCooldown();
+  const [l] = await gen([{ kind: 'vcard', plan_id: planRich.id, template_id: tpl.id }]);
+  const { v } = await claimAs(l.code, {});
+  const row = await M.ShortLink.findByPk(l.id);
+  const all = await v.get('/api/user/vcards/templates'); assert.equal(all.status, 200);
+  assert.ok(all.body.data.find((t) => t.id === tpl.id).allowed, 'the plan\'s template is "in my plan" without an own subscription');
+  assert.equal(all.body.features.custom_links, true, 'and so are its features');
+  const one = await v.get(`/api/user/vcards/templates?vcard=${row.vcard_id}`); assert.equal(one.body.data.find((t) => t.id === tpl.id).allowed, true);
+  const other = await M.Template.create({ name: 'Not in plan', slug: `nip-${Date.now()}`, status: true, defaults: {} });
+  assert.equal((await v.get('/api/user/vcards/templates')).body.data.find((t) => t.id === other.id).allowed, false, 'a template outside the plan is not');
+});
