@@ -184,7 +184,7 @@ const planBody = (b) => {
   d.kind = d.kind === 'loyalty' ? 'loyalty' : 'cards';
   d.max_customers = Math.max(0, parseInt(d.max_customers, 10) || 0);
   if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
-    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards']));
+    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || f === 'google_reviews']));
     d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
   }
   return d;

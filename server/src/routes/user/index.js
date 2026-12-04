@@ -836,5 +836,6 @@ r.use(require('./store'));
 r.use(require('./business'));
 r.use(require('./links'));
 r.use(require('./stamps'));
+r.use(require('./reviews'));
 
 module.exports = r;
