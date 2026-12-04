@@ -84,3 +84,17 @@ test('when the loyalty plan ends the programme goes dark, the card plan keeps wo
   assert.ok(!(await o.get('/api/user/features')).body.data.stamp_cards);
   assert.equal(await subs.isExpired(owner.id), false);
 });
+
+test('restaurant sign-up gets no default business-card plan or demo card; a normal sign-up still does', async () => {
+  await require('./helpers').settings.set({ register_enable: '1', email_verification_enable: '0' });
+  const body = (email, extra = {}) => ({ first_name: 'A', last_name: 'B', email, password: 'Passw0rd!x', password_confirmation: 'Passw0rd!x', terms: true, ...extra });
+  const c1 = client(ctx.base); const r1 = await c1.post('/api/auth/register', body('rest1@example.com', { signup_kind: 'loyalty' }));
+  assert.equal(r1.status, 201, JSON.stringify(r1.body));
+  const u1 = await M.User.findOne({ where: { email: 'rest1@example.com' } });
+  assert.equal(await M.Subscription.count({ where: { user_id: u1.id } }), 0);
+  assert.equal(await M.Vcard.count({ where: { user_id: u1.id } }), 0);
+  const c2 = client(ctx.base); const r2 = await c2.post('/api/auth/register', body('card1@example.com'));
+  assert.equal(r2.status, 201, JSON.stringify(r2.body));
+  const u2 = await M.User.findOne({ where: { email: 'card1@example.com' } });
+  assert.ok(await M.Subscription.count({ where: { user_id: u2.id } }) >= 1);
+});

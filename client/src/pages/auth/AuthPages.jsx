@@ -113,7 +113,7 @@ const Alert = ({ tone = 'danger', children }) => (
   </AnimatePresence>
 );
 
-function GoogleSignIn({ text, referral, onError }) {
+function GoogleSignIn({ text, referral, kind, onError }) {
   const { settings, setUser } = useAuth();
   const navigate = useNavigate();
   const ref = useRef(null);
@@ -122,7 +122,7 @@ function GoogleSignIn({ text, referral, onError }) {
     if (!googleEnabled(settings)) return;
     renderGoogleButton(ref.current, settings, async (credential) => {
       try {
-        const { data } = await api.post('/auth/google', { credential, referral });
+        const { data } = await api.post('/auth/google', { credential, referral, ...(kind === 'loyalty' ? { signup_kind: 'loyalty' } : {}) });
         if (data.setup_required) return setChallenge({ setup: data.setup_token });
         if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint });
         setUser(data.user); navigate(afterLogin(data.user));
@@ -135,7 +135,7 @@ function GoogleSignIn({ text, referral, onError }) {
     setFbBusy(true);
     try {
       const access_token = await facebookLogin(settings);
-      const { data } = await api.post('/auth/facebook', { access_token, referral });
+      const { data } = await api.post('/auth/facebook', { access_token, referral, ...(kind === 'loyalty' ? { signup_kind: 'loyalty' } : {}) });
       if (data.setup_required) return setChallenge({ setup: data.setup_token });
       if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint });
       setUser(data.user); navigate(afterLogin(data.user));
@@ -308,7 +308,8 @@ export function Login() {
   );
 }
 
-export function Register() {
+export function Register({ kind }) {
+  const loyalty = kind === 'loyalty';
   const [params] = useSearchParams();
   const { setUser, settings } = useAuth();
   const navigate = useNavigate();
@@ -324,9 +325,9 @@ export function Register() {
     if (Object.keys(bad).length) { setErr({ message: '', errors: bad }); return; }
     setBusy(true);
     try {
-      const { data } = await api.post('/auth/register', { ...f, recaptcha_token: await recaptchaToken(settings, 'register') });
+      const { data } = await api.post('/auth/register', { ...f, ...(loyalty ? { signup_kind: 'loyalty' } : {}), recaptcha_token: await recaptchaToken(settings, 'register') });
       if (data.verify) { setDone(data.message); setBusy(false); return; }
-      setUser(data.user); navigate('/user/dashboard');
+      setUser(data.user); navigate(loyalty ? '/user/plans?kind=loyalty' : '/user/dashboard');
     } catch (ex) { setErr({ message: ex.message, errors: ex.errors }); setBusy(false); }
   };
   if (settings.register_enable === '0') return <Shell title="Registration closed" subtitle="New sign-ups are currently disabled."><Link to="/login" className="text-primary">Back to sign in</Link></Shell>;
@@ -341,7 +342,7 @@ export function Register() {
   );
   const strength = [/.{8,}/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(f.password)).length;
   return (
-    <Shell title="Create your account" subtitle="Your first digital card is ready in under a minute." footer={<>Already have an account? <Link to="/login" className="inline-flex min-h-8 items-center font-medium text-primary hover:underline">Sign in</Link></>}>
+    <Shell title={loyalty ? 'Start your loyalty programme' : 'Create your account'} subtitle={loyalty ? 'Create your account, then choose a loyalty plan to start giving stamps.' : 'Your first digital card is ready in under a minute.'} footer={<>Already have an account? <Link to="/login" className="inline-flex min-h-8 items-center font-medium text-primary hover:underline">Sign in</Link></>}>
       <Alert>{err.message !== 'Validation failed' && err.message}</Alert>
       <form onSubmit={submit} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
@@ -362,7 +363,7 @@ export function Register() {
         <Button type="submit" size="lg" className="w-full" loading={busy}><Sparkles />Create account</Button>
         {settings.recaptcha_enable === '1' && <p className="text-center text-[11px] text-muted-foreground">Protected by reCAPTCHA. Google&apos;s Privacy Policy and Terms apply.</p>}
       </form>
-      <GoogleSignIn text="signup_with" referral={f.referral} onError={(m) => setErr({ message: m, errors: {} })} />
+      <GoogleSignIn text="signup_with" referral={f.referral} kind={kind} onError={(m) => setErr({ message: m, errors: {} })} />
     </Shell>
   );
 }
