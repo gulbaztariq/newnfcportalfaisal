@@ -47,6 +47,36 @@ r.get('/stamps/:slug/c/:token', wrap(async (req, res) => {
   res.send(view.card({ program: stamps.programView(program), card: stamps.cardView(program, c), token: c.token, app, nonce: res.locals.nonce }));
 }));
 
+
+/* the customer's own details (birthday, offers) and anonymous feedback, both from their card page */
+const cardOwner = async (req) => { const program = await programOr404(req); const c = await customerByToken(program, req.params.token); if (!c) fail(404, 'Card not found'); return { program, c }; };
+r.post('/stamps/:slug/c/:token/profile', joinLimiter, json(async (req, res) => {
+  const { program, c } = await cardOwner(req);
+  const data = {};
+  if (req.body.birthday !== undefined) {
+    const raw = String(req.body.birthday || '').trim();
+    if (!raw) data.birthday = null;
+    else {
+      const m = raw.match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
+      const mm = m && Number(m[1]); const dd = m && Number(m[2]);
+      if (!m || mm < 1 || mm > 12 || dd < 1 || dd > new Date(2024, mm, 0).getDate()) fail(422, 'Choose a valid birthday', { birthday: 'Choose a valid birthday' });
+      data.birthday = `${m[1]}-${m[2]}`;
+      if (data.birthday !== c.birthday) data.birthday_year = null; // a new date can earn this year's bonus once
+    }
+  }
+  if (req.body.consent !== undefined) data.consent = req.body.consent === true || req.body.consent === 'true' || req.body.consent === 1;
+  await c.update(data);
+  res.json({ message: 'Saved', card: stamps.cardView(program, c) });
+}));
+r.post('/stamps/:slug/c/:token/feedback', joinLimiter, json(async (req, res) => {
+  const { program } = await cardOwner(req);
+  if (req.body.website) return res.json({ message: 'Thank you' }); // honeypot
+  const rating = parseInt(req.body.rating, 10);
+  if (!(rating >= 1 && rating <= 5)) fail(422, 'Choose 1 to 5 stars', { rating: 'Choose 1 to 5 stars' });
+  await M.StampFeedback.create({ program_id: program.id, rating, message: String(req.body.message || '').trim().slice(0, 500) || null });
+  res.json({ message: 'Thank you for your feedback' });
+}));
+
 r.post('/stamps/:slug/join', joinLimiter, json(async (req, res) => {
   const program = await programOr404(req);
   if (req.body.website) return res.json({ url: `/stamps/${program.slug}` }); // honeypot

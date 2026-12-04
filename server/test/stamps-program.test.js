@@ -107,3 +107,59 @@ test('the inline scripts on the customer and counter pages are valid JavaScript,
   await o.put('/api/user/stamps', { name: 'Cafe Aroma', reward: 'Free coffee', stamps_required: 8, max_per_visit: 2, cooldown_minutes: 0, id_mode: 'cnic' });
   await check(`/stamps/${slug}/staff`); await check(`/stamps/${slug}`);
 });
+
+/* ------------------------------------------------------------ customer info, feedback, birthday, messages */
+test('customer card shows contact info and offers; the customer saves a birthday; feedback is anonymous', async () => {
+  const prog = await M.StampProgram.findOne({ where: { slug } }); await M.StampCustomer.destroy({ where: { program_id: prog.id } });
+  const bad = await o.put('/api/user/stamps', { name: 'Cafe Aroma', reward: 'Free coffee', stamps_required: 3, max_per_visit: 2, cooldown_minutes: 0, id_mode: 'phone', whatsapp: 'abc', birthday_bonus: 9 });
+  assert.equal(bad.status, 422); assert.ok(bad.body.errors.whatsapp); assert.ok(bad.body.errors.birthday_bonus);
+  const ok = await o.put('/api/user/stamps', { name: 'Cafe Aroma', reward: 'Free coffee', stamps_required: 3, max_per_visit: 2, cooldown_minutes: 0, id_mode: 'phone',
+    offers: 'Two for one on Tuesdays', hours: '9am to 11pm', address: '12 Main Boulevard', contact_phone: '0300 1112223', whatsapp: '+92 300 1112223', birthday_bonus: 2, notify_reward: true, winback_days: 14, winback_text: 'Come back for a free biscuit' });
+  assert.equal(ok.status, 200); assert.equal(ok.body.program.birthday_bonus, 2); assert.equal(ok.body.program.winback_days, 14);
+  const j = await anon.post(`/stamps/${slug}/join`, { name: 'Nida', phone: '0345 5556667' }); cust = j.body.token;
+  const html = String((await anon.get(`/stamps/${slug}/c/${cust}`)).text ?? ''); assert.match(html, /Two for one on Tuesdays/); assert.match(html, /wa\.me\/923001112223/); assert.match(html, /Tell us how we did/);
+  assert.equal((await anon.post(`/stamps/${slug}/c/${cust}/profile`, { birthday: '02-31' })).status, 422);
+  const today = require('dayjs')().format('MM-DD');
+  const saved = await anon.post(`/stamps/${slug}/c/${cust}/profile`, { birthday: `2001-${today}`, consent: true }); assert.equal(saved.status, 200); assert.equal(saved.body.card.birthday, today); assert.equal(saved.body.card.consent, true);
+  assert.equal((await anon.post(`/stamps/${slug}/c/nothere/profile`, {})).status, 404);
+  assert.equal((await anon.post(`/stamps/${slug}/c/${cust}/feedback`, { rating: 9 })).status, 422);
+  assert.equal((await anon.post(`/stamps/${slug}/c/${cust}/feedback`, { rating: 4, message: 'Lovely staff' })).status, 200);
+  const fb = await o.get('/api/user/stamps/feedback'); assert.equal(fb.body.total, 1); assert.equal(fb.body.average, 4); assert.equal(fb.body.data[0].message, 'Lovely staff'); assert.equal(fb.body.data[0].customer_id, undefined);
+});
+
+test('birthday bonus is given once a year, on the first stamp of the birthday', async () => {
+  const c = await M.StampCustomer.findOne({ where: { token: cust } });
+  const mgr = await anon.post(`/stamps/${slug}/staff/login`, { pin: '4821' }); const h = { 'X-Stamp-Token': mgr.body.token };
+  const s1 = await anon.post(`/stamps/${slug}/staff/stamp`, { customer_id: c.id, qty: 1 }, h); assert.equal(s1.status, 200); assert.equal(s1.body.customer.rewards_ready, 1); // 1 + 2 bonus = a full card of 3
+  const bonus = await M.StampEvent.findOne({ where: { customer_id: c.id, type: 'bonus' } }); assert.equal(bonus.qty, 2);
+  await c.reload(); assert.equal(c.birthday_year, new Date().getFullYear());
+  await anon.post(`/stamps/${slug}/staff/redeem`, { customer_id: c.id }, h);
+  const s2 = await anon.post(`/stamps/${slug}/staff/stamp`, { customer_id: c.id, qty: 1 }, h); assert.equal(s2.body.customer.stamps, 1); // no second bonus
+  assert.equal(await M.StampEvent.count({ where: { customer_id: c.id, type: 'bonus' } }), 1);
+});
+
+test('messages: reward-ready is sent when switched on; win-back and birthday go only to customers who agreed, once', async () => {
+  const messaging = require('../src/services/messaging'); const sent = []; const real = messaging.deliver;
+  messaging.deliver = async (channel, to, text, meta) => { sent.push({ channel, to, text, event: meta.event }); return 'sent'; };
+  try {
+    const c = await M.StampCustomer.findOne({ where: { token: cust } });
+    await c.update({ stamps: 0, last_stamp_at: null, birthday_year: null }); await c.reload();
+    const notify = require('../src/services/stampnotify'); const prog = await M.StampProgram.findOne({ where: { slug } });
+    assert.equal(await notify.rewardReady(prog, c), 'sent'); assert.equal(sent[0].event, 'stamp_reward'); assert.match(sent[0].text, /Free coffee/);
+    await prog.update({ notify_reward: false }); assert.equal(await notify.rewardReady(prog, c), 'off'); await prog.update({ notify_reward: true });
+    // win-back: not before the days have passed, not without consent, only once per period
+    sent.length = 0; await c.update({ last_stamp_at: new Date(Date.now() - 20 * 86400000), consent: false, greeted_year: new Date().getFullYear() });
+    let r = await notify.sweep(); assert.equal(r.winback, 0);
+    await c.update({ consent: true }); r = await notify.sweep(); assert.equal(r.winback, 1); assert.match(sent[0].text, /free biscuit/);
+    r = await notify.sweep(); assert.equal(r.winback, 0);
+    // birthday greeting: today's birthday, once a year
+    sent.length = 0; await c.update({ greeted_year: null, last_stamp_at: new Date() }); r = await notify.sweep(); assert.equal(r.birthday, 1); assert.match(sent[0].text, /Happy birthday Nida/);
+    r = await notify.sweep(); assert.equal(r.birthday, 0);
+  } finally { messaging.deliver = real; }
+});
+
+test('the customer card page script stays valid JavaScript', async () => {
+  const vm = require('node:vm');
+  const html = String((await anon.get(`/stamps/${slug}/c/${cust}`)).text ?? '');
+  [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((x) => x.trim()).forEach((code) => new vm.Script(code));
+});

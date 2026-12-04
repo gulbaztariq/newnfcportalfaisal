@@ -27,7 +27,7 @@ const heroStyle = (kind) => ({
 }[kind]);
 const phoneShow = (p) => (p ? `+${p}` : '');
 const eventText = (e) => ({
-  stamp: `got ${e.qty} stamp${e.qty > 1 ? 's' : ''}`, redeem: 'claimed the reward', reverse: 'stamp or reward undone', blocked: 'stamp refused (too soon)', join: 'joined',
+  stamp: `got ${e.qty} stamp${e.qty > 1 ? 's' : ''}`, redeem: 'claimed the reward', reverse: 'stamp or reward undone', bonus: `got ${e.qty} birthday bonus stamp${e.qty > 1 ? 's' : ''}`, blocked: 'stamp refused (too soon)', join: 'joined',
 }[e.type] || `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`);
 
 /* ------------------------------------------------------------ settings / setup form */
@@ -35,7 +35,7 @@ function ProgramForm({ program, onSaved }) {
   const editing = !!program;
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -86,6 +86,25 @@ function ProgramForm({ program, onSaved }) {
             <Field label="Expiry rule" error={form.errors.expiry_note} hint="Optional. Say when stamps or the reward expire, if they do." className="sm:col-span-2"><Input {...form.input('expiry_note')} maxLength={300} placeholder="e.g. Stamps expire 6 months after your last visit" /></Field>
             <Field label="Refund rule" error={form.errors.refund_note} hint="What happens to a stamp when a purchase is refunded" className="sm:col-span-2"><Input {...form.input('refund_note')} maxLength={300} placeholder="e.g. A refunded purchase loses its stamp" /></Field>
             <Field label="Branches" error={form.errors.branches} hint="One per line, up to 10. Each staff account can be tied to a branch, and stamps are recorded with it." className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Smartphone} title="Information on the customer's card" description="Customers see this under their stamps. They can message you on WhatsApp straight from it." />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="Offers" error={form.errors.offers} hint="Menu highlights or current deals" className="sm:col-span-2"><Textarea {...form.input('offers')} rows={2} maxLength={500} placeholder="e.g. Two for one on Tuesdays" /></Field>
+            <Field label="Opening hours" error={form.errors.hours}><Input {...form.input('hours')} maxLength={200} placeholder="e.g. 9am to 11pm, every day" /></Field>
+            <Field label="Address" error={form.errors.address}><Input {...form.input('address')} maxLength={200} placeholder="e.g. 12 Main Boulevard, Lahore" /></Field>
+            <Field label="Phone" error={form.errors.contact_phone}><Input {...form.input('contact_phone')} type="tel" placeholder="0300 1234567" /></Field>
+            <Field label="WhatsApp number" error={form.errors.whatsapp} hint="With country code, e.g. +92 300 1234567"><Input {...form.input('whatsapp')} type="tel" placeholder="+92 300 1234567" /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Sparkles} title="Birthdays and messages" description="Messages go out by WhatsApp or e-mail when your platform has them switched on" />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="Birthday bonus stamps" error={form.errors.birthday_bonus} hint="Extra stamps on the first visit on a customer's birthday. 0 = off. Customers add their birthday on their card."><Input {...num('birthday_bonus')} min={0} max={5} /></Field>
+            <Field label="Win-back after (days)" error={form.errors.winback_days} hint="Nudge customers who have not visited for this long. 0 = off. Only customers who ticked 'send me offers' get it, once per period."><Input {...num('winback_days')} min={0} max={365} /></Field>
+            <Field label="Win-back message" error={form.errors.winback_text} hint="Their card link is added for you" className="sm:col-span-2"><Input {...form.input('winback_text')} maxLength={300} placeholder="e.g. We miss you! Your next coffee is on us." /></Field>
+            <div className="sm:col-span-2"><SwitchRow id="sp-notify" title="Tell customers when their reward is ready" description="Sent once when a card becomes full" checked={!!v.notify_reward} onChange={(x) => form.set('notify_reward', x)} /></div>
           </CardBody>
         </Card>
         <Card>
@@ -303,6 +322,8 @@ function Customers({ program, onChanged }) {
 function Analytics() {
   const [days, setDays] = useState(30);
   const [a, setA] = useState(null);
+  const [fb, setFb] = useState(null);
+  useEffect(() => { api.get('/user/stamps/feedback').then(({ data }) => setFb(data)).catch(() => {}); }, []);
   useEffect(() => { setA(null); api.get(`/user/stamps/analytics?days=${days}`).then(({ data }) => setA(data)).catch((e) => toast.error(e.message)); }, [days]);
   const range = <Segmented id="an-days" value={days} onChange={setDays} options={[{ value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' }]} />;
   if (!a) return <div className="space-y-4"><div className="flex justify-end">{range}</div><div className="grid gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div></div>;
@@ -330,6 +351,12 @@ function Analytics() {
         <Card><CardHeader title="Stamps by branch" /><CardBody>{bars(a.by_branch, 'No stamps in this period.')}</CardBody></Card>
         <Card><CardHeader title="Stamps by staff member" /><CardBody>{bars(a.by_staff, 'No stamps in this period.')}</CardBody></Card>
       </div>
+      <Card>
+        <CardHeader icon={Heart} title="Customer feedback" description={fb?.total ? `${fb.total} response${fb.total > 1 ? 's' : ''}, ${fb.average} out of 5 on average. Anonymous.` : 'Anonymous notes customers send from their card'} />
+        <CardBody>
+          {fb?.data?.length ? <ul className="divide-y divide-border">{fb.data.map((f) => <li key={f.id} className="flex items-start justify-between gap-3 py-2.5 text-sm"><span className="min-w-0"><b className="text-amber-500">{'★'.repeat(f.rating)}</b><span className="text-muted-foreground">{'★'.repeat(5 - f.rating)}</span> {f.message && <span className="ml-1">{f.message}</span>}</span><span className="shrink-0 text-xs text-muted-foreground">{fmtDateTime(f.at)}</span></li>)}</ul> : <p className="py-4 text-center text-sm text-muted-foreground">No feedback yet.</p>}
+        </CardBody>
+      </Card>
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard index={4} icon={Undo2} color="rose" label="Stamps or rewards undone" value={a.undone} hint="Refunds and corrections" />
         <StatCard index={5} icon={LockKeyhole} color="pink" label="Refused attempts" value={a.refused} hint="A stamp tried again too soon" />

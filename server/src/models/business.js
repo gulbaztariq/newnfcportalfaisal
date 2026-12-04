@@ -350,6 +350,11 @@ module.exports = function defineBusiness(sequelize, json, M) {
     expiry_note: T.STRING(300), // the owner's own expiry rule, shown to customers
     refund_note: T.STRING(300), // what happens to stamps when a purchase is refunded
     branches: T.TEXT, // JSON array of branch names
+    contact_phone: T.STRING(30), whatsapp: T.STRING(30), address: T.STRING(200), hours: T.STRING(200), offers: T.STRING(500), // shown to customers on their card
+    birthday_bonus: { type: T.INTEGER, defaultValue: 0 }, // extra stamps on the customer's birthday visit (0 = off)
+    notify_reward: { type: T.BOOLEAN, defaultValue: false }, // tell the customer when their reward is ready
+    winback_days: { type: T.INTEGER, defaultValue: 0 }, // nudge customers who have not visited for this many days (0 = off)
+    winback_text: T.STRING(300),
     id_mode: { type: T.STRING(8), defaultValue: 'phone' }, // how customers are identified: phone | cnic (CNIC + e-mail, every stamp confirmed by an e-mailed code)
     status: { type: T.BOOLEAN, defaultValue: true },
   });
@@ -366,6 +371,11 @@ module.exports = function defineBusiness(sequelize, json, M) {
     cnic_hash: T.STRING(64), // keyed hash of the 13-digit CNIC: the number itself is never stored
     cnic_last4: T.STRING(4),
     email: T.STRING(190),
+    birthday: T.STRING(5), // MM-DD, chosen by the customer
+    birthday_year: T.INTEGER, // the year the birthday bonus was last given
+    greeted_year: T.INTEGER, // the year the birthday greeting was last sent
+    consent: { type: T.BOOLEAN, defaultValue: false }, // agreed to receive offers and greetings
+    last_winback_at: T.DATE,
   }, { indexes: [{ unique: true, fields: ['program_id', 'phone'] }, { fields: ['token'] }, { fields: ['program_id', 'cnic_hash'] }] });
   /* one-time codes e-mailed to a customer: joining, adding a stamp, redeeming a reward */
   const StampOtp = sequelize.define('stamp_otp', {
@@ -390,6 +400,12 @@ module.exports = function defineBusiness(sequelize, json, M) {
     branch: T.STRING(60),
     reversed: { type: T.BOOLEAN, defaultValue: false }, // a stamp or reward that was undone (a refund or a mistake)
     ref_id: T.INTEGER, // for a reversal: the event it undoes
+  });
+  /* anonymous feedback from the customer's card: the owner sees the rating and message, never who wrote it */
+  const StampFeedback = sequelize.define('stamp_feedback', {
+    program_id: { type: T.INTEGER, allowNull: false },
+    rating: { type: T.INTEGER, allowNull: false },
+    message: T.STRING(500),
   });
   /* named counter accounts: each has its own PIN, role and branch, so every stamp records who gave it */
   const StampStaff = sequelize.define('stamp_staff', {
@@ -437,7 +453,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, ReviewPage, ReviewRating, ReviewFeedback,
+    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, StampFeedback, ReviewPage, ReviewRating, ReviewFeedback,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,

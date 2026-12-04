@@ -18,7 +18,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -46,7 +46,7 @@ r.put('/stamps', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const b = req.body;
   const p = await programOf(req);
-  validate(b, { name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500', product: 'max:160', reward_note: 'max:300', expiry_note: 'max:300', refund_note: 'max:300' }, { name: 'Business name', reward: 'Reward', product: 'Qualifying purchase', reward_note: 'Reward details', expiry_note: 'Expiry rule', refund_note: 'Refund rule' });
+  validate(b, { name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500', product: 'max:160', reward_note: 'max:300', expiry_note: 'max:300', refund_note: 'max:300', address: 'max:200', hours: 'max:200', offers: 'max:500', winback_text: 'max:300' }, { name: 'Business name', reward: 'Reward', product: 'Qualifying purchase', reward_note: 'Reward details', expiry_note: 'Expiry rule', refund_note: 'Refund rule' });
   const need = parseInt(b.stamps_required, 10); const per = parseInt(b.max_per_visit, 10); const cool = parseInt(b.cooldown_minutes, 10);
   const errors = {};
   if (!(need >= 2 && need <= 30)) errors.stamps_required = 'Stamps needed must be between 2 and 30';
@@ -60,6 +60,11 @@ r.put('/stamps', wrap(async (req, res) => {
   if (!stamps.DESIGNS[design]) errors.design = 'Choose one of the card designs';
   if (!['phone', 'cnic'].includes(mode)) errors.id_mode = 'Choose mobile number or CNIC';
   if (p && mode !== (p.id_mode || 'phone') && await M.StampCustomer.count({ where: { program_id: p.id } })) errors.id_mode = 'The way customers are identified cannot be changed once customers have joined. Remove them first.';
+  const bonus = b.birthday_bonus === undefined || b.birthday_bonus === '' ? (p?.birthday_bonus || 0) : parseInt(b.birthday_bonus, 10);
+  if (!(bonus >= 0 && bonus <= 5)) errors.birthday_bonus = 'Birthday bonus must be between 0 and 5 stamps';
+  const win = b.winback_days === undefined || b.winback_days === '' ? (p?.winback_days || 0) : parseInt(b.winback_days, 10);
+  if (!(win === 0 || (win >= 7 && win <= 365))) errors.winback_days = 'Days without a visit must be 0 (off) or between 7 and 365';
+  for (const k of ['contact_phone', 'whatsapp']) if (b[k] && !/^\+?[0-9][0-9\s()-]{5,18}$/.test(String(b[k]))) errors[k] = 'Enter a valid phone number (digits, optional +)';
   let branches;
   if (b.branches !== undefined) {
     const list = (Array.isArray(b.branches) ? b.branches : String(b.branches).split('\n')).map((x) => String(x).trim()).filter(Boolean);
@@ -75,6 +80,9 @@ r.put('/stamps', wrap(async (req, res) => {
     color: b.color || '#e11d48', message: b.message ? String(b.message).trim() : null, terms: b.terms ? String(b.terms).trim() : null,
   };
   for (const k of ['product', 'reward_note', 'expiry_note', 'refund_note']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
+  for (const k of ['contact_phone', 'whatsapp', 'address', 'hours', 'offers', 'winback_text']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
+  data.birthday_bonus = bonus; data.winback_days = win;
+  if (b.notify_reward !== undefined) data.notify_reward = b.notify_reward === true || b.notify_reward === 'true' || b.notify_reward === 1;
   if (branches) data.branches = JSON.stringify(branches);
   if (b.status !== undefined) data.status = b.status === true || b.status === 'true' || b.status === 1 || b.status === '1';
   if (b.pin) data.pin_hash = stamps.hashPin(b.pin);
@@ -144,6 +152,13 @@ r.post('/stamps/events/:id/reverse', wrap(async (req, res) => {
 r.get('/stamps/customers/:id/history', wrap(async (req, res) => {
   const p = await mustHave(req); const c = await customerOf(req, p);
   res.json({ customer: customerRow(p, c), ...(await stamps.history(p, c)) });
+}));
+r.get('/stamps/feedback', wrap(async (req, res) => {
+  const p = await mustHave(req);
+  const rows = await M.StampFeedback.findAll({ where: { program_id: p.id }, order: [['id', 'DESC']], limit: 30 });
+  const total = await M.StampFeedback.count({ where: { program_id: p.id } });
+  const avg = total ? Number(await M.StampFeedback.sum('rating', { where: { program_id: p.id } })) / total : null;
+  res.json({ total, average: avg === null ? null : Math.round(avg * 10) / 10, data: rows.map((f) => ({ id: f.id, rating: f.rating, message: f.message, at: f.created_at })) });
 }));
 r.get('/stamps/analytics', wrap(async (req, res) => {
   const p = await mustHave(req);
