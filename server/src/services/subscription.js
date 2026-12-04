@@ -66,12 +66,22 @@ async function isExpired(userId) {
   return !sub || new Date(sub.ends_at) < new Date();
 }
 
-async function canCreateVcard(userId) {
+/** profiles the plan lets the user create by hand: cards that came with an activated link plan have their own plan and do not use this plan's places */
+async function vcardAllowance(userId) {
   const sub = await current(userId);
-  if (!sub || new Date(sub.ends_at) < new Date()) return { ok: false, reason: 'You do not have an active subscription plan' };
-  const count = await Vcard.count({ where: { user_id: userId } });
-  if (count >= sub.plan.no_of_vcards) return { ok: false, reason: `Your plan allows ${sub.plan.no_of_vcards} vCard(s)` };
-  return { ok: true, sub };
+  const active = !!sub && new Date(sub.ends_at) >= new Date();
+  const M = require('../models'); const { Op } = require('sequelize');
+  const linked = (await M.ShortLink.findAll({ where: { user_id: userId, kind: 'vcard', plan_id: { [Op.ne]: null }, vcard_id: { [Op.ne]: null } }, attributes: ['vcard_id'], raw: true })).map((l) => l.vcard_id);
+  const used = await Vcard.count({ where: { user_id: userId, ...(linked.length ? { id: { [Op.notIn]: linked } } : {}) } });
+  const limit = active ? Number(sub.plan.no_of_vcards) : 0;
+  return { sub, active, used, limit, left: Math.max(0, limit - used) };
+}
+
+async function canCreateVcard(userId) {
+  const a = await vcardAllowance(userId);
+  if (!a.active) return { ok: false, reason: 'You do not have an active subscription plan' };
+  if (a.used >= a.limit) return { ok: false, reason: `Your plan allows ${a.limit} profile${a.limit === 1 ? '' : 's'}. Upgrade your plan to create more.` };
+  return { ok: true, sub: a.sub };
 }
 
 const withTax = (plan, price, discount, coupon) => {
@@ -99,4 +109,4 @@ async function consumeCoupon(meta) {
   if (c && c.coupon_limit) await c.update({ coupon_limit_left: Math.max(0, (c.coupon_limit_left ?? c.coupon_limit) - 1) });
 }
 
-module.exports = { defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, applyCoupon, consumeCoupon, endDate, isExpired };
+module.exports = { defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, vcardAllowance, applyCoupon, consumeCoupon, endDate, isExpired };

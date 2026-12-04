@@ -26,6 +26,7 @@ function restrictCard(card, f) {
   if (!f.hide_branding) c.hide_branding = false;
   if (!f.seo) { c.site_title = null; c.meta_keyword = null; c.meta_description = null; c.google_analytics = null; }
   if (!f.custom_css) c.custom_css = null;
+  if (!f.custom_fonts && c.theme?.font) { const t = { ...c.theme }; delete t.font; c.theme = t; } // the template's own font stays
   if (!f.instagram_embed) c.instagram_embed = null;
   if (!f.linkedin_embed) c.linkedin_embed = null;
   if (!f.iframes) c.iframes = [];

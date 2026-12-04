@@ -28,37 +28,95 @@ function header(doc, s, title, sub) {
 /**
  * invoice({ number, date, status, billTo:{name,email,address}, items:[{description,qty,price}], subtotal, discount, taxName, taxAmount, total, currency, method })
  */
+const fs = require('fs');
+const path = require('path');
+const { uploadDir } = require('../config');
+const hexOr = (c, d) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : d);
+const latin = (x) => /^[\x20-\xff]*$/.test(x); // the built-in PDF fonts cannot draw symbols like the rupee sign: use the currency code instead
+const cash = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const plain = (html) => String(html || '').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+/** the logo as PNG/JPEG bytes when it was uploaded as one (SVG cannot go into a PDF): otherwise null and a lettered mark is drawn */
+function logoBytes(s) {
+  const u = String(s.app_logo || '');
+  if (!/^\/uploads\/[\w./-]+\.(png|jpe?g)$/i.test(u)) return null;
+  try { return fs.readFileSync(path.join(uploadDir, u.replace('/uploads/', ''))); } catch { return null; }
+}
+
+/**
+ * Branded invoice: the app's colour and logo, the contact details, a status badge, a clear totals box,
+ * how to pay while a manual payment is pending, and a footer. inv.currencyCode is used when the symbol cannot be printed.
+ */
 async function invoicePdf(inv) {
   const s = await settings.all();
+  const brand = hexOr(s.panel_color, '#6d5dfc');
+  const sym = String(inv.currency ?? '$'); const cur = latin(sym) ? sym : `${inv.currencyCode || 'Rs'} `;
+  const m = (v) => `${cur}${cash(v)}`;
+  const name = String(inv.billTo?.name || '').replace(/\s*[-–]\s*$/, '').trim() || '-';
+  const status = String(inv.status || '').toLowerCase();
+  const badge = ['paid', 'success', 'completed', 'approved'].includes(status) ? ['PAID', '#16a34a'] : ['pending', 'processing', 'unpaid', ''].includes(status) ? ['PENDING', '#d97706'] : [status.toUpperCase(), '#6b7280'];
+  const logo = logoBytes(s);
   return pdfToBuffer((doc) => {
-    header(doc, s, 'INVOICE', `#${inv.number}`);
-    const y = 140;
-    doc.fontSize(9).fillColor('#8b8ba7').text('BILLED TO', 48, y).text('DETAILS', 360, y);
-    doc.fontSize(11).fillColor('#27273a').font('Helvetica-Bold').text(inv.billTo.name || '-', 48, y + 14).font('Helvetica')
-      .fontSize(10).text([inv.billTo.email, inv.billTo.address].filter(Boolean).join('\n'), 48, y + 30, { width: 280 });
-    doc.fontSize(10).text(`Date: ${dayjs(inv.date).format('DD MMM YYYY')}\nStatus: ${String(inv.status || '').toUpperCase()}\nPayment: ${inv.method || '-'}`, 360, y + 14, { width: 190, align: 'right' });
-
-    let ty = 250;
-    doc.rect(48, ty, 499, 26).fill('#f2f0ff');
-    doc.fillColor('#27273a').font('Helvetica-Bold').fontSize(10)
-      .text('Description', 60, ty + 8).text('Qty', 330, ty + 8, { width: 40, align: 'right' }).text('Price', 380, ty + 8, { width: 70, align: 'right' }).text('Amount', 460, ty + 8, { width: 80, align: 'right' });
-    doc.font('Helvetica');
-    ty += 34;
-    for (const it of inv.items) {
-      doc.text(it.description, 60, ty, { width: 260 }).text(String(it.qty), 330, ty, { width: 40, align: 'right' })
-        .text(money(it.price, inv.currency), 380, ty, { width: 70, align: 'right' }).text(money(it.price * it.qty, inv.currency), 460, ty, { width: 80, align: 'right' });
-      ty += 24;
-      doc.moveTo(48, ty - 6).lineTo(547, ty - 6).strokeColor('#ececf5').stroke();
+    const W = doc.page.width;
+    // header band with a soft decoration
+    doc.rect(0, 0, W, 128).fill(brand);
+    doc.save().fillOpacity(0.12).fillColor('#ffffff').circle(W - 40, 20, 110).fill().circle(W - 150, 140, 60).fill().restore();
+    doc.roundedRect(48, 30, 46, 46, 12).fill('#ffffff');
+    if (logo) { try { doc.image(logo, 54, 36, { fit: [34, 34], align: 'center', valign: 'center' }); } catch { /* unreadable image: no logo */ } } else {
+      doc.fillColor(brand).font('Helvetica-Bold').fontSize(22).text(String(s.app_name || 'N').trim().charAt(0).toUpperCase(), 48, 42, { width: 46, align: 'center' });
     }
-    const row = (label, val, bold) => { doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 12 : 10).text(label, 330, ty, { width: 120, align: 'right' }).text(val, 460, ty, { width: 80, align: 'right' }); ty += bold ? 22 : 18; };
-    ty += 6;
-    row('Subtotal', money(inv.subtotal, inv.currency));
-    if (Number(inv.discount) > 0) row('Discount', `-${money(inv.discount, inv.currency)}`);
-    if (Number(inv.taxAmount) > 0) row(inv.taxName || 'Tax', money(inv.taxAmount, inv.currency));
-    if (Number(inv.delivery) > 0) row('Delivery', money(inv.delivery, inv.currency));
-    doc.moveTo(330, ty).lineTo(547, ty).strokeColor('#6d5dfc').stroke(); ty += 8;
-    row('Total', money(inv.total, inv.currency), true);
-    doc.fontSize(9).fillColor('#8b8ba7').text('Thank you for your business.', 48, 760, { align: 'center', width: 499 });
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(20).text(s.app_name || 'NFC Profile', 106, 34, { width: 280 });
+    doc.font('Helvetica').fontSize(9).fillOpacity(0.9).text([s.email, s.phone && `+${s.region_code || ''} ${s.phone}`.trim(), s.address].filter(Boolean).join('   |   '), 106, 60, { width: 300 }).fillOpacity(1);
+    doc.font('Helvetica-Bold').fontSize(28).text('INVOICE', 340, 30, { width: W - 340 - 48, align: 'right' });
+    doc.font('Helvetica').fontSize(11).text(`#${inv.number}`, 340, 68, { width: W - 340 - 48, align: 'right' });
+    // status badge
+    const bw = 78; doc.roundedRect(W - 48 - bw, 142, bw, 22, 11).fill(badge[1]);
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9).text(badge[0], W - 48 - bw, 149, { width: bw, align: 'center' });
+    // billed to / details
+    const y = 150;
+    doc.fillColor(brand).font('Helvetica-Bold').fontSize(8.5).text('BILLED TO', 48, y).text('DETAILS', 330, y);
+    doc.fillColor('#1f2937').font('Helvetica-Bold').fontSize(13).text(name, 48, y + 16, { width: 260 });
+    doc.font('Helvetica').fontSize(10).fillColor('#4b5563').text([inv.billTo?.email, inv.billTo?.address].filter(Boolean).join('\n'), 48, y + 36, { width: 260 });
+    const dl = (k, v, yy) => { doc.fillColor('#6b7280').font('Helvetica').fontSize(10).text(k, 330, yy, { width: 70 }); doc.fillColor('#1f2937').font('Helvetica-Bold').text(v, 400, yy, { width: 100 }); };
+    dl('Date', dayjs(inv.date).format('DD MMM YYYY'), y + 18); dl('Invoice', `#${inv.number}`, y + 34); dl('Payment', String(inv.method || '-').replace(/^./, (c) => c.toUpperCase()), y + 50);
+    // items
+    let ty = 262;
+    doc.roundedRect(48, ty, 499, 28, 8).fill(brand);
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9.5)
+      .text('DESCRIPTION', 62, ty + 9).text('QTY', 320, ty + 9, { width: 40, align: 'right' }).text('PRICE', 372, ty + 9, { width: 80, align: 'right' }).text('AMOUNT', 462, ty + 9, { width: 76, align: 'right' });
+    ty += 36; let zebra = false;
+    for (const it of inv.items) {
+      if (ty > 690) { doc.addPage(); ty = 56; }
+      if (zebra) doc.save().rect(48, ty - 6, 499, 28).fillOpacity(0.06).fill(brand).restore();
+      zebra = !zebra;
+      doc.fillColor('#1f2937').font('Helvetica').fontSize(10.5).text(it.description, 62, ty, { width: 250 }).text(String(it.qty), 320, ty, { width: 40, align: 'right' })
+        .text(m(it.price), 372, ty, { width: 80, align: 'right' }).text(m(it.price * it.qty), 462, ty, { width: 76, align: 'right' });
+      ty += Math.max(28, doc.heightOfString(it.description, { width: 250 }) + 12);
+    }
+    // totals
+    ty += 8;
+    const row = (label, val) => { doc.fillColor('#4b5563').font('Helvetica').fontSize(10.5).text(label, 330, ty, { width: 120, align: 'right' }); doc.fillColor('#1f2937').text(val, 462, ty, { width: 76, align: 'right' }); ty += 20; };
+    row('Subtotal', m(inv.subtotal));
+    if (Number(inv.discount) > 0) row('Discount', `-${m(inv.discount)}`);
+    if (Number(inv.taxAmount) > 0) row(inv.taxName || 'Tax', m(inv.taxAmount));
+    if (Number(inv.delivery) > 0) row('Delivery', m(inv.delivery));
+    ty += 4; doc.roundedRect(318, ty, 229, 36, 10).fill(brand);
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(12).text('TOTAL', 332, ty + 12).fontSize(15).text(m(inv.total), 380, ty + 10, { width: 158, align: 'right' });
+    ty += 56;
+    // how to pay while a manual payment is waiting
+    const guide = badge[0] === 'PENDING' && String(inv.method || '') === 'manual' ? plain(s.manual_payment_guide) : '';
+    if (guide) {
+      const h = Math.min(130, doc.heightOfString(guide, { width: 440 }) + 44);
+      if (ty + h > 760) { doc.addPage(); ty = 56; }
+      doc.save().roundedRect(48, ty, 499, h, 10).fillOpacity(0.06).fill(brand).restore();
+      doc.fillColor(brand).font('Helvetica-Bold').fontSize(9).text('HOW TO PAY', 64, ty + 14);
+      doc.fillColor('#374151').font('Helvetica').fontSize(10).text(guide, 64, ty + 30, { width: 440, height: h - 38, ellipsis: true });
+    }
+    // footer on the last page
+    doc.page.margins.bottom = 0; // text this low would otherwise start a new page
+    const fy = doc.page.height - 70;
+    doc.moveTo(48, fy).lineTo(547, fy).lineWidth(1.5).strokeColor(brand).stroke();
+    doc.fillColor('#1f2937').font('Helvetica-Bold').fontSize(10).text('Thank you for your business.', 48, fy + 12, { align: 'center', width: 499, lineBreak: false });
+    doc.fillColor('#6b7280').font('Helvetica').fontSize(8.5).text([s.app_name, s.email, s.phone && `+${s.region_code || ''} ${s.phone}`.trim()].filter(Boolean).join('   |   '), 48, fy + 28, { align: 'center', width: 499, lineBreak: false });
   });
 }
 
