@@ -69,7 +69,7 @@ export function useDateRange(initial = '12m') {
   return {
     ...state,
     setPreset: (p) => setState((s) => ({ ...s, preset: p, ...(presetRange(p) || {}) })),
-    setDates: (d) => setState((s) => ({ ...s, preset: 'custom', ...d })),
+    setDates: (d) => setState((s) => { const n = { ...s, preset: 'custom', ...d }; if (n.from && n.to && n.from > n.to) { if (d.from) n.to = d.from; else n.from = d.to; } return n; }), // a reversed range is never kept
   };
 }
 export function RangePicker({ range, id = 'range' }) {

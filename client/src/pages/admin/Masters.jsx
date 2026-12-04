@@ -1,4 +1,4 @@
-import { Coins, Globe2, Map as MapIcon, Building2, Languages as LangIcon, TicketPercent, Sparkles, Info, Quote, HelpCircle, Inbox, MailCheck, CreditCard, ImageOff } from 'lucide-react';
+import { Coins, Globe2, Map as MapIcon, Building2, Languages as LangIcon, TicketPercent, Sparkles, Info, Quote, HelpCircle, Inbox, MailCheck, CreditCard } from 'lucide-react';
 import { useState } from 'react';
 import api from '@/lib/api';
 import CrudPage from '@/components/CrudPage';
@@ -10,7 +10,7 @@ const toggleCol = (endpoint, field = 'status', label = 'Status') => ({
   key: field, label,
   render: (row) => <Switch size="sm" checked={row[field]} onChange={async (v) => { row[field] = v; await run(api.put(`${endpoint}/${row.id}`, { ...row, [field]: v })).catch(() => { row[field] = !v; }); }} />,
 });
-const Thumb = ({ url }) => (url ? <img src={url} alt="" className="size-11 rounded-xl object-cover" /> : <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><ImageOff className="size-4" /></span>);
+const Thumb = ({ url }) => (url ? <img src={url} alt="" className="size-11 rounded-xl object-cover" /> : <span title="No image uploaded yet" className="grid size-11 place-items-center rounded-xl border border-dashed border-border bg-muted/40 text-[9px] font-medium uppercase leading-tight text-muted-foreground">No image</span>);
 const Clip = ({ text, n = 80 }) => <span className="block max-w-md truncate text-muted-foreground">{text && text.length > n ? `${text.slice(0, n)}...` : text}</span>;
 const Detail = ({ rows }) => (
   <dl className="divide-y divide-border rounded-2xl border border-border">

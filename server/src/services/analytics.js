@@ -240,12 +240,13 @@ async function report(vcardIds, { days = 30, from, to, tz = 0, now = new Date(),
     return { id: c.id, name: c.name, alias: c.url_alias, live: !!c.status, views: v.length, visitors: visitors(v), actions: e.length, saves: e.filter((x) => x.type === 'save').length, leads: l, change: prevStart ? delta(v.length, pv) : null, conversion: pct(e.length + l, v.length), share: pct(v.length, cur.v.length) };
   }).sort((a, b) => b.views - a.views || b.actions - a.actions).slice(0, 50);
 
+  // no step can be bigger than the views: `value` is capped there, `raw` keeps the real count (the screen caps each percentage at 100)
   const funnel = [
-    { name: 'Views', value: cur.v.length },
-    { name: 'Engaged views', value: curEngaged },
-    { name: 'Saved contact', value: cur.e.filter((e) => e.type === 'save').length },
-    { name: 'Leads', value: leads(cur) },
-  ];
+    { name: 'Views', raw: cur.v.length },
+    { name: 'Engaged views', raw: curEngaged },
+    { name: 'Saved contact', raw: cur.e.filter((e) => e.type === 'save').length },
+    { name: 'Leads', raw: leads(cur) },
+  ].map((st, i, all) => ({ ...st, value: i ? Math.min(st.raw, all[0].raw) : st.raw }));
 
   const best = [...series].sort((a, b) => b.views - a.views)[0];
   const topDay = [...byWeekday].sort((a, b) => b.value - a.value)[0];

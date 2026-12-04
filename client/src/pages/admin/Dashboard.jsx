@@ -46,8 +46,8 @@ export default function Dashboard() {
             <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 [ShoppingBag, 'Open orders', d.business.open_orders, `${d.business.today_orders} new today`, '/admin/orders'],
-                [Wallet, 'Sales this month', `Rs ${Math.round(d.business.month_sales).toLocaleString()}`, `${d.business.month_orders} orders`, '/admin/orders'],
-                [Truck, 'COD to collect', `Rs ${Math.round(d.business.cod_pending).toLocaleString()}`, 'Dispatched, not settled', '/admin/finance/settlements'],
+                [Wallet, 'Order sales this month', money(Math.round(d.business.month_sales)).replace(/\.00$/, ''), `${d.business.month_orders} orders placed (paid or not)`, '/admin/orders'],
+                [Truck, 'COD to collect', money(Math.round(d.business.cod_pending)).replace(/\.00$/, ''), 'Dispatched, not settled', '/admin/finance/settlements'],
                 [FileText, 'Unpaid invoices', `Rs ${Math.round(d.business.unpaid_invoices).toLocaleString()}`, 'Outstanding balance', '/admin/invoices'],
                 ...(MODULES.inventory ? [[Boxes, 'Low stock', d.business.low_stock.length, d.business.low_stock.slice(0, 2).map((i) => i.name).join(', ') || 'All good', '/admin/inventory']] : []),
               ].map(([I, l, v, h, to]) => (
@@ -78,8 +78,8 @@ export default function Dashboard() {
       <div className="mt-10 grid gap-6 xl:grid-cols-3">
         <Reveal className="xl:col-span-2">
           <Card className="h-full">
-            <CardHeader icon={Wallet} title="Income overview" description="Paid transactions over the last 12 months"
-              actions={<div className="text-right"><p className="text-xs text-muted-foreground">Total income</p><p className="font-display text-2xl font-bold">{money(stats.income, d.currency)}</p></div>} />
+            <CardHeader icon={Wallet} title="Subscription income" description="Paid plan payments over the last 12 months. Shop order sales are shown in Order sales and Profit analytics."
+              actions={<div className="text-right"><p className="text-xs text-muted-foreground">Plan payments received</p><p className="font-display text-2xl font-bold">{money(stats.income, d.currency)}</p></div>} />
             <CardBody><AreaTrend data={income} name="Income" format={fmtMoney} height={300} /></CardBody>
           </Card>
         </Reveal>

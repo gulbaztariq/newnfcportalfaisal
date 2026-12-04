@@ -536,7 +536,8 @@ r.patch('/contact-tags/:id', wrap(async (req, res) => {
 const sourceOr404 = async (id) => { const src = await M.OrderSource.findByPk(id); if (!src) fail(404, 'Not found'); return src; };
 r.get('/order-sources/summary', wrap(async (_req, res) => {
   const rows = await M.NfcCard.findAll({ where: { order_source_id: { [Op.ne]: null } }, attributes: ['order_source_id', [M.sequelize.fn('count', M.sequelize.col('id')), 'n']], group: ['order_source_id'], raw: true });
-  res.json({ data: Object.fromEntries(rows.map((x) => [x.order_source_id, Number(x.n)])) });
+  const own = await M.NfcCard.count({ where: { order_source_id: null } });
+  res.json({ data: Object.fromEntries(rows.map((x) => [x.order_source_id, Number(x.n)])), own, total: own + rows.reduce((t, x) => t + Number(x.n), 0) });
 }));
 /* refresh the prices of several sources at once (the order wizard calls this when it opens the product screen) */
 const REFRESH_FRESH_MS = 10 * 60 * 1000;

@@ -22,7 +22,13 @@ export default function SendEmail() {
   const send = async () => {
     // check the form first: the question "send this?" only makes sense for something that can be sent
     if (!form.validate({ subject: 'required|max:200', description: 'required', ...(v.audience === 'custom' ? { emails: 'required' } : {}) }, { subject: 'Subject', description: 'Message', emails: 'E-mail addresses' })) return;
-    if (!(await confirm({ title: 'Send this e-mail?', description: 'It will be delivered to everyone in the selected audience.', confirmText: 'Send now', tone: 'primary' }))) return;
+    let count = null;
+    if (v.audience === 'custom') {
+      const list = String(v.emails).split(/[\s,;]+/).filter(Boolean); const bad = list.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
+      if (bad.length) { form.setErrors({ emails: `Not a valid e-mail address: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ` and ${bad.length - 3} more` : ''}` }); return; }
+      count = new Set(list.map((e) => e.toLowerCase())).size;
+    }
+    if (!(await confirm({ title: 'Send this e-mail?', description: count ? `It will be delivered to ${count} address${count > 1 ? 'es' : ''} from your list.` : 'It will be delivered to everyone in the selected audience.', confirmText: 'Send now', tone: 'primary' }))) return;
     setBusy(true);
     try { await run(api.post('/admin/send-email', v)); form.setValues({ ...v, subject: '', description: '', emails: '' }); history.reload(); } catch (e) { form.setErrors(e.errors); } finally { setBusy(false); }
   };

@@ -19,6 +19,7 @@ const num = (v) => Number(v || 0);
 function range(q = {}) {
   const to = q.to ? dayjs(q.to).endOf('day') : dayjs().endOf('day');
   const from = q.from ? dayjs(q.from).startOf('day') : to.subtract(11, 'month').startOf('month');
+  if (from.isAfter(to)) throw new (require('../utils/http').HttpError)(422, 'The start date must be on or before the end date', { from: 'The start date must be on or before the end date' });
   return { from, to, where: { [Op.gte]: from.toDate(), [Op.lte]: to.toDate() }, dateWhere: { [Op.gte]: from.format('YYYY-MM-DD'), [Op.lte]: to.format('YYYY-MM-DD') } };
 }
 

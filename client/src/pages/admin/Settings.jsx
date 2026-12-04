@@ -519,7 +519,7 @@ function CourierSettings({ st }) {
             <Field label="Environment"><Select value={st.s.leopards_mode} onChange={(v) => st.set('leopards_mode', v)} options={[{ value: 'production', label: 'Production' }, { value: 'staging', label: 'Staging (testing)' }]} /></Field>
             <Field label="Custom API base URL" hint="Only if Leopards gave you a different URL"><Input {...st.input('leopards_base_url')} placeholder="https://merchantapi.leopardscourier.com/api/" /></Field>
           </div>
-          <SwitchRow title="Auto-sync tracking every 30 minutes" description="Dispatched orders move to Delivered / Returned automatically" {...st.flag('leopards_auto_sync')} />
+          <SwitchRow title="Auto-sync tracking every 30 minutes" description={st.s.leopards_enable === '1' && st.s.leopards_api_key ? 'Dispatched orders move to Delivered / Returned automatically' : 'Needs Leopards switched on and an API key. Until then nothing is synced; any tracking you see on an order was entered or fetched earlier.'} disabled={!(st.s.leopards_enable === '1' && st.s.leopards_api_key)} {...st.flag('leopards_auto_sync')} />
         </CardBody>
       </Card>
       <Card>

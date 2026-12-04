@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import api from './api';
+import { setDefaultCurrencyIcon } from './format';
 
 const AuthCtx = createContext(null);
 
@@ -7,6 +8,7 @@ export function AuthProvider({ children }) {
   const [state, setState] = useState({ user: null, settings: {}, loading: true });
   const refresh = async () => {
     const [me, s] = await Promise.all([api.get('/auth/me'), api.get('/public/settings')]);
+    setDefaultCurrencyIcon(s.data.data?.shop_currency_icon);
     setState({ user: me.data.user, settings: s.data.data, loading: false });
   };
   useEffect(() => { refresh().catch(() => setState((x) => ({ ...x, loading: false }))); }, []);
