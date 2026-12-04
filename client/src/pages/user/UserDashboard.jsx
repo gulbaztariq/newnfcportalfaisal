@@ -13,6 +13,8 @@ import { LinkCards } from './MyLinks';
 
 export default function UserDashboard() {
   useEffect(() => { document.title = 'Dashboard'; }, []);
+  const [canCreate, setCanCreate] = useState(true);
+  useEffect(() => { api.get('/user/features').then(({ data }) => setCanCreate(data.allowance ? data.allowance.can_create : true)).catch(() => {}); }, []);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [d, setD] = useState(null);
@@ -45,7 +47,7 @@ export default function UserDashboard() {
                   </MenuContent>
                 </Menu>
               )}
-              <ButtonLink as={Link} to="/user/profiles/create" variant={d.vcards?.length ? 'ghost' : 'white'} className={d.vcards?.length ? 'border border-white/20 bg-white/10 text-white hover:bg-white/20' : ''}><Plus />New Profile</ButtonLink>
+              {canCreate && <ButtonLink as={Link} to="/user/profiles/create" variant={d.vcards?.length ? 'ghost' : 'white'} className={d.vcards?.length ? 'border border-white/20 bg-white/10 text-white hover:bg-white/20' : ''}><Plus />New Profile</ButtonLink>}
               <ButtonLink as={Link} to="/user/nfc-orders" className="border border-white/20 bg-white/10 text-white hover:bg-white/20"><Nfc />Order NFC card</ButtonLink>
             </div>
           </div>
