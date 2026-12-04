@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2 } from 'lucide-react';
+import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import {
@@ -31,11 +31,20 @@ const eventText = (e) => ({
 }[e.type] || `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`);
 
 /* ------------------------------------------------------------ settings / setup form */
-function ProgramForm({ program, onSaved, create = false, onCancel }) {
+function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) {
   const editing = !!program;
+  const [imgs, setImgs] = useState({ stamp: program?.stamp_image || '', reward: program?.reward_image || '' });
+  const [busy, setBusy] = useState('');
+  const pick = async (kind, file) => {
+    if (!file) return;
+    const fd = new FormData(); fd.append('image', file); setBusy(kind);
+    try { const data = await run(api.post(`/user/stamps/image/${kind}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })); setImgs((i) => ({ ...i, [kind]: data?.program?.[`${kind}_image`] || '' })); toast.success('Image saved'); } catch { /* run shows the error */ } finally { setBusy(''); }
+  };
+  const drop = async (kind) => { try { await run(api.del(`/user/stamps/image/${kind}`)); setImgs((i) => ({ ...i, [kind]: '' })); } catch { /* shown */ } };
+  const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -85,7 +94,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel }) {
             <Field label="About the reward" error={form.errors.reward_note} hint="What it includes and any limits" className="sm:col-span-2"><Input {...form.input('reward_note')} maxLength={300} placeholder="e.g. One regular coffee, dine-in only" /></Field>
             <Field label="Expiry rule" error={form.errors.expiry_note} hint="Optional. Say when stamps or the reward expire, if they do." className="sm:col-span-2"><Input {...form.input('expiry_note')} maxLength={300} placeholder="e.g. Stamps expire 6 months after your last visit" /></Field>
             <Field label="Refund rule" error={form.errors.refund_note} hint="What happens to a stamp when a purchase is refunded" className="sm:col-span-2"><Input {...form.input('refund_note')} maxLength={300} placeholder="e.g. A refunded purchase loses its stamp" /></Field>
-            <Field label="Branches" error={form.errors.branches} hint="One per line, up to 10. Each staff account can be tied to a branch, and stamps are recorded with it." className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
+            <Field label="Branches" error={form.errors.branches} hint={`One per line, up to ${meta.branch_limit || 10}. Each staff account can be tied to a branch, and stamps are recorded with it.`} className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
           </CardBody>
         </Card>
         <Card>
@@ -96,6 +105,32 @@ function ProgramForm({ program, onSaved, create = false, onCancel }) {
             <Field label="Address" error={form.errors.address}><Input {...form.input('address')} maxLength={200} placeholder="e.g. 12 Main Boulevard, Lahore" /></Field>
             <Field label="Phone" error={form.errors.contact_phone}><Input {...form.input('contact_phone')} type="tel" placeholder="0300 1234567" /></Field>
             <Field label="WhatsApp number" error={form.errors.whatsapp} hint="With country code, e.g. +92 300 1234567"><Input {...form.input('whatsapp')} type="tel" placeholder="+92 300 1234567" /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={ImagePlus} title="Your own stamp designs" description="Use your logo as the stamp and a picture of the reward. A little celebration plays when a card is full." />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            {!editing ? <p className="text-sm text-muted-foreground sm:col-span-2">Save your stamp card first, then add your images here.</p>
+              : meta.branding === false ? <p className="text-sm text-muted-foreground sm:col-span-2">Custom stamp images are not in your plan. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">See loyalty plans</Link></p>
+              : [['stamp', 'Stamp image', 'Shown in each collected stamp. A square logo works best.'], ['reward', 'Reward image', 'Shown on the last circle and beside the reward.']].map(([k, label, hint]) => (
+                <Field key={k} label={label} hint={hint}>
+                  <div className="flex items-center gap-3">
+                    <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-muted">{imgs[k] ? <img src={imgs[k]} alt="" className="size-full object-cover" /> : <ImagePlus className="size-5 text-muted-foreground" />}</div>
+                    <label className="inline-flex h-9 cursor-pointer items-center rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted">{busy === k ? 'Uploading…' : imgs[k] ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { pick(k, e.target.files?.[0]); e.target.value = ''; }} /></label>
+                    {imgs[k] && <Button size="sm" variant="ghost" onClick={() => drop(k)}>Remove</Button>}
+                  </div>
+                </Field>
+              ))}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={MapPin} title="Nearby reminder" description="Customers can choose to see a message on their card when they are close to your shop" />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="Shop latitude" error={form.errors.latitude}><Input {...num('latitude')} type="number" step="any" placeholder="31.5204" /></Field>
+            <Field label="Shop longitude" error={form.errors.longitude}><Input {...num('longitude')} type="number" step="any" placeholder="74.3587" /></Field>
+            <div className="sm:col-span-2"><Button type="button" size="sm" variant="outline" onClick={here}><MapPin />Use my current location</Button></div>
+            <Field label="Close means within (metres)" error={form.errors.nearby_meters} hint="Between 50 and 5000"><Input {...num('nearby_meters')} min={50} max={5000} /></Field>
+            <div className="sm:col-span-2"><SwitchRow id="sp-nearby" title="Show the nearby reminder on the card" description="Works only while the customer has their card open, and only after they agree to share location. Their location never leaves their phone." checked={!!v.nearby_on} onChange={(x) => form.set('nearby_on', x)} /></div>
           </CardBody>
         </Card>
         <Card>
@@ -366,7 +401,7 @@ function Analytics() {
 }
 
 /* ------------------------------------------------------------ staff accounts */
-function StaffTab({ program }) {
+function StaffTab({ program, limit }) {
   const [rows, setRows] = useState(null);
   const [edit, setEdit] = useState(null);
   const load = () => api.get('/user/stamps/staff').then(({ data }) => setRows(data.data)).catch((e) => toast.error(e.message));
@@ -383,7 +418,7 @@ function StaffTab({ program }) {
   return (
     <>
       <Card>
-        <CardHeader icon={UserCog} title="Staff accounts" description="Each person gets their own PIN. Every stamp records who gave it and at which branch." actions={<Button size="sm" onClick={() => open(null)}><Plus />Add staff member</Button>} />
+        <CardHeader icon={UserCog} title="Staff accounts" description={`Each person gets their own PIN. Every stamp records who gave it and at which branch.${limit ? ` Your plan allows ${limit} per campaign.` : ""}`} actions={<Button size="sm" onClick={() => open(null)}><Plus />Add staff member</Button>} />
         <CardBody>
           {!rows ? <Skeleton className="h-24 rounded-2xl" /> : !rows.length ? <EmptyState icon={UserCog} title="No staff accounts yet" description="Until you add some, everyone uses the shared PIN from Settings and stamps are recorded as 'Counter'." /> : (
             <ul className="divide-y divide-border">
@@ -441,7 +476,7 @@ export default function UserStamps() {
       </>
     );
   }
-  if (!d.program) return <>{header}<ProgramForm program={null} onSaved={() => load(null)} /></>;
+  if (!d.program) return <>{header}<ProgramForm program={null} meta={d} onSaved={() => load(null)} /></>;
   const camps = d.campaigns || [];
   const canAdd = d.campaign_limit === null || camps.length < d.campaign_limit;
   const switcher = (
@@ -457,7 +492,7 @@ export default function UserStamps() {
         : <span className="text-xs text-muted-foreground">Your plan allows {d.campaign_limit} campaign{d.campaign_limit === 1 ? '' : 's'}. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade</Link> to run more.</span>}
     </div>
   );
-  if (creating) return <>{header}{switcher}<ProgramForm key="new" create program={null} onCancel={() => setCreating(false)} onSaved={(data) => { setCreating(false); setD(null); load(data?.program?.id ?? null); }} /></>;
+  if (creating) return <>{header}{switcher}<ProgramForm key="new" create program={null} meta={d} onCancel={() => setCreating(false)} onSaved={(data) => { setCreating(false); setD(null); load(data?.program?.id ?? null); }} /></>;
   return (
     <>
       {header}
@@ -467,9 +502,9 @@ export default function UserStamps() {
       {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
       {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
       {tab === 'analytics' && <Analytics key={cid} />}
-      {tab === 'staff' && <StaffTab key={cid} program={d.program} />}
+      {tab === 'staff' && <StaffTab key={cid} program={d.program} limit={d.staff_limit} />}
       {tab === 'settings' && <>
-        <ProgramForm key={cid} program={d.program} onSaved={() => load()} />
+        <ProgramForm key={cid} program={d.program} meta={d} onSaved={() => load()} />
         <Card className="mt-6"><CardHeader icon={Trash2} title="Delete this campaign" description="Removes its customers, stamps, staff accounts and feedback, and its QR code and link stop working." actions={<Button variant="outline" onClick={removeCampaign}>Delete campaign</Button>} /></Card>
       </>}
     </>
