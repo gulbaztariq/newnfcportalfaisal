@@ -345,6 +345,11 @@ module.exports = function defineBusiness(sequelize, json, M) {
     message: T.STRING(300), // short line shown on the card
     terms: T.STRING(500),
     pin_hash: T.STRING(100), // staff PIN, stored as a salted hash
+    product: T.STRING(160), // what a purchase must include to earn a stamp, e.g. 'any coffee'
+    reward_note: T.STRING(300), // describes the reward: what it includes, any limits
+    expiry_note: T.STRING(300), // the owner's own expiry rule, shown to customers
+    refund_note: T.STRING(300), // what happens to stamps when a purchase is refunded
+    branches: T.TEXT, // JSON array of branch names
     id_mode: { type: T.STRING(8), defaultValue: 'phone' }, // how customers are identified: phone | cnic (CNIC + e-mail, every stamp confirmed by an e-mailed code)
     status: { type: T.BOOLEAN, defaultValue: true },
   });
@@ -381,6 +386,19 @@ module.exports = function defineBusiness(sequelize, json, M) {
     qty: { type: T.INTEGER, defaultValue: 0 },
     by: { type: T.STRING(10), defaultValue: 'staff' }, // staff | owner | system
     note: T.STRING(200),
+    staff_name: T.STRING(80), // who issued it: a staff account name, or 'Counter' for the shared PIN
+    branch: T.STRING(60),
+    reversed: { type: T.BOOLEAN, defaultValue: false }, // a stamp or reward that was undone (a refund or a mistake)
+    ref_id: T.INTEGER, // for a reversal: the event it undoes
+  });
+  /* named counter accounts: each has its own PIN, role and branch, so every stamp records who gave it */
+  const StampStaff = sequelize.define('stamp_staff', {
+    program_id: { type: T.INTEGER, allowNull: false },
+    name: { type: T.STRING(80), allowNull: false },
+    role: { type: T.STRING(10), defaultValue: 'sales' }, // sales: stamps and rewards | manager: also undoes stamps and rewards
+    branch: T.STRING(60),
+    pin_hash: { type: T.STRING(100), allowNull: false },
+    active: { type: T.BOOLEAN, defaultValue: true },
   });
   /* Google Review pages: a rating page per account that sends every customer on to the owner's Google review form */
   const ReviewPage = sequelize.define('review_page', {
@@ -419,7 +437,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent, StampOtp, ReviewPage, ReviewRating, ReviewFeedback,
+    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, ReviewPage, ReviewRating, ReviewFeedback,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,

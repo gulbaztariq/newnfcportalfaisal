@@ -61,6 +61,15 @@ const dots = (card, d) => Array.from({ length: card.required }, (_, i) => {
   return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? `<i class="${d.gift}"></i>` : `<i class="${d.icon}"></i>`}</div>`;
 }).join('');
 
+function rules(p) {
+  const rows = [];
+  if (p.product) rows.push(['ri-shopping-bag-3-line', 'Earn a stamp with', p.product]);
+  if (p.reward_note) rows.push(['ri-gift-2-line', 'About the reward', p.reward_note]);
+  if (p.expiry_note) rows.push(['ri-time-line', 'Expiry', p.expiry_note]);
+  if (p.refund_note) rows.push(['ri-refund-2-line', 'Refunds', p.refund_note]);
+  return rows.length ? `<ul class="rules" style="list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px;font-size:13px">${rows.map(([i, t, x]) => `<li style="display:flex;gap:8px"><i class="${i}" style="color:var(--p)"></i><span><b>${t}:</b> ${esc(x)}</span></li>`).join('')}</ul>` : '';
+}
+
 function joinPhone({ program: p, app, nonce }) {
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
 <div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b><small style="text-transform:none;letter-spacing:0">after ${p.stamps_required} stamps</small></div></div>
@@ -70,7 +79,7 @@ function joinPhone({ program: p, app, nonce }) {
 <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 <button class="btn pri" id="go" type="submit"><i class="ri-bank-card-line"></i>Get my stamp card</button>
 <div id="out" class="msg bad" role="alert" hidden></div></form>
-<p class="terms">${esc(p.terms || 'Show your card to the staff when you pay. Your number is used only for your stamps.')}</p></div>`;
+${rules(p)}<p class="terms">${esc(p.terms || 'Show your card to the staff when you pay. Your number is used only for your stamps.')}</p></div>`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},key='stamp:'+slug;try{var t=localStorage.getItem(key);if(t){location.replace('/stamps/'+slug+'/c/'+t);return}}catch(e){}
 var f=document.getElementById('f'),out=document.getElementById('out'),go=document.getElementById('go');
 f.addEventListener('submit',function(e){e.preventDefault();out.hidden=true;go.disabled=true;
@@ -87,7 +96,7 @@ function card({ program: p, card: c, token, app, nonce }) {
 <div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
 <div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
 <div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
-<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>`;
+${rules(p)}<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
 var D=${JSON.stringify(dz(p))},grid=document.getElementById('grid');
 function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?D.gift:D.icon)+'"></i></div>'}grid.innerHTML=h;
@@ -113,10 +122,10 @@ var $=function(i){return document.getElementById(i)},tok='';try{tok=localStorage
 var cur=null,lastPhone='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function msg(t,ok){var o=$('out');o.className='msg '+(ok?'ok':'bad');o.textContent=t;o.hidden=!t}
-function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');return j})})}
+function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');if(j&&j.recent)recent=j.recent;return j})})}
 function lock(){tok='';try{localStorage.removeItem(KEY)}catch(e){}$('app').hidden=true;$('pin').hidden=false;$('res').hidden=true}
 function open(){$('pin').hidden=true;$('app').hidden=false;$('ph').focus()}
-function show(c,phone){cur=c;var r=$('res');r.hidden=false;
+function show0(c,phone){cur=c;var r=$('res');r.hidden=false;
 if(!c){r.innerHTML='<div class="cust"><h2>New customer</h2><p>No card for this number yet. Add the full number and the first stamp below.</p></div><div><label for="nm">Name (optional)</label><input id="nm" maxlength="100" placeholder="Name"></div><button class="btn ok" id="newgo" type="button"><i class="ri-add-circle-line"></i>Create card + add stamp</button>';
 $('newgo').onclick=function(){send({phone:phone,name:$('nm').value,qty:1})};return}
 r.innerHTML='<div class="cust"><h2>'+esc(c.name||'Customer')+'</h2><p>'+esc(c.phone)+'</p><p style="margin-top:8px;color:var(--tx);font-size:17px"><b>'+c.stamps+'</b> of '+c.required+' stamps'+(c.rewards_ready?' · <b style="color:var(--ok)">reward ready</b>':'')+'</p></div>'
@@ -124,6 +133,9 @@ r.innerHTML='<div class="cust"><h2>'+esc(c.name||'Customer')+'</h2><p>'+esc(c.ph
 $('add').onclick=function(){var q=$('q');send({customer_id:c.id,qty:q?q.value:1})};var rb=$('red');if(rb)rb.onclick=function(){busy(rb,true);call('/staff/redeem',{customer_id:c.id}).then(function(j){msg(j.message,true);show(j.customer)}).catch(function(e){msg(e.message,false);busy(rb,false)})}}
 function busy(b,on){if(b)b.disabled=on}
 function send(body){msg('');var bs=document.querySelectorAll('#res .btn');bs.forEach(function(b){b.disabled=true});call('/staff/stamp',body).then(function(j){msg(j.message+(j.created?' New card created.':''),true);show(j.customer)}).catch(function(e){msg(e.message,false);bs.forEach(function(b){b.disabled=false})})}
+var recent=[];
+function show(c,p){show0(c,p);if(c&&recent.length)histo(c)}
+function histo(c){var h='<div class="cust"><h2 style="font-size:15px">Latest (manager can undo)</h2>'+recent.map(function(e){return '<p style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>'+(e.type==='stamp'?'+'+e.qty+' stamp':'Reward')+' · '+esc(e.staff||'-')+(e.branch?' · '+esc(e.branch):'')+'</span><button class="link" data-u="'+e.id+'" type="button">Undo</button></p>'}).join('')+'</div>';var d=document.createElement('div');d.innerHTML=h;$('res').appendChild(d);d.querySelectorAll('[data-u]').forEach(function(b){b.onclick=function(){b.disabled=true;call('/staff/reverse',{event_id:b.getAttribute('data-u')}).then(function(j){msg(j.message,true);show(j.customer)}).catch(function(e){msg(e.message,false);b.disabled=false})}})}
 $('pin').addEventListener('submit',function(e){e.preventDefault();$('pe').hidden=true;call('/staff/login',{pin:$('pn').value}).then(function(j){tok=j.token;try{localStorage.setItem(KEY,tok)}catch(e){}$('pn').value='';open()}).catch(function(er){$('pe').textContent=er.message;$('pe').hidden=false})});
 $('find').addEventListener('submit',function(e){e.preventDefault();msg('');var p=$('ph').value.trim();if(p.replace(/\\D/g,'').length<4){msg('Type the mobile number or at least the last 4 digits.',false);return}lastPhone=p;
 call('/staff/lookup',{phone:p}).then(function(j){if(!j.customer&&p.replace(/\\D/g,'').length<10){msg('No customer ends with those digits. For a new customer type the full number.',false);$('res').hidden=true;return}show(j.customer,p)}).catch(function(er){msg(er.message,false);$('res').hidden=true})});
@@ -146,7 +158,7 @@ function joinCnic({ program: p, app, nonce }) {
 <div id="out" class="msg bad" role="alert" hidden></div></form>
 <form id="v" class="stack" novalidate hidden><div class="msg ok" id="sent"></div><div><label for="k">6-digit code</label><input id="k" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></div>
 <button class="btn pri" id="vg" type="submit"><i class="ri-bank-card-line"></i>Get my stamp card</button><button class="link" id="back" type="button">Change my details</button><div id="vout" class="msg bad" hidden></div></form>
-<p class="terms">${esc(p.terms || 'Keep your original CNIC with you: the staff will check it before every stamp, and we e-mail you a code to confirm each one. Your CNIC is stored securely and only its last 4 digits are ever shown.')}</p></div>`;
+${rules(p)}<p class="terms">${esc(p.terms || 'Keep your original CNIC with you: the staff will check it before every stamp, and we e-mail you a code to confirm each one. Your CNIC is stored securely and only its last 4 digits are ever shown.')}</p></div>`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},key='stamp:'+slug;try{var t=localStorage.getItem(key);if(t){location.replace('/stamps/'+slug+'/c/'+t);return}}catch(e){}
 var f=document.getElementById('f'),v=document.getElementById('v'),out=document.getElementById('out'),vout=document.getElementById('vout'),go=document.getElementById('go'),otp=null;
 function say(el,x,j){el.textContent=(j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong. Please try again.';el.hidden=false}
@@ -175,11 +187,11 @@ var $=function(i){return document.getElementById(i)},tok='';try{tok=localStorage
 var cnic='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function msg(t,ok){var o=$('out');o.className='msg '+(ok?'ok':'bad');o.textContent=t;o.hidden=!t}
-function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');return j})})}
+function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');if(j&&j.recent)recent=j.recent;return j})})}
 function lock(){tok='';try{localStorage.removeItem(KEY)}catch(e){}$('app').hidden=true;$('pin').hidden=false;$('res').hidden=true}
 function open(){$('pin').hidden=true;$('app').hidden=false;$('ph').focus()}
 function head(c){return '<div class="cust"><h2>'+esc(c.name||'Customer')+'</h2><p>'+esc(c.phone)+(c.email?' · '+esc(c.email):'')+'</p><p style="margin-top:8px;color:var(--tx);font-size:17px"><b>'+c.stamps+'</b> of '+c.required+' stamps'+(c.rewards_ready?' · <b style="color:var(--ok)">reward ready</b>':'')+'</p><p style="margin-top:6px;font-size:13px">Check that the name matches the original CNIC.</p></div>'}
-function show(c){var r=$('res');r.hidden=false;
+function show0(c){var r=$('res');r.hidden=false;
 if(!c){r.innerHTML='<div class="cust"><h2>New customer</h2><p>No card for this CNIC yet. Check the original CNIC and enter the details.</p></div><div><label for="nm">Name (as on the CNIC)</label><input id="nm" maxlength="100"></div><div><label for="em">Customer e-mail</label><input id="em" type="email" inputmode="email" placeholder="name@example.com"></div><button class="btn pri" id="sendj" type="button"><i class="ri-mail-send-line"></i>E-mail a code</button>';
 $('sendj').onclick=function(){var b=this;b.disabled=true;msg('');call('/staff/otp',{purpose:'join',cnic:cnic,name:$('nm').value,email:$('em').value}).then(function(j){codeBox(null,'join',j)}).catch(function(e){msg(e.message,false);b.disabled=false})};return}
 r.innerHTML=head(c)+'<button class="btn pri" id="add" type="button"><i class="ri-mail-send-line"></i>Add stamp (e-mail a code)</button>'+(c.rewards_ready?'<button class="btn ok" id="red" type="button"><i class="ri-gift-2-line"></i>Give reward: '+esc(reward)+' (e-mail a code)</button>':'');
@@ -191,6 +203,9 @@ $('cd').focus();$('cx').onclick=function(){c?show(c):show(null);msg('')};
 $('ok').onclick=function(){var b=this;b.disabled=true;msg('');var q=$('q');var body={otp_id:j.otp_id,code:$('cd').value,qty:q?q.value:1};
 var path='/staff/stamp';if(purpose==='redeem'){path='/staff/redeem';body.customer_id=c.id}else if(c){body.customer_id=c.id}
 call(path,body).then(function(x){msg(x.message+(x.created?' New card created.':''),true);show(x.customer)}).catch(function(e){msg(e.message,false);b.disabled=false})}}
+var recent=[];
+function show(c,p){show0(c,p);if(c&&recent.length)histo(c)}
+function histo(c){var h='<div class="cust"><h2 style="font-size:15px">Latest (manager can undo)</h2>'+recent.map(function(e){return '<p style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>'+(e.type==='stamp'?'+'+e.qty+' stamp':'Reward')+' · '+esc(e.staff||'-')+(e.branch?' · '+esc(e.branch):'')+'</span><button class="link" data-u="'+e.id+'" type="button">Undo</button></p>'}).join('')+'</div>';var d=document.createElement('div');d.innerHTML=h;$('res').appendChild(d);d.querySelectorAll('[data-u]').forEach(function(b){b.onclick=function(){b.disabled=true;call('/staff/reverse',{event_id:b.getAttribute('data-u')}).then(function(j){msg(j.message,true);show(j.customer)}).catch(function(e){msg(e.message,false);b.disabled=false})}})}
 $('pin').addEventListener('submit',function(e){e.preventDefault();$('pe').hidden=true;call('/staff/login',{pin:$('pn').value}).then(function(j){tok=j.token;try{localStorage.setItem(KEY,tok)}catch(e){}$('pn').value='';open()}).catch(function(er){$('pe').textContent=er.message;$('pe').hidden=false})});
 $('find').addEventListener('submit',function(e){e.preventDefault();msg('');var p=$('ph').value.trim();if(p.replace(/\\D/g,'').length!==13){msg('Type the full 13-digit CNIC number.',false);return}cnic=p;
 call('/staff/lookup',{cnic:p}).then(function(j){show(j.customer)}).catch(function(er){msg(er.message,false);$('res').hidden=true})});

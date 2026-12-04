@@ -74,21 +74,31 @@ r.get('/stamps/:slug/staff', page(({ program, app, nonce }) => view.staff({ prog
 
 r.post('/stamps/:slug/staff/login', pinLimiter, json(async (req, res) => {
   const program = await programOr404(req);
-  if (!stamps.checkPin(req.body.pin, program.pin_hash)) fail(401, 'That PIN is not right');
-  res.json({ token: stamps.staffToken(program) });
+  const session = await stamps.staffLogin(program, req.body.pin);
+  if (!session) fail(401, 'That PIN is not right');
+  res.json({ token: session.token, staff: { name: session.who.name, role: session.who.role, branch: session.who.branch } });
 }));
 
 const staff = (fn) => [staffLimiter, json(async (req, res) => {
   const program = await programOr404(req);
-  if (!stamps.staffOk(program, req.get('x-stamp-token'))) fail(401, 'Please enter the staff PIN again');
-  await fn(req, res, program);
+  const who = await stamps.staffOk(program, req.get('x-stamp-token'));
+  if (!who) fail(401, 'Please enter the staff PIN again');
+  await fn(req, res, program, who);
 })];
 const staffCard = (program, c) => ({ id: c.id, name: c.name, phone: stamps.ident(program, c), email: c.email ? stamps.maskEmail(c.email) : null, ...stamps.cardView(program, c) });
 const customerOf = (program, id) => M.StampCustomer.findOne({ where: { id, program_id: program.id } });
 
-r.post('/stamps/:slug/staff/lookup', ...staff(async (req, res, program) => {
+/* a manager sees the customer's latest stamps and rewards with an Undo button; sales staff do not */
+const recentFor = async (program, c, who) => (who.role === 'manager' && c ? (await M.StampEvent.findAll({ where: { customer_id: c.id, program_id: program.id, type: { [require('sequelize').Op.in]: ['stamp', 'redeem'] }, reversed: false }, order: [['id', 'DESC']], limit: 5 })).map((e) => ({ id: e.id, type: e.type, qty: e.qty, staff: e.staff_name, branch: e.branch, at: e.created_at })) : []);
+r.post('/stamps/:slug/staff/lookup', ...staff(async (req, res, program, who) => {
   const c = stamps.isCnicMode(program) ? await stamps.findByCnic(program, req.body.cnic) : await stamps.findByPhone(program, req.body.phone);
-  res.json({ customer: c ? staffCard(program, c) : null });
+  res.json({ customer: c ? staffCard(program, c) : null, role: who.role, recent: await recentFor(program, c, who) });
+}));
+r.post('/stamps/:slug/staff/reverse', ...staff(async (req, res, program, who) => {
+  if (who.role !== 'manager') fail(403, 'Only a manager can undo a stamp or a reward');
+  const event = await M.StampEvent.findOne({ where: { id: Number(req.body.event_id) || 0, program_id: program.id } });
+  const c = await stamps.reverseEvent(program, event, { by: 'staff', staff: who, note: req.body.note });
+  res.json({ message: 'Undone', customer: staffCard(program, c), recent: await recentFor(program, c, who) });
 }));
 /* CNIC mode: a code goes to the customer's e-mail first; stamping and redeeming need it. For a customer without a card, the details are checked and the code confirms the new card */
 r.post('/stamps/:slug/staff/otp', ...staff(async (req, res, program) => {
@@ -107,7 +117,7 @@ r.post('/stamps/:slug/staff/otp', ...staff(async (req, res, program) => {
   if (purpose === 'stamp') await stamps.checkCooldown(program, c); // do not e-mail a code that cannot be used yet
   res.json(await stamps.sendOtp(program, { purpose, customer: c }));
 }));
-r.post('/stamps/:slug/staff/stamp', ...staff(async (req, res, program) => {
+r.post('/stamps/:slug/staff/stamp', ...staff(async (req, res, program, who) => {
   let c; let created = false;
   if (stamps.isCnicMode(program)) {
     if (req.body.customer_id) {
@@ -123,17 +133,17 @@ r.post('/stamps/:slug/staff/stamp', ...staff(async (req, res, program) => {
       ({ customer: c, created } = await stamps.join(program, { name: req.body.name, phone: req.body.phone }));
     }
   }
-  const out = await stamps.addStamps(program, c, req.body.qty, { by: 'staff' });
+  const out = await stamps.addStamps(program, c, req.body.qty, { by: 'staff', staff: who });
   await c.reload();
-  res.json({ message: out.reward_ready ? 'Stamp added. A reward is ready to redeem.' : `${out.added > 1 ? `${out.added} stamps` : 'Stamp'} added`, created, customer: staffCard(program, c), card_url: created ? `${appUrl}/stamps/${program.slug}/c/${c.token}` : undefined });
+  res.json({ message: out.reward_ready ? 'Stamp added. A reward is ready to redeem.' : `${out.added > 1 ? `${out.added} stamps` : 'Stamp'} added`, created, recent: await recentFor(program, c, who), customer: staffCard(program, c), card_url: created ? `${appUrl}/stamps/${program.slug}/c/${c.token}` : undefined });
 }));
-r.post('/stamps/:slug/staff/redeem', ...staff(async (req, res, program) => {
+r.post('/stamps/:slug/staff/redeem', ...staff(async (req, res, program, who) => {
   const c = await customerOf(program, req.body.customer_id);
   if (!c) fail(404, 'Customer not found');
   if (stamps.isCnicMode(program)) await stamps.checkOtp(program, { otp_id: req.body.otp_id, code: req.body.code, purpose: 'redeem', customer_id: c.id });
-  await stamps.redeem(program, c, { by: 'staff' });
+  await stamps.redeem(program, c, { by: 'staff', staff: who });
   await c.reload();
-  res.json({ message: `Reward given: ${program.reward}`, customer: staffCard(program, c) });
+  res.json({ message: `Reward given: ${program.reward}`, recent: await recentFor(program, c, who), customer: staffCard(program, c) });
 }));
 
 module.exports = r;

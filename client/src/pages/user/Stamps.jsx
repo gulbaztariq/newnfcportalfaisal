@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil } from 'lucide-react';
+import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2 } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import {
@@ -26,20 +26,23 @@ const heroStyle = (kind) => ({
   gradient: { background: 'linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 50%, #022c22))', color: '#fff' },
 }[kind]);
 const phoneShow = (p) => (p ? `+${p}` : '');
+const eventText = (e) => ({
+  stamp: `got ${e.qty} stamp${e.qty > 1 ? 's' : ''}`, redeem: 'claimed the reward', reverse: 'stamp or reward undone', blocked: 'stamp refused (too soon)', join: 'joined',
+}[e.type] || `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`);
 
 /* ------------------------------------------------------------ settings / setup form */
 function ProgramForm({ program, onSaved }) {
   const editing = !!program;
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500' }, { name: 'Business name', reward: 'Reward' })) return;
     setSaving(true);
-    try { const data = await run(api.put('/user/stamps', v)); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
+    try { const data = await run(api.put('/user/stamps', { ...v, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
   };
   const num = (k) => ({ ...form.input(k), type: 'number', inputMode: 'numeric', onChange: (e) => form.set(k, e.target.value) });
   return (
@@ -76,7 +79,17 @@ function ProgramForm({ program, onSaved }) {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader icon={LockKeyhole} title="Counter and staff" description="Staff add stamps on the counter page with a PIN" />
+          <CardHeader icon={Gift} title="Programme rules" description="Shown to customers on their card, so everyone knows how it works" />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="What earns a stamp" error={form.errors.product} hint="The purchase that qualifies" className="sm:col-span-2"><Input {...form.input('product')} maxLength={160} placeholder="e.g. Any coffee, or a bill of Rs 1,000 or more" /></Field>
+            <Field label="About the reward" error={form.errors.reward_note} hint="What it includes and any limits" className="sm:col-span-2"><Input {...form.input('reward_note')} maxLength={300} placeholder="e.g. One regular coffee, dine-in only" /></Field>
+            <Field label="Expiry rule" error={form.errors.expiry_note} hint="Optional. Say when stamps or the reward expire, if they do." className="sm:col-span-2"><Input {...form.input('expiry_note')} maxLength={300} placeholder="e.g. Stamps expire 6 months after your last visit" /></Field>
+            <Field label="Refund rule" error={form.errors.refund_note} hint="What happens to a stamp when a purchase is refunded" className="sm:col-span-2"><Input {...form.input('refund_note')} maxLength={300} placeholder="e.g. A refunded purchase loses its stamp" /></Field>
+            <Field label="Branches" error={form.errors.branches} hint="One per line, up to 10. Each staff account can be tied to a branch, and stamps are recorded with it." className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={LockKeyhole} title="Counter and staff" description="Staff add stamps on the counter page with a PIN. Add named staff accounts on the Staff tab." />
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <Field label="Identify customers by" error={form.errors.id_mode} className="sm:col-span-2" hint={v.id_mode === 'cnic'
               ? 'Customers give their CNIC and e-mail. Staff check the original CNIC, and every stamp and reward is confirmed with a code e-mailed to the customer. Only the last 4 digits of a CNIC are kept visible.'
@@ -132,7 +145,8 @@ function Preview({ v }) {
 }
 
 /* ------------------------------------------------------------ overview */
-function Overview({ d, goCustomers }) {
+function Overview({ d, goCustomers, onChanged }) {
+  const undo = async (e) => { if (await confirm({ title: e.type === 'stamp' ? 'Undo this stamp?' : 'Undo this reward?', description: 'Use this for a refunded purchase or a wrong tap. The record keeps both lines.' })) { await run(api.post(`/user/stamps/events/${e.id}/reverse`, {})).catch(() => {}); onChanged(); } };
   const p = d.program; const s = d.stats;
   const steps = [
     [QrCode, 'Put the QR on your counter or table', (p.id_mode === 'cnic' ? 'Customers scan it, enter their name, CNIC and e-mail, confirm the e-mailed code and get their card. No app to install.' : 'Customers scan it, enter their mobile number and get their card. No app to install.')],
@@ -193,8 +207,8 @@ function Overview({ d, goCustomers }) {
             <ul className="divide-y divide-border">
               {d.recent.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <span className="min-w-0 truncate"><b>{e.name || e.phone || 'Customer'}</b> <span className="text-muted-foreground">{e.type === 'stamp' ? `got ${e.qty} stamp${e.qty > 1 ? 's' : ''}` : e.type === 'redeem' ? 'claimed the reward' : `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`} · {e.by}</span></span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{fmtDateTime(e.at)}</span>
+                  <span className="min-w-0 truncate"><b>{e.name || e.phone || 'Customer'}</b> <span className="text-muted-foreground">{eventText(e)}{e.staff ? ` · ${e.staff}` : ` · ${e.by}`}{e.branch ? ` · ${e.branch}` : ''}</span></span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{fmtDateTime(e.at)}{(e.type === 'stamp' || e.type === 'redeem') && !e.reversed && <button type="button" onClick={() => undo(e)} className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2 py-1 font-medium text-foreground hover:bg-muted"><Undo2 className="size-3" />Undo</button>}{e.reversed && <Badge tone="outline">Undone</Badge>}</span>
                 </li>
               ))}
             </ul>
@@ -210,6 +224,9 @@ function Customers({ program, onChanged }) {
   const list = useList('/user/stamps/customers');
   const [adding, setAdding] = useState(false);
   const [adjust, setAdjust] = useState(null);
+  const [hist, setHist] = useState(null);
+  const openHistory = (c) => { setHist({ loading: true, name: c.name || c.ident || phoneShow(c.phone), id: c.id }); api.get(`/user/stamps/customers/${c.id}/history`).then(({ data }) => setHist((h) => ({ ...h, ...data, loading: false }))).catch(() => setHist(null)); };
+  const undoEvent = async (e) => { if (await confirm({ title: e.type === 'stamp' ? 'Undo this stamp?' : 'Undo this reward?', description: 'Use this for a refunded purchase or a wrong tap.' })) { await run(api.post(`/user/stamps/events/${e.id}/reverse`, {})).catch(() => {}); openHistory({ id: hist.id, name: hist.name }); list.reload(); onChanged(); } };
   const cnic = program.id_mode === 'cnic';
   const blank = { name: '', phone: '', cnic: '', email: '' };
   const form = useForm(blank);
@@ -234,6 +251,7 @@ function Customers({ program, onChanged }) {
           { key: 'l', label: 'Last stamp', render: (c) => <span className="text-muted-foreground">{c.last_stamp_at ? fmtDateTime(c.last_stamp_at) : '-'}</span> },
           { key: '_a', label: '', className: 'text-right', render: (c) => (
             <Actions>
+              <Action icon={HistoryIcon} label="History and visits" tone="info" onClick={() => openHistory(c)} />
               <Action icon={Plus} label="Add a stamp" tone="success" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/stamp`, { qty: 1 }))} />
               {c.rewards_ready > 0 && <Action icon={Gift} label="Give the reward" tone="warning" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/redeem`, {}))} />}
               <Action icon={Pencil} label="Correct the stamps" tone="info" onClick={() => setAdjust({ id: c.id, name: c.name || c.ident || phoneShow(c.phone), stamps: c.stamps })} />
@@ -253,9 +271,117 @@ function Customers({ program, onChanged }) {
           </> : <Field label="Mobile number" required error={form.errors.phone}><Input {...form.input('phone')} type="tel" placeholder="0300 1234567" /></Field>}
         </div>
       </Dialog>
+      <Dialog open={!!hist} onOpenChange={(o) => !o && setHist(null)} size="md" icon={HistoryIcon} title="Stamp history" description={hist?.name}
+        footer={<Button variant="outline" onClick={() => setHist(null)}>Close</Button>}>
+        {hist?.loading ? <Skeleton className="h-32 rounded-2xl" /> : hist && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-2xl bg-muted/50 p-3"><p className="text-lg font-semibold tabular-nums">{hist.visits}</p><p className="text-xs text-muted-foreground">Visit days</p></div>
+              <div className="rounded-2xl bg-muted/50 p-3"><p className="text-lg font-semibold tabular-nums">{hist.avg_days_between ?? '-'}</p><p className="text-xs text-muted-foreground">Days between visits</p></div>
+              <div className="rounded-2xl bg-muted/50 p-3"><p className="text-lg font-semibold tabular-nums">{hist.customer?.rewards_redeemed ?? 0}</p><p className="text-xs text-muted-foreground">Rewards used</p></div>
+            </div>
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+              {hist.events.filter((e) => e.type !== 'join').map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className={`min-w-0 ${e.reversed ? 'text-muted-foreground line-through' : ''}`}>{eventText(e)}<span className="text-muted-foreground">{e.staff ? ` · ${e.staff}` : ` · ${e.by}`}{e.branch ? ` · ${e.branch}` : ''}</span></span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{fmtDateTime(e.at)}{(e.type === 'stamp' || e.type === 'redeem') && !e.reversed && <button type="button" onClick={() => undoEvent(e)} className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2 py-1 font-medium text-foreground hover:bg-muted"><Undo2 className="size-3" />Undo</button>}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Dialog>
       <Dialog open={!!adjust} onOpenChange={(o) => !o && setAdjust(null)} icon={Pencil} title="Correct the stamps" description={adjust?.name}
         footer={<><Button variant="outline" onClick={() => setAdjust(null)}>Cancel</Button><Button onClick={async () => { await act(api.post(`/user/stamps/customers/${adjust.id}/adjust`, { stamps: adjust.stamps })); setAdjust(null); }}>Save</Button></>}>
         {adjust && <Field label="Stamps now" hint="Use this to fix a mistake. It is recorded in the activity."><Input type="number" min={0} value={adjust.stamps} onChange={(e) => setAdjust({ ...adjust, stamps: e.target.value })} /></Field>}
+      </Dialog>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ analytics */
+function Analytics() {
+  const [days, setDays] = useState(30);
+  const [a, setA] = useState(null);
+  useEffect(() => { setA(null); api.get(`/user/stamps/analytics?days=${days}`).then(({ data }) => setA(data)).catch((e) => toast.error(e.message)); }, [days]);
+  const range = <Segmented id="an-days" value={days} onChange={setDays} options={[{ value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' }]} />;
+  if (!a) return <div className="space-y-4"><div className="flex justify-end">{range}</div><div className="grid gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div></div>;
+  const max = Math.max(1, ...a.series.map((x) => x.stamps));
+  const bars = (rows, empty) => (rows.length ? <ul className="space-y-2.5">{rows.map((r) => <li key={r.name} className="text-sm"><div className="mb-1 flex justify-between"><span className="truncate font-medium">{r.name}</span><span className="tabular-nums text-muted-foreground">{r.stamps}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(r.stamps / rows[0].stamps) * 100}%` }} /></div></li>)}</ul> : <p className="py-4 text-center text-sm text-muted-foreground">{empty}</p>);
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Numbers for the last {a.days} days unless marked as total.</p>{range}</div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard index={0} icon={Users} color="violet" label="Customers" value={a.customers} hint={`${a.new_customers} new in this period`} />
+        <StatCard index={1} icon={Stamp} color="sky" label="Stamps given" value={a.stamps_period} hint={`${a.stamps_total} in total`} />
+        <StatCard index={2} icon={Gift} color="emerald" label="Rewards given" value={a.rewards_redeemed} hint={`${a.redemption_rate}% of rewards earned (total)`} />
+        <StatCard index={3} icon={Sparkles} color="amber" label="Returning customers" value={a.returning_customers} hint={`${a.one_visit_customers} came only once`} />
+      </div>
+      <Card>
+        <CardHeader icon={BarChart3} title="Stamps per day" />
+        <CardBody>
+          <div className="flex h-32 items-end gap-[3px]" role="img" aria-label="Stamps given per day">
+            {a.series.map((x) => <div key={x.date} title={`${x.date}: ${x.stamps}`} className="min-w-0 flex-1 rounded-t bg-primary/80" style={{ height: `${Math.max(x.stamps ? 6 : 2, (x.stamps / max) * 100)}%`, opacity: x.stamps ? 1 : 0.25 }} />)}
+          </div>
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{a.series[0]?.date}</span><span>{a.series[a.series.length - 1]?.date}</span></div>
+        </CardBody>
+      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card><CardHeader title="Stamps by branch" /><CardBody>{bars(a.by_branch, 'No stamps in this period.')}</CardBody></Card>
+        <Card><CardHeader title="Stamps by staff member" /><CardBody>{bars(a.by_staff, 'No stamps in this period.')}</CardBody></Card>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <StatCard index={4} icon={Undo2} color="rose" label="Stamps or rewards undone" value={a.undone} hint="Refunds and corrections" />
+        <StatCard index={5} icon={LockKeyhole} color="pink" label="Refused attempts" value={a.refused} hint="A stamp tried again too soon" />
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ staff accounts */
+function StaffTab({ program }) {
+  const [rows, setRows] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const load = () => api.get('/user/stamps/staff').then(({ data }) => setRows(data.data)).catch((e) => toast.error(e.message));
+  useEffect(() => { load(); }, []);
+  const form = useForm({ name: '', role: 'sales', branch: '', pin: '' });
+  const branches = program.branches || [];
+  const open = (row) => { form.setValues(row ? { name: row.name, role: row.role, branch: row.branch || '', pin: '' } : { name: '', role: 'sales', branch: '', pin: '' }); form.setErrors({}); setEdit(row || {}); };
+  const save = async () => {
+    if (!form.validate({ name: 'required|max:80' }, { name: 'Name' })) return;
+    try { await run(edit.id ? api.put(`/user/stamps/staff/${edit.id}`, form.values) : api.post('/user/stamps/staff', form.values)); setEdit(null); load(); } catch (e) { form.setErrors(e.errors); }
+  };
+  const toggle = async (r) => { await run(api.put(`/user/stamps/staff/${r.id}`, { active: !r.active })).catch(() => {}); load(); };
+  const remove = async (r) => { if (await confirm({ title: `Remove ${r.name}?`, description: 'Their PIN stops working. Stamps they gave keep their name in the records.' })) { await run(api.del(`/user/stamps/staff/${r.id}`)).catch(() => {}); load(); } };
+  return (
+    <>
+      <Card>
+        <CardHeader icon={UserCog} title="Staff accounts" description="Each person gets their own PIN. Every stamp records who gave it and at which branch." actions={<Button size="sm" onClick={() => open(null)}><Plus />Add staff member</Button>} />
+        <CardBody>
+          {!rows ? <Skeleton className="h-24 rounded-2xl" /> : !rows.length ? <EmptyState icon={UserCog} title="No staff accounts yet" description="Until you add some, everyone uses the shared PIN from Settings and stamps are recorded as 'Counter'." /> : (
+            <ul className="divide-y divide-border">
+              {rows.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0"><p className="font-medium">{r.name} {!r.active && <Badge tone="warning">Paused</Badge>}</p><p className="text-xs text-muted-foreground">{r.role === 'manager' ? 'Branch manager: can also undo stamps and rewards' : 'Salesperson: adds stamps and gives rewards'}{r.branch ? ` · ${r.branch}` : ''}</p></div>
+                  <Actions><Action icon={Pencil} label="Edit" tone="info" onClick={() => open(r)} /><Action icon={LockKeyhole} label={r.active ? 'Pause this account' : 'Turn this account on'} tone="warning" onClick={() => toggle(r)} /><Action icon={Trash2} label="Remove" tone="danger" onClick={() => remove(r)} /></Actions>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} icon={UserCog} title={edit?.id ? 'Edit staff member' : 'Add staff member'}
+        footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
+        <div className="space-y-4">
+          <Field label="Name" required error={form.errors.name}><Input {...form.input('name')} maxLength={80} /></Field>
+          <Field label="Role" error={form.errors.role}><Segmented id="st-role" value={form.values.role} onChange={(x) => form.set('role', x)} options={[{ value: 'sales', label: 'Salesperson' }, { value: 'manager', label: 'Branch manager' }]} /></Field>
+          <Field label="Branch" error={form.errors.branch} hint={branches.length ? 'Where this person works' : 'Add branches in Settings first to choose one here'}>
+            <Select value={form.values.branch} onChange={(x) => form.set('branch', x)} options={[{ value: '', label: 'No branch' }, ...branches.map((b) => ({ value: b, label: b }))]} />
+          </Field>
+          <Field label={edit?.id ? 'New PIN' : 'PIN'} required={!edit?.id} error={form.errors.pin} hint={edit?.id ? 'Leave empty to keep the current PIN' : '4 to 8 digits, different from everyone else\'s'}>
+            <Input {...form.input('pin')} type="password" inputMode="numeric" maxLength={8} autoComplete="new-password" onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, ''))} />
+          </Field>
+        </div>
       </Dialog>
     </>
   );
@@ -281,9 +407,11 @@ export default function UserStamps() {
     <>
       {header}
       {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
-      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
-      {tab === 'overview' && <Overview d={d} goCustomers={() => setTab('customers')} />}
+      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'analytics', label: 'Analytics', icon: BarChart3 }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
+      {tab === 'overview' && <Overview d={d} goCustomers={() => setTab('customers')} onChanged={load} />}
       {tab === 'customers' && <Customers program={d.program} onChanged={load} />}
+      {tab === 'analytics' && <Analytics />}
+      {tab === 'staff' && <StaffTab program={d.program} />}
       {tab === 'settings' && <ProgramForm program={d.program} onSaved={() => load()} />}
     </>
   );

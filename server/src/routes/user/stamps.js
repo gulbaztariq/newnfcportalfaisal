@@ -18,7 +18,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -31,14 +31,14 @@ r.get('/stamps', wrap(async (req, res) => {
     M.StampEvent.count({ where: { program_id: p.id, type: 'redeem' } }),
     M.StampCustomer.count({ where: { program_id: p.id, created_at: { [Op.gte]: dayjs().subtract(7, 'day').toDate() } } }),
     M.StampCustomer.findAll({ where: { program_id: p.id, stamps: { [Op.gte]: p.stamps_required } }, attributes: ['id'] }),
-    M.StampEvent.findAll({ where: { program_id: p.id, type: { [Op.ne]: 'join' } }, order: [['id', 'DESC']], limit: 12, include: [{ model: M.StampCustomer, as: 'customer', attributes: ['name', 'phone', 'cnic_last4'] }] }),
+    M.StampEvent.findAll({ where: { program_id: p.id, type: { [Op.ne]: 'join' } }, order: [['id', 'DESC']], limit: 15, include: [{ model: M.StampCustomer, as: 'customer', attributes: ['name', 'phone', 'cnic_last4'] }] }),
   ]);
   res.json({
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
     room: await (async () => { const l = await stamps.customerLimit(req.user.id); return { limit: l === Infinity ? null : l, used: customers, full: customers >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
-    recent: recent.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, at: e.created_at, name: e.customer?.name || null, phone: e.customer ? stamps.ident(p, e.customer) : null })),
+    recent: recent.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, staff: e.staff_name, branch: e.branch, reversed: !!e.reversed, at: e.created_at, name: e.customer?.name || null, phone: e.customer ? stamps.ident(p, e.customer) : null })),
   });
 }));
 
@@ -46,7 +46,7 @@ r.put('/stamps', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const b = req.body;
   const p = await programOf(req);
-  validate(b, { name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500' }, { name: 'Business name', reward: 'Reward' });
+  validate(b, { name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500', product: 'max:160', reward_note: 'max:300', expiry_note: 'max:300', refund_note: 'max:300' }, { name: 'Business name', reward: 'Reward', product: 'Qualifying purchase', reward_note: 'Reward details', expiry_note: 'Expiry rule', refund_note: 'Refund rule' });
   const need = parseInt(b.stamps_required, 10); const per = parseInt(b.max_per_visit, 10); const cool = parseInt(b.cooldown_minutes, 10);
   const errors = {};
   if (!(need >= 2 && need <= 30)) errors.stamps_required = 'Stamps needed must be between 2 and 30';
@@ -60,12 +60,22 @@ r.put('/stamps', wrap(async (req, res) => {
   if (!stamps.DESIGNS[design]) errors.design = 'Choose one of the card designs';
   if (!['phone', 'cnic'].includes(mode)) errors.id_mode = 'Choose mobile number or CNIC';
   if (p && mode !== (p.id_mode || 'phone') && await M.StampCustomer.count({ where: { program_id: p.id } })) errors.id_mode = 'The way customers are identified cannot be changed once customers have joined. Remove them first.';
+  let branches;
+  if (b.branches !== undefined) {
+    const list = (Array.isArray(b.branches) ? b.branches : String(b.branches).split('\n')).map((x) => String(x).trim()).filter(Boolean);
+    if (list.length > 10) errors.branches = 'Add at most 10 branches';
+    else if (list.some((x) => x.length > 60)) errors.branches = 'A branch name can be up to 60 characters';
+    else if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) errors.branches = 'Branch names must be different';
+    else branches = list;
+  }
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
     id_mode: mode, design,
     name: String(b.name).trim(), reward: String(b.reward).trim(), stamps_required: need, max_per_visit: per, cooldown_minutes: cool,
     color: b.color || '#e11d48', message: b.message ? String(b.message).trim() : null, terms: b.terms ? String(b.terms).trim() : null,
   };
+  for (const k of ['product', 'reward_note', 'expiry_note', 'refund_note']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
+  if (branches) data.branches = JSON.stringify(branches);
   if (b.status !== undefined) data.status = b.status === true || b.status === 'true' || b.status === 1 || b.status === '1';
   if (b.pin) data.pin_hash = stamps.hashPin(b.pin);
   if (p) {
@@ -100,13 +110,13 @@ r.post('/stamps/customers', wrap(async (req, res) => {
 r.post('/stamps/customers/:id/stamp', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const p = await mustHave(req); const c = await customerOf(req, p);
-  const out = await stamps.addStamps(p, c, req.body.qty, { by: 'owner', note: req.body.note });
+  const out = await stamps.addStamps(p, c, req.body.qty, { by: 'owner', note: req.body.note, staff: { name: 'Owner' } });
   res.json({ message: out.reward_ready ? `Stamp added. ${c.name || 'This customer'} has a reward waiting` : 'Stamp added', data: customerRow(p, await c.reload()) });
 }));
 r.post('/stamps/customers/:id/redeem', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const p = await mustHave(req); const c = await customerOf(req, p);
-  await stamps.redeem(p, c, { by: 'owner', note: req.body.note });
+  await stamps.redeem(p, c, { by: 'owner', note: req.body.note, staff: { name: 'Owner' } });
   res.json({ message: 'Reward redeemed', data: customerRow(p, await c.reload()) });
 }));
 r.post('/stamps/customers/:id/adjust', wrap(async (req, res) => {
@@ -121,6 +131,68 @@ r.delete('/stamps/customers/:id', wrap(async (req, res) => {
   await M.StampEvent.destroy({ where: { customer_id: c.id } });
   await c.destroy();
   res.json({ message: 'Customer removed' });
+}));
+
+/* undo a stamp or a reward (a refunded purchase, a wrong tap); the record keeps both lines */
+r.post('/stamps/events/:id/reverse', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  const p = await mustHave(req);
+  const event = await M.StampEvent.findOne({ where: { id: req.params.id, program_id: p.id } });
+  const c = await stamps.reverseEvent(p, event, { by: 'owner', staff: { name: 'Owner' }, note: req.body.note });
+  res.json({ message: event.type === 'stamp' ? 'Stamp undone' : 'Reward undone', data: customerRow(p, await c.reload()) });
+}));
+r.get('/stamps/customers/:id/history', wrap(async (req, res) => {
+  const p = await mustHave(req); const c = await customerOf(req, p);
+  res.json({ customer: customerRow(p, c), ...(await stamps.history(p, c)) });
+}));
+r.get('/stamps/analytics', wrap(async (req, res) => {
+  const p = await mustHave(req);
+  const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  res.json(await stamps.analytics(p, days));
+}));
+
+/* ---- counter accounts: each person gets their own PIN, role and branch */
+const staffShape = (a) => ({ id: a.id, name: a.name, role: a.role, branch: a.branch || '', active: !!a.active, created_at: a.created_at });
+r.get('/stamps/staff', wrap(async (req, res) => {
+  const p = await mustHave(req);
+  res.json({ data: (await M.StampStaff.findAll({ where: { program_id: p.id }, order: [['id', 'ASC']] })).map(staffShape), branches: stamps.branchesOf(p) });
+}));
+async function staffInput(req, p, existing) {
+  const b = req.body; const errors = {};
+  const name = String(b.name ?? existing?.name ?? '').trim();
+  if (!name) errors.name = 'Enter the staff member\'s name'; else if (name.length > 80) errors.name = 'The name can be up to 80 characters';
+  const role = b.role === undefined ? (existing?.role || 'sales') : String(b.role);
+  if (!['sales', 'manager'].includes(role)) errors.role = 'Choose Salesperson or Branch manager';
+  const branch = b.branch === undefined ? (existing?.branch || '') : String(b.branch || '').trim();
+  if (branch && !stamps.branchesOf(p).includes(branch)) errors.branch = 'Choose one of your branches (add it in Settings first)';
+  if (b.pin) { if (!stamps.validPin(b.pin)) errors.pin = 'The PIN must be 4 to 8 digits'; else if (await stamps.pinTaken(p, b.pin, existing?.id)) errors.pin = 'This PIN is already used by someone else. Choose another.'; }
+  else if (!existing) errors.pin = 'Choose a PIN of 4 to 8 digits';
+  if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
+  return { name, role, branch: branch || null, ...(b.pin ? { pin_hash: stamps.hashPin(b.pin) } : {}) };
+}
+r.post('/stamps/staff', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  const p = await mustHave(req);
+  if (await M.StampStaff.count({ where: { program_id: p.id } }) >= 20) fail(422, 'You can add up to 20 staff accounts');
+  const a = await M.StampStaff.create({ ...(await staffInput(req, p)), program_id: p.id });
+  res.json({ message: 'Staff member added', data: staffShape(a) });
+}));
+r.put('/stamps/staff/:id', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  const p = await mustHave(req);
+  const a = await M.StampStaff.findOne({ where: { id: req.params.id, program_id: p.id } });
+  if (!a) fail(404, 'Staff member not found');
+  const data = await staffInput(req, p, a);
+  if (req.body.active !== undefined) data.active = req.body.active === true || req.body.active === 'true' || req.body.active === 1;
+  await a.update(data);
+  res.json({ message: 'Staff member saved', data: staffShape(a) });
+}));
+r.delete('/stamps/staff/:id', wrap(async (req, res) => {
+  const p = await mustHave(req);
+  const a = await M.StampStaff.findOne({ where: { id: req.params.id, program_id: p.id } });
+  if (!a) fail(404, 'Staff member not found');
+  await a.destroy(); // past stamps keep the name they were given under
+  res.json({ message: 'Staff member removed' });
 }));
 
 r.get('/stamps/export', wrap(async (req, res) => {
