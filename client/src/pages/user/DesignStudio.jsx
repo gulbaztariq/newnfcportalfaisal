@@ -311,8 +311,8 @@ export function LivePreview({ vcardId, design, content, section, keys, rev = 0, 
         </div>
       </div>
       {phone ? (
-        <div className="relative mx-auto w-fit rounded-[3rem] bg-zinc-900 p-3 shadow-[0_30px_80px_-30px_rgba(76,29,149,.55)] ring-1 ring-white/10">
-          <div className="absolute top-5 left-1/2 z-10 h-6 w-24 -translate-x-1/2 rounded-full bg-zinc-900" />
+        <div className="relative mx-auto w-fit rounded-[3rem] bg-zinc-900 p-3 pt-9 shadow-[0_30px_80px_-30px_rgba(76,29,149,.55)] ring-1 ring-white/10">
+          <div className="absolute top-3 left-1/2 z-10 h-4 w-20 -translate-x-1/2 rounded-full bg-zinc-800" />
           <div className={cn('relative w-[310px] overflow-hidden rounded-[2.4rem] bg-white', tall ? 'h-[min(640px,62vh)]' : 'h-[640px]')}>
             {src && <iframe ref={frame} src={src} title="Live preview" onLoad={loaded} className="absolute top-0 left-0 w-[400px] origin-top-left scale-[0.775] border-0" style={{ height: `${100 / 0.775}%` }} />}
           </div>

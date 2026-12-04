@@ -184,6 +184,7 @@ form.enq label{font-size:13px;color:var(--muted)}
 .sticky .main{background:var(--p);color:var(--onp);width:54px}
 /* every card has an "Add to contact" button that stays at the bottom while scrolling; the quick-action docks sit just above it */
 .addbar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(440px,calc(100% - 24px));height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:.01em;text-decoration:none;background:var(--p);color:var(--onp);box-shadow:0 14px 30px -12px var(--p),0 4px 14px rgba(0,0,0,.18);transition:transform .2s}
+.s-qr{scroll-margin-bottom:170px}body:has(.addbar){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .addbar:active{transform:translateX(-50%) scale(.98)}
 .addbar i{font-size:19px}
 .addbar~.sticky{bottom:calc(72px + env(safe-area-inset-bottom))!important}
