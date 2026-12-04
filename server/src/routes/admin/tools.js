@@ -41,7 +41,8 @@ r.put('/translations', wrap(async (req, res) => {
 
 /* -------------------------------------------------------- database upgrade */
 r.post('/settings/db-upgrade', isSuperAdmin, wrap(async (_req, res) => {
-  const added = await require('../../services/dbsync').safeSync();
+  let added;
+  try { added = await require('../../services/dbsync').safeSync(); } catch (e) { console.error('[db-upgrade]', e); return res.status(500).json({ message: `The upgrade stopped: ${String(e.original?.sqlMessage || e.message).slice(0, 200)}` }); }
   settings.clearCache();
   res.json({ message: added.length ? `Database upgraded: ${added.length} new field(s) added` : 'The database is already up to date', added });
 }));

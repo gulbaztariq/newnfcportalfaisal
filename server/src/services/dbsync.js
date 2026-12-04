@@ -15,19 +15,25 @@ const CHANGES = [
 async function safeSync(log = () => {}) {
   const qi = sequelize.getQueryInterface();
   const added = [];
-  await sequelize.sync(); // creates tables that don't exist yet
-  for (const model of Object.values(sequelize.models)) {
-    const table = model.getTableName();
-    const name = typeof table === 'string' ? table : table.tableName;
-    const existing = await qi.describeTable(name);
-    for (const [attr, def] of Object.entries(model.rawAttributes)) {
-      const field = def.field || attr;
-      if (existing[field]) continue;
-      const { type, allowNull, defaultValue } = def;
-      await qi.addColumn(name, field, { type, allowNull: allowNull !== false, defaultValue });
-      added.push(`${name}.${field}`); log(`+ ${name}.${field}`);
+  // columns first: sync() also creates the model's indexes on existing tables, and an index on a column that is not there yet fails
+  const addMissing = async () => {
+    for (const model of Object.values(sequelize.models)) {
+      const table = model.getTableName();
+      const name = typeof table === 'string' ? table : table.tableName;
+      let existing;
+      try { existing = await qi.describeTable(name); } catch { continue; } // the table does not exist yet: sync() creates it whole
+      for (const [attr, def] of Object.entries(model.rawAttributes)) {
+        const field = def.field || attr;
+        if (existing[field]) continue;
+        const { type, allowNull, defaultValue } = def;
+        await qi.addColumn(name, field, { type, allowNull: allowNull !== false, defaultValue });
+        added.push(`${name}.${field}`); log(`+ ${name}.${field}`);
+      }
     }
-  }
+  };
+  await addMissing();
+  await sequelize.sync(); // creates tables (and indexes) that don't exist yet
+  await addMissing();
   for (const [table, field] of CHANGES) {
     const model = Object.values(sequelize.models).find((m) => { const t = m.getTableName(); return (typeof t === 'string' ? t : t.tableName) === table; });
     const attr = Object.values(model.rawAttributes).find((a) => (a.field || a.fieldName) === field);
