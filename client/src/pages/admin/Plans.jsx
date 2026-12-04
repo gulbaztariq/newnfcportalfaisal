@@ -127,7 +127,7 @@ export function PlanForm() {
           </Card>
         </div>
         <Card className="h-fit xl:sticky xl:top-24">
-          <CardHeader title={`Templates (${v.template_ids.length} selected)`} description="Templates available on this plan"
+          <CardHeader title={`Templates (${v.template_ids.length} selected)`} description={Number(v.no_of_vcards) > 0 ? 'Templates available on this plan' : 'Not needed: this plan includes no profiles (for example a stamp-cards-only plan)'}
             actions={<><Button size="xs" variant="outline" onClick={() => form.set('template_ids', lookups.templates.map((t) => t.id))}>All</Button><Button size="xs" variant="ghost" onClick={() => form.set('template_ids', [])}>None</Button></>} />
           <CardBody>
             {form.errors.template_ids && <p className="mb-3 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{form.errors.template_ids}</p>}
