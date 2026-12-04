@@ -76,7 +76,7 @@ export function UserPlans() {
           <div className="bg-grid absolute inset-0 opacity-20" />
           <span className="relative grid size-12 place-items-center rounded-2xl bg-white/15 backdrop-blur"><Crown className="size-6" /></span>
           <div className="relative flex-1"><p className="text-sm text-white/70">Current plan</p><p className="font-display text-2xl font-bold">{cur.plan.name}</p></div>
-          <div className="relative text-right"><p className="text-sm text-white/70">{cur.trial_ends_at ? 'Trial ends' : 'Renews'}</p><p className="font-semibold">{fmtDate(cur.ends_at)}</p></div>
+          <div className="relative text-right"><p className="text-sm text-white/70">{cur.trial_ends_at ? 'Trial ends' : cur.linked ? 'Valid until' : 'Renews'}</p><p className="font-semibold">{cur.ends_at ? fmtDate(cur.ends_at) : 'Never expires'}</p></div>
         </motion.div>
       )}
       {freqs.length > 1 && <div className="mb-8 flex justify-center"><Segmented id="uf" value={freq} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : label(f) }))} /></div>}

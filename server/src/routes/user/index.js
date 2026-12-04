@@ -55,7 +55,7 @@ r.get('/dashboard', wrap(async (req, res) => {
   res.json({
     stats: { vcards: vcards.length, active: vcards.filter((v) => v.status).length, views: vcards.reduce((s, v) => s + v.views, 0), enquiries },
     chart: { labels: days.map((d) => d.format('DD MMM')), data: days.map((d) => views.filter((v) => dayjs(v.created_at).isSame(d, 'day')).length) },
-    devices, recentEnquiries, subscription: await subs.current(req.user.id),
+    devices, recentEnquiries, subscription: await links.userPlan(req.user.id),
     vcards: vcards.map((v) => ({ id: v.id, name: v.name, alias: v.url_alias, live: !!v.status })),
   });
 }));
@@ -673,7 +673,7 @@ r.get('/plans', wrap(async (req, res) => {
   const plans = await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] });
   const s = await settings.publicSettings();
   const gateways = [...payments.NAMES, 'manual_payment'].filter((g) => s[`${g}_enable`] === '1').map((g) => g.replace('_payment', ''));
-  res.json({ data: plans, current: await subs.current(req.user.id), gateways, manual_payment_guide: s.manual_payment_guide, features: M.PLAN_FEATURES });
+  res.json({ data: plans, current: await links.userPlan(req.user.id), gateways, manual_payment_guide: s.manual_payment_guide, features: M.PLAN_FEATURES });
 }));
 
 r.post('/coupon/check', wrap(async (req, res) => {
