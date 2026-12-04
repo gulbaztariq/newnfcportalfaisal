@@ -64,7 +64,7 @@ r.get('/dashboard', wrap(async (req, res) => {
 r.get('/vcards', wrap(async (req, res) => {
   const rows = await M.Vcard.findAll({ where: { user_id: req.user.id }, order: [['id', 'DESC']], include: [{ model: M.Template, attributes: ['id', 'name'] }] });
   const al = await subs.vcardAllowance(req.user.id);
-  res.json({ data: rows.map(hideSecret), app_url: appUrl, allowance: { used: al.used, limit: al.limit, can_create: al.active && al.used < al.limit } });
+  res.json({ data: rows.map(hideSecret), app_url: appUrl, allowance: { used: al.used, limit: al.limit, can_create: al.canCreate } });
 }));
 
 r.get('/vcards/templates', wrap(async (req, res) => {
@@ -493,7 +493,7 @@ r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, re
 
 /* analytics dashboard: every card of this user, or one (?vcard=id) */
 /** what the signed-in owner's plans include (the menu hides the rest) */
-r.get('/features', wrap(async (req, res) => res.json({ data: await featuresOf(req) })));
+r.get('/features', wrap(async (req, res) => { const al = await subs.vcardAllowance(req.user.id); res.json({ data: await featuresOf(req), allowance: { used: al.used, limit: al.limit, can_create: al.canCreate } }); }));
 r.get('/analytics', wrap(async (req, res) => {
   await requireFeature(req, 'analytics', 'Analytics');
   const mine = await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id', 'name', 'url_alias', 'status'], order: [['id', 'ASC']], raw: true });

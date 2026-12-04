@@ -72,15 +72,18 @@ async function vcardAllowance(userId) {
   const active = !!sub && new Date(sub.ends_at) >= new Date();
   const M = require('../models'); const { Op } = require('sequelize');
   const linked = (await M.ShortLink.findAll({ where: { user_id: userId, kind: 'vcard', plan_id: { [Op.ne]: null }, vcard_id: { [Op.ne]: null } }, attributes: ['vcard_id'], raw: true })).map((l) => l.vcard_id);
-  const used = await Vcard.count({ where: { user_id: userId, ...(linked.length ? { id: { [Op.notIn]: linked } } : {}) } });
-  const limit = active ? Number(sub.plan.no_of_vcards) : 0;
-  return { sub, active, used, limit, left: Math.max(0, limit - used) };
+  const all = await Vcard.count({ where: { user_id: userId } });
+  const own = await Vcard.count({ where: { user_id: userId, ...(linked.length ? { id: { [Op.notIn]: linked } } : {}) } });
+  const ownLimit = active ? Number(sub.plan.no_of_vcards) : 0;
+  // each card that came with an activated link has its own place; the plan's places are for cards the user makes
+  const limit = ownLimit + linked.length;
+  return { sub, active, linkedCount: linked.length, used: all, limit, left: Math.max(0, ownLimit - own), canCreate: active && own < ownLimit };
 }
 
 async function canCreateVcard(userId) {
   const a = await vcardAllowance(userId);
-  if (!a.active) return { ok: false, reason: 'You do not have an active subscription plan' };
-  if (a.used >= a.limit) return { ok: false, reason: `Your plan allows ${a.limit} profile${a.limit === 1 ? '' : 's'}. Upgrade your plan to create more.` };
+  if (!a.active) return { ok: false, reason: a.linkedCount ? 'Your profile comes with your card plan. To add more profiles, choose a plan on Plans & billing.' : 'You do not have an active subscription plan. Choose a plan on Plans & billing.' };
+  if (!a.canCreate) return { ok: false, reason: `Your plan allows ${a.limit} profile${a.limit === 1 ? '' : 's'}. Upgrade your plan to create more.` };
   return { ok: true, sub: a.sub };
 }
 
