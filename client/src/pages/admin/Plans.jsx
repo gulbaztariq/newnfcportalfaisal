@@ -98,8 +98,8 @@ export function PlanForm() {
           <Card>
             <CardHeader icon={Package} title="Plan details" />
             <CardBody className="grid gap-4 sm:grid-cols-2">
-              <Field label="Plan type" error={form.errors.kind} className="sm:col-span-2" hint={loyalty ? 'Loyalty plans are sold separately from business card plans and can be held together with one.' : undefined}>
-                <Segmented id="kind" value={v.kind} onChange={(x) => !id && form.set('kind', x)} options={[{ value: 'cards', label: 'Business cards' }, { value: 'loyalty', label: 'Loyalty (stamp cards)' }]} />
+              <Field label="Plan type" error={form.errors.kind} className="sm:col-span-2" hint={loyalty ? 'Loyalty plans are sold separately from business card plans and can be held together with one. The type can be changed only while the plan has no subscribers.' : undefined}>
+                <Segmented id="kind" value={v.kind} onChange={(x) => form.set('kind', x)} options={[{ value: 'cards', label: 'Business cards' }, { value: 'loyalty', label: 'Loyalty (stamp cards)' }]} />
               </Field>
               <Field label="Plan name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} placeholder={loyalty ? 'e.g. Loyalty Starter (100 customers)' : 'e.g. Professional'} /></Field>
               <Field label="Billing" className="sm:col-span-2" error={form.errors.frequency}>
