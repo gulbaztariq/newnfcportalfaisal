@@ -10,7 +10,12 @@ const stamps = require('../../services/stamps');
 const { appUrl } = require('../../config');
 
 const r = express.Router();
-const programOf = (req) => M.StampProgram.findOne({ where: { user_id: req.user.id } });
+/* an account can run several campaigns: the one meant is named by the X-Campaign header or ?campaign=, else the oldest */
+async function programOf(req) {
+  const id = parseInt(req.get('x-campaign') || req.query.campaign, 10);
+  if (id) { const p = await M.StampProgram.findOne({ where: { id, user_id: req.user.id } }); if (!p) fail(404, 'Campaign not found'); return p; }
+  return M.StampProgram.findOne({ where: { user_id: req.user.id }, order: [['id', 'ASC']] });
+}
 async function mustHave(req) { const p = await programOf(req); if (!p) fail(404, 'Set up your stamp card first'); return p; }
 async function customerOf(req, program) {
   const c = await M.StampCustomer.findOne({ where: { id: req.params.id, program_id: program.id } });
@@ -24,7 +29,9 @@ const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.p
 r.get('/stamps', wrap(async (req, res) => {
   const f = await featuresOf(req);
   const p = await programOf(req);
-  if (!p) return res.json({ enabled: !!f.stamp_cards, program: null });
+  const campaignLimit = await stamps.campaignLimit(req.user.id);
+  if (!p) return res.json({ enabled: !!f.stamp_cards, program: null, campaigns: [], campaign_limit: campaignLimit === Infinity ? null : campaignLimit });
+  const campaigns = (await M.StampProgram.findAll({ where: { user_id: req.user.id }, order: [['id', 'ASC']] })).map((c) => ({ id: c.id, name: c.name, slug: c.slug, status: !!c.status }));
   const [customers, stampsTotal, redeemed, week, ready, recent] = await Promise.all([
     M.StampCustomer.count({ where: { program_id: p.id } }),
     M.StampEvent.sum('qty', { where: { program_id: p.id, type: 'stamp' } }),
@@ -36,16 +43,21 @@ r.get('/stamps', wrap(async (req, res) => {
   res.json({
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
-    room: await (async () => { const l = await stamps.customerLimit(req.user.id); return { limit: l === Infinity ? null : l, used: customers, full: customers >= l }; })(),
+    campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit,
+    room: await (async () => { const l = await stamps.customerLimit(req.user.id); const used = await stamps.customersOf(req.user.id); return { limit: l === Infinity ? null : l, used, full: used >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
     recent: recent.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, staff: e.staff_name, branch: e.branch, reversed: !!e.reversed, at: e.created_at, name: e.customer?.name || null, phone: e.customer ? stamps.ident(p, e.customer) : null })),
   });
 }));
 
-r.put('/stamps', wrap(async (req, res) => {
+async function saveProgram(req, res, { create = false } = {}) {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const b = req.body;
-  const p = await programOf(req);
+  const p = create ? null : await programOf(req);
+  if (!p) { // a new campaign: the plan says how many are allowed
+    const limit = await stamps.campaignLimit(req.user.id);
+    if (limit !== Infinity && await M.StampProgram.count({ where: { user_id: req.user.id } }) >= limit) fail(422, `Your plan allows ${limit} campaign${limit === 1 ? '' : 's'}. Upgrade your loyalty plan to run more.`);
+  }
   validate(b, { name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500', product: 'max:160', reward_note: 'max:300', expiry_note: 'max:300', refund_note: 'max:300', address: 'max:200', hours: 'max:200', offers: 'max:500', winback_text: 'max:300' }, { name: 'Business name', reward: 'Reward', product: 'Qualifying purchase', reward_note: 'Reward details', expiry_note: 'Expiry rule', refund_note: 'Refund rule' });
   const need = parseInt(b.stamps_required, 10); const per = parseInt(b.max_per_visit, 10); const cool = parseInt(b.cooldown_minutes, 10);
   const errors = {};
@@ -95,6 +107,14 @@ r.put('/stamps', wrap(async (req, res) => {
   }
   const created = await M.StampProgram.create({ ...data, user_id: req.user.id, slug: await stamps.uniqueSlug(b.slug || b.name) });
   res.json({ message: 'Your stamp card is ready', program: shape(created) });
+}
+r.put('/stamps', wrap((req, res) => saveProgram(req, res)));
+r.post('/stamps/campaigns', wrap((req, res) => saveProgram(req, res, { create: true })));
+r.delete('/stamps/campaigns/:id', wrap(async (req, res) => {
+  const p = await M.StampProgram.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  if (!p) fail(404, 'Campaign not found');
+  await stamps.destroyCampaign(p);
+  res.json({ message: 'Campaign deleted' });
 }));
 
 r.get('/stamps/customers', wrap(async (req, res) => {

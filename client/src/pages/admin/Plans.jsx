@@ -76,10 +76,10 @@ export function PlanForm() {
   const [lookups, setLookups] = useState(null);
   const [saving, setSaving] = useState(false);
   const [qs] = useSearchParams();
-  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', max_customers: 100, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
+  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', max_customers: 100, max_campaigns: 1, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
   useEffect(() => {
     api.get('/admin/lookups').then(({ data }) => setLookups(data));
-    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) }));
+    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) }));
   }, [id]); // eslint-disable-line
   if (!lookups) return <Skeleton className="h-[600px] rounded-3xl" />;
   const v = form.values;
@@ -114,6 +114,7 @@ export function PlanForm() {
               <Field label="Trial days" hint="0 = no trial"><Input {...form.input('trial_days')} type="number" min="0" /></Field>
               {!loyalty && <>
               <Field label="Storage limit (MB)"><Input {...form.input('storage_limit')} type="number" min="1" /></Field>
+              {loyalty && <Field label="Campaigns allowed" error={form.errors.max_campaigns} hint="Stamp card campaigns the owner can run at once, each with its own link, customers and staff. 0 = no limit. The customer limit above is shared by all of them."><Input {...form.input('max_campaigns')} type="number" min="0" /></Field>}
               <Field label="Custom duration (days)" hint="Optional, overrides the billing period (e.g. 730 = 2 years)"><Input {...form.input('custom_duration_days')} type="number" min="1" placeholder="-" /></Field>
               <Field label="Monthly profile visitors" hint="0 = unlimited"><Input {...form.input('no_of_visitors')} type="number" min="0" /></Field>
               <Field label="WhatsApp stores" hint="Needs the WhatsApp store feature"><Input {...form.input('no_of_whatsapp_stores')} type="number" min="0" /></Field>

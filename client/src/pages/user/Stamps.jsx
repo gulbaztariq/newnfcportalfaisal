@@ -31,7 +31,7 @@ const eventText = (e) => ({
 }[e.type] || `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`);
 
 /* ------------------------------------------------------------ settings / setup form */
-function ProgramForm({ program, onSaved }) {
+function ProgramForm({ program, onSaved, create = false, onCancel }) {
   const editing = !!program;
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
@@ -42,7 +42,7 @@ function ProgramForm({ program, onSaved }) {
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500' }, { name: 'Business name', reward: 'Reward' })) return;
     setSaving(true);
-    try { const data = await run(api.put('/user/stamps', { ...v, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
+    try { const data = await run((create ? api.post : api.put)(create ? '/user/stamps/campaigns' : '/user/stamps', { ...v, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
   };
   const num = (k) => ({ ...form.input(k), type: 'number', inputMode: 'numeric', onChange: (e) => form.set(k, e.target.value) });
   return (
@@ -124,7 +124,7 @@ function ProgramForm({ program, onSaved }) {
             {editing && <div className="sm:col-span-2"><SwitchRow id="sp-status" title="Stamp card is active" description="Turn off to pause it: the customer link shows 'not available'" checked={!!v.status} onChange={(x) => form.set('status', x)} /></div>}
           </CardBody>
         </Card>
-        <div className="flex justify-end"><Button onClick={save} loading={saving}>{editing ? 'Save changes' : 'Create my stamp card'}</Button></div>
+        <div className="flex justify-end gap-2">{onCancel && <Button variant="outline" onClick={onCancel}>Cancel</Button>}<Button onClick={save} loading={saving}>{editing ? 'Save changes' : create ? 'Create campaign' : 'Create my stamp card'}</Button></div>
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
         <p className="mb-2 text-sm font-medium text-muted-foreground">Preview</p>
@@ -260,7 +260,7 @@ function Customers({ program, onChanged }) {
       <TableCard title="Customers" list={list} toolbar={<>
         <FilterSelect value={list.params.filter} onChange={(f) => list.set({ filter: f })} placeholder="All customers" options={[{ value: 'ready', label: 'Reward ready' }]} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder={cnic ? 'Name, e-mail or last 4 of CNIC' : 'Name or number'} />
-        <a href="/api/user/stamps/export" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" />Export</a>
+        <a href={`/api/user/stamps/export?campaign=${program.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" />Export</a>
         <Button size="sm" onClick={() => setAdding(true)}><Plus />Add customer</Button>
       </>}>
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Users} title="No customers yet" description="Customers appear when they scan your QR code and join, or when staff stamp a new number." />} columns={[
@@ -418,8 +418,20 @@ function StaffTab({ program }) {
 export default function UserStamps() {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState('overview');
-  const load = () => api.get('/user/stamps').then(({ data }) => setD(data)).catch((e) => toast.error(e.message));
-  useEffect(() => { load(); }, []);
+  const [cid, setCid] = useState(null);
+  const [creating, setCreating] = useState(false);
+  /* every stamp request names the campaign being looked at (the server reads X-Campaign); the header is dropped when leaving the page */
+  const load = (id = cid) => {
+    if (id) api.defaults.headers.common['X-Campaign'] = String(id); else delete api.defaults.headers.common['X-Campaign'];
+    return api.get('/user/stamps').then(({ data }) => { setD(data); setCid(data.program ? data.program.id : null); }).catch((e) => toast.error(e.message));
+  };
+  useEffect(() => { load(null); return () => { delete api.defaults.headers.common['X-Campaign']; }; }, []); // eslint-disable-line
+  const switchTo = (id) => { if (id === cid) return; setCreating(false); setTab('overview'); setD(null); load(id); };
+  const removeCampaign = async () => {
+    if (!(await confirm({ title: `Delete the campaign "${d.program.name}"?`, description: 'Its customers, stamps, staff accounts and feedback are deleted for good, and its QR code and link stop working. This cannot be undone.' }))) return;
+    await run(api.del(`/user/stamps/campaigns/${d.program.id}`)).catch(() => null);
+    setTab('overview'); setD(null); load(null);
+  };
   const header = <PageHeader title="Stamp cards" description="A digital loyalty card for your restaurant or shop. Customers collect stamps and earn a reward, with no app to install." />;
   if (!d) return <>{header}<div className="grid gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div></>;
   if (!d.program && !d.enabled) {
@@ -429,17 +441,37 @@ export default function UserStamps() {
       </>
     );
   }
-  if (!d.program) return <>{header}<ProgramForm program={null} onSaved={() => load()} /></>;
+  if (!d.program) return <>{header}<ProgramForm program={null} onSaved={() => load(null)} /></>;
+  const camps = d.campaigns || [];
+  const canAdd = d.campaign_limit === null || camps.length < d.campaign_limit;
+  const switcher = (
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      {camps.length > 1 && camps.map((c) => (
+        <button key={c.id} type="button" aria-pressed={c.id === d.program.id && !creating} onClick={() => switchTo(c.id)}
+          className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition ${c.id === d.program.id && !creating ? 'border-primary bg-primary-soft text-primary' : 'border-border hover:bg-muted'}`}>
+          <Stamp className="size-3.5" />{c.name}{!c.status && <span className="text-xs text-muted-foreground">(paused)</span>}
+        </button>
+      ))}
+      {canAdd
+        ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />New campaign</Button>
+        : <span className="text-xs text-muted-foreground">Your plan allows {d.campaign_limit} campaign{d.campaign_limit === 1 ? '' : 's'}. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade</Link> to run more.</span>}
+    </div>
+  );
+  if (creating) return <>{header}{switcher}<ProgramForm key="new" create program={null} onCancel={() => setCreating(false)} onSaved={(data) => { setCreating(false); setD(null); load(data?.program?.id ?? null); }} /></>;
   return (
     <>
       {header}
       {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
+      {switcher}
       <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'analytics', label: 'Analytics', icon: BarChart3 }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
-      {tab === 'overview' && <Overview d={d} goCustomers={() => setTab('customers')} onChanged={load} />}
-      {tab === 'customers' && <Customers program={d.program} onChanged={load} />}
-      {tab === 'analytics' && <Analytics />}
-      {tab === 'staff' && <StaffTab program={d.program} />}
-      {tab === 'settings' && <ProgramForm program={d.program} onSaved={() => load()} />}
+      {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
+      {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
+      {tab === 'analytics' && <Analytics key={cid} />}
+      {tab === 'staff' && <StaffTab key={cid} program={d.program} />}
+      {tab === 'settings' && <>
+        <ProgramForm key={cid} program={d.program} onSaved={() => load()} />
+        <Card className="mt-6"><CardHeader icon={Trash2} title="Delete this campaign" description="Removes its customers, stamps, staff accounts and feedback, and its QR code and link stop working." actions={<Button variant="outline" onClick={removeCampaign}>Delete campaign</Button>} /></Card>
+      </>}
     </>
   );
 }
