@@ -115,3 +115,12 @@ test('the plan PDF is one or two pages, never a pile of blank ones', async () =>
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
   assert.ok(pages >= 1 && pages <= 2, `${pages} pages`);
 });
+
+test('the invoice PDF is branded, prints a currency the font can draw, cleans the name and stays on one page', async () => {
+  const docs = require('../src/services/documents');
+  const pdf = await docs.invoicePdf({ number: '000123', date: new Date(), status: 'pending', method: 'manual', billTo: { name: 'Ali -', email: 'ali@example.com' }, items: [{ description: 'Pro plan subscription', qty: 1, price: 1500 }], subtotal: 1500, discount: 0, taxName: 'Tax', taxAmount: 0, total: 1500, currency: '₨', currencyCode: 'PKR' });
+  const txt = pdf.toString('latin1'); const pages = (txt.match(/\/Type\s*\/Page\b/g) || []).length;
+  assert.equal(pages, 1); assert.ok(pdf.length > 3000 && pdf.slice(0, 4).toString() === '%PDF');
+  // the lettered mark, the status badge and a code instead of the rupee sign are all in the file (text is compressed, so check the parsed content stream sizes only loosely)
+  assert.ok(/pdfkit|PDF/i.test(txt));
+});

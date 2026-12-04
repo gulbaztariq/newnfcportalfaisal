@@ -18,9 +18,9 @@ function transactionInvoice(t) {
   const subtotal = total - tax + discount;
   return {
     number: String(t.id).padStart(6, '0'), date: t.created_at, status: t.status, method: t.type,
-    billTo: { name: t.user ? `${t.user.first_name} ${t.user.last_name}` : '', email: t.user?.email },
+    billTo: { name: t.user ? [t.user.first_name, t.user.last_name && t.user.last_name !== '-' ? t.user.last_name : ''].filter(Boolean).join(' ') : '', email: t.user?.email },
     items: [{ description: plan ? `${plan.name} plan subscription` : t.purpose === 'nfc_order' ? 'NFC card order' : 'Payment', qty: 1, price: subtotal }],
-    subtotal, discount, taxName: plan?.tax_name, taxAmount: tax, total, currency: plan?.currency?.currency_icon || '$',
+    subtotal, discount, taxName: plan?.tax_name, taxAmount: tax, total, currency: plan?.currency?.currency_icon || '$', currencyCode: plan?.currency?.currency_code,
   };
 }
 
