@@ -71,7 +71,7 @@ async function planPdf(plan, featureLabels) {
     doc.fontSize(30).font('Helvetica-Bold').fillColor('#6d5dfc').text(`${cur}${Number(plan.price).toFixed(2)}`, 48, 140);
     doc.fontSize(11).font('Helvetica').fillColor('#8b8ba7').text(plan.custom_duration_days ? `for ${plan.custom_duration_days} days` : plan.frequency === 'unlimited' ? 'lifetime' : `per ${plan.frequency === 'yearly' ? 'year' : 'month'}`, 48, 178);
     let y = 215;
-    const line = (t, on = true) => { doc.fillColor(on ? '#16a34a' : '#c4c4d4').font('Helvetica-Bold').text(on ? '+' : '-', 48, y).fillColor(on ? '#27273a' : '#a0a0b8').font('Helvetica').text(t, 66, y); y += 20; };
+    const line = (t, on = true) => { if (y > 770) { doc.addPage(); y = 56; } /* a long list continues on a new page instead of running off the sheet */ doc.fillColor(on ? '#16a34a' : '#c4c4d4').font('Helvetica-Bold').text(on ? '+' : '-', 48, y).fillColor(on ? '#27273a' : '#a0a0b8').font('Helvetica').text(t, 66, y); y += 20; };
     line(`${plan.no_of_vcards} profiles`); line(`${plan.trial_days || 0} trial days`); line(`${plan.storage_limit} MB storage`);
     line(plan.no_of_visitors ? `${plan.no_of_visitors} card visits per period` : 'Unlimited card visits');
     if (Number(plan.tax_rate) > 0) line(`${plan.tax_name || 'Tax'} ${Number(plan.tax_rate)}% applies`);
