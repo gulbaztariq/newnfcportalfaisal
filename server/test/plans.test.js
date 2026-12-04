@@ -124,3 +124,23 @@ test('the invoice PDF is branded, prints a currency the font can draw, cleans th
   // the lettered mark, the status badge and a code instead of the rupee sign are all in the file (text is compressed, so check the parsed content stream sizes only loosely)
   assert.ok(/pdfkit|PDF/i.test(txt));
 });
+
+test('the profile allowance follows the plan: one profile means no second one, and link-plan cards do not use the places', async () => {
+  const u = await makeUser(); const p = await plan({ no_of_vcards: 1 }); await subs.activate(u.id, p);
+  const tpl = await M.Template.create({ name: `lim ${++seq}`, slug: `lim-${seq}`, status: true });
+  let a = await subs.vcardAllowance(u.id); assert.equal(a.limit, 1); assert.equal(a.left, 1);
+  const card = await M.Vcard.create({ user_id: u.id, name: 'One', url_alias: `lim-${seq}`, template_id: tpl.id, status: true });
+  assert.equal((await subs.canCreateVcard(u.id)).ok, false);
+  // a card that came with an activated link plan does not use the place of the own plan
+  const lp = await plan({ no_of_vcards: 1 });
+  await M.ShortLink.create({ code: `lim${seq}`, kind: 'vcard', user_id: u.id, vcard_id: card.id, plan_id: lp.id, claimed_at: new Date(), status: true });
+  assert.equal((await subs.canCreateVcard(u.id)).ok, true);
+  const none = await makeUser(); assert.equal((await subs.canCreateVcard(none.id)).ok, false);
+});
+
+test('a card font is shown only when the plan has custom fonts', () => {
+  const { restrictCard } = require('../src/services/cardfeatures');
+  assert.equal(restrictCard({ theme: { font: 'Lobster', primary: '#fff' } }, {}).theme.font, undefined);
+  assert.equal(restrictCard({ theme: { font: 'Lobster', primary: '#fff' } }, {}).theme.primary, '#fff');
+  assert.equal(restrictCard({ theme: { font: 'Lobster' } }, { custom_fonts: true }).theme.font, 'Lobster');
+});

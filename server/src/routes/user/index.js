@@ -63,7 +63,8 @@ r.get('/dashboard', wrap(async (req, res) => {
 /* ================================================================= vcards */
 r.get('/vcards', wrap(async (req, res) => {
   const rows = await M.Vcard.findAll({ where: { user_id: req.user.id }, order: [['id', 'DESC']], include: [{ model: M.Template, attributes: ['id', 'name'] }] });
-  res.json({ data: rows.map(hideSecret), app_url: appUrl });
+  const al = await subs.vcardAllowance(req.user.id);
+  res.json({ data: rows.map(hideSecret), app_url: appUrl, allowance: { used: al.used, limit: al.limit, can_create: al.active && al.used < al.limit } });
 }));
 
 r.get('/vcards/templates', wrap(async (req, res) => {

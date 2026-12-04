@@ -14,10 +14,10 @@ import TemplateGallery from './TemplateGallery';
 import CopyToCards from './CopyToCards';
 
 export function VcardList() {
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(null); const [allow, setAllow] = useState(null);
   const { settings, user } = useAuth();
   const cardsLocked = user?.locked_fields?.includes('manage_cards'); // the organisation manages this user's cards
-  const load = () => api.get('/user/vcards').then(({ data }) => setRows(data.data));
+  const load = () => api.get('/user/vcards').then(({ data }) => (setRows(data.data), setAllow(data.allowance)));
   useEffect(() => { load(); }, []);
   const url = (v) => `${settings.app_url}/${v.url_alias}`;
   const copy = async (v) => { try { await navigator.clipboard.writeText(url(v)); toast.success('Link copied to clipboard'); } catch { toast.info(url(v)); } };
@@ -28,10 +28,10 @@ export function VcardList() {
   return (
     <>
       <PageHeader title="My Profiles" description="Your digital business cards. Click one to edit it.">
-        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : <ButtonLink as={Link} to="/user/profiles/create"><Plus />New Profile</ButtonLink>}
+        {cardsLocked ? <Badge tone="warning"><Lock className="size-3" />Cards managed by your organisation</Badge> : allow && !allow.can_create ? <div className="flex items-center gap-2"><Badge tone="warning"><Lock className="size-3" />Plan limit reached ({allow.used}/{allow.limit})</Badge><ButtonLink as={Link} to="/user/plans" variant="outline">Upgrade plan</ButtonLink></div> : <ButtonLink as={Link} to="/user/profiles/create"><Plus />New Profile</ButtonLink>}
       </PageHeader>
       {!rows ? <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[420px] rounded-3xl" />)}</div> : !rows.length ? (
-        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && <ButtonLink as={Link} to="/user/profiles/create" size="lg"><Plus />Create Profile</ButtonLink>} /></Card>
+        <Card><EmptyState icon={IdCard} title="Create your first digital card" description="Pick a template, add your details and start sharing in minutes." action={!cardsLocked && !(allow && !allow.can_create) && <ButtonLink as={Link} to="/user/profiles/create" size="lg"><Plus />Create Profile</ButtonLink>} /></Card>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((v, i) => (

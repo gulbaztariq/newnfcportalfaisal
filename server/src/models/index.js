@@ -127,7 +127,7 @@ const Template = sequelize.define('template', {
 /* --------------------------------------------------------------- plans */
 const PLAN_FEATURES = [
   'products_services', 'testimonials', 'hide_branding', 'enquiry_form', 'social_links', 'custom_links',
-  'password', 'custom_css', 'custom_js', 'custom_fonts', 'gallery', 'analytics', 'seo', 'blog',
+  'password', 'custom_css', 'custom_fonts', 'gallery', 'analytics', 'seo', 'blog',
   'affiliation', 'custom_qrcode', 'iframes', 'allow_custom_domain', 'nfc_cards',
   'products', 'appointments', 'instagram_embed', 'linkedin_embed', 'payment_links', 'pwa', 'virtual_background',
   'custom_pages', 'newsletter', 'business_directory', 'whatsapp_store', 'ai_tools', 'organisation',
