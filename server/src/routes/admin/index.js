@@ -139,7 +139,7 @@ r.get('/vcards', wrap(async (req, res) => {
 /* a super admin or staff member creates a card and assigns it to a user: one person can own several cards under one e-mail (e.g. 5 ordered NFC cards).
    The card link is generated; the owner's plan limit is not applied because the admin is explicitly assigning it. */
 r.post('/vcards', wrap(async (req, res) => {
-  validate(req.body, { user_id: 'required' });
+  validate(req.body, { user_id: 'required', name: 'max:120' }, { name: 'Profile name' });
   const user = await M.User.findOne({ where: { id: req.body.user_id, role: 'user' } });
   if (!user) fail(422, 'Validation failed', { user_id: 'User not found' });
   const s = await settings.all();
@@ -348,8 +348,17 @@ r.patch('/withdrawals/:id', wrap(async (req, res) => {
 
 /* ============================================================ masters */
 r.use('/currencies', crud(M.Currency, { fields: ['currency_name', 'currency_icon', 'currency_code'], rules: { currency_name: 'required|max:100', currency_icon: 'required|max:10', currency_code: 'required|max:10' }, search: ['currency_name', 'currency_code'], order: [['currency_name', 'ASC']],
+  beforeSave: (data) => {
+    if (data.currency_code !== undefined) { data.currency_code = String(data.currency_code || '').trim().toUpperCase(); if (!/^[A-Z]{3}$/.test(data.currency_code)) fail(422, 'Validation failed', { currency_code: 'ISO code must be exactly 3 letters, like PKR' }); }
+    return data;
+  },
   canDelete: async (row) => ((await M.Plan.count({ where: { currency_id: row.id } })) ? 'This currency is used by a plan' : null) }));
-r.use('/countries', crud(M.Country, { fields: ['name', 'short_code', 'phone_code'], rules: { name: 'required|max:120', short_code: 'required|max:5' }, search: ['name', 'short_code'], order: [['name', 'ASC']] }));
+r.use('/countries', crud(M.Country, { fields: ['name', 'short_code', 'phone_code'], rules: { name: 'required|max:120', short_code: 'required|max:5' }, search: ['name', 'short_code'], order: [['name', 'ASC']],
+  beforeSave: (data) => {
+    if (data.short_code !== undefined) { data.short_code = String(data.short_code || '').trim().toUpperCase(); if (!/^[A-Z]{2,3}$/.test(data.short_code)) fail(422, 'Validation failed', { short_code: 'Short code must be 2 or 3 letters, like PK' }); }
+    if (data.phone_code !== undefined && data.phone_code !== null && data.phone_code !== '') { data.phone_code = String(data.phone_code).trim().replace(/^\+/, ''); if (!/^\d{1,4}$/.test(data.phone_code)) fail(422, 'Validation failed', { phone_code: 'Phone code must be digits only, like 92' }); }
+    return data;
+  } }));
 r.use('/states', crud(M.State, { fields: ['name', 'country_id'], rules: { name: 'required|max:120', country_id: 'required' }, search: ['name'], filters: ['country_id'], include: [M.Country], order: [['name', 'ASC']] }));
 r.use('/cities', crud(M.City, { fields: ['name', 'state_id'], rules: { name: 'required|max:120', state_id: 'required' }, search: ['name'], filters: ['state_id'], include: [{ model: M.State, include: [M.Country] }], order: [['name', 'ASC']] }));
 r.use('/languages', crud(M.Language, { fields: ['name', 'iso_code', 'status'], booleans: ['status'], rules: { name: 'required|max:60', iso_code: 'required|max:10' }, search: ['name', 'iso_code'], order: [['name', 'ASC']],
@@ -363,7 +372,7 @@ r.use('/languages', crud(M.Language, { fields: ['name', 'iso_code', 'status'], b
   canDelete: async (row) => (row.is_default ? 'The default language cannot be deleted' : null) }));
 r.use('/coupon-codes', crud(M.CouponCode, {
   fields: ['coupon_name', 'type', 'discount', 'expire_at', 'coupon_limit', 'status'], booleans: ['status'], search: ['coupon_name'],
-  rules: { coupon_name: 'required|max:60', type: 'required|in:percentage,fixed', discount: 'required|numeric|minv:0', coupon_limit: 'integer|minv:0' },
+  labels: { coupon_name: 'Coupon code' }, rules: { coupon_name: 'required|max:60', type: 'required|in:percentage,fixed', discount: 'required|numeric|minv:0', coupon_limit: 'integer|minv:0' },
   beforeSave: (data, _req, row) => {
     data.coupon_name = String(data.coupon_name || row?.coupon_name).toUpperCase().replace(/\s+/g, '');
     if (data.type === 'percentage' && Number(data.discount) > 100) fail(422, 'Validation failed', { discount: 'Percentage cannot exceed 100' });
@@ -377,7 +386,7 @@ r.use('/coupon-codes', crud(M.CouponCode, {
 r.use('/features', crud(M.Feature, { fields: ['title', 'description'], files: ['image'], folder: 'cms', rules: { title: 'required|max:150', description: 'required' }, order: [['id', 'ASC']] }));
 r.use('/about-us', crud(M.AboutUs, { fields: ['title', 'description'], files: ['image'], folder: 'cms', rules: { title: 'required|max:150', description: 'required' }, order: [['id', 'ASC']] }));
 r.use('/front-testimonials', crud(M.FrontTestimonial, { fields: ['name', 'designation', 'description'], files: ['image'], folder: 'cms', rules: { name: 'required|max:120', description: 'required' }, search: ['name'] }));
-r.use('/front-faqs', crud(M.FrontFaq, { fields: ['title', 'description'], rules: { title: 'required|max:255', description: 'required' }, search: ['title'] }));
+r.use('/front-faqs', crud(M.FrontFaq, { fields: ['title', 'description'], rules: { title: 'required|max:150', description: 'required' }, labels: { title: 'Question', description: 'Answer' }, search: ['title'] }));
 r.use('/enquiries', crud(M.Enquiry, { fields: [], search: ['name', 'email', 'subject'] }));
 r.use('/email-subscribers', crud(M.EmailSubscription, { fields: [], search: ['email'] }));
 

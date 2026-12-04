@@ -1,3 +1,4 @@
+import { useAuth } from '@/lib/auth';
 import { Coins, Globe2, Map as MapIcon, Building2, Languages as LangIcon, TicketPercent, Sparkles, Info, Quote, HelpCircle, Inbox, MailCheck, CreditCard } from 'lucide-react';
 import { useState } from 'react';
 import api from '@/lib/api';
@@ -18,14 +19,17 @@ const Detail = ({ rows }) => (
   </dl>
 );
 
-export const Currencies = () => (
+export const Currencies = () => {
+  const { settings } = useAuth();
+  return (
   <CrudPage title="Currencies" description="Currencies available for subscription plans." endpoint="/admin/currencies" singular="Currency" icon={Coins}
     columns={[
       { key: 'currency_name', label: 'Currency', render: (r) => <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-xl bg-primary-soft font-semibold text-primary">{r.currency_icon}</span><span className="font-medium">{r.currency_name}</span></div> },
-      { key: 'currency_code', label: 'Code', render: (r) => <Badge tone="outline">{r.currency_code}</Badge> },
+      { key: 'currency_code', label: 'Code', render: (r) => <span className="inline-flex items-center gap-2"><Badge tone="outline">{r.currency_code}</Badge>{settings?.default_currency_id && String(r.id) === String(settings.default_currency_id) && <Badge tone="primary">Default</Badge>}</span> },
     ]}
     fields={[{ name: 'currency_name', label: 'Currency name', required: true }, { name: 'currency_icon', label: 'Symbol', half: true, required: true }, { name: 'currency_code', label: 'ISO code', half: true, required: true }]} />
-);
+  );
+};
 
 export const Countries = () => (
   <CrudPage title="Countries" endpoint="/admin/countries" singular="Country" icon={Globe2}

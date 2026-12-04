@@ -85,7 +85,7 @@ export const adminMenu = (user) => filterMenu([
         label: 'Settings', icon: Settings, perm: 'settings', children: [
           { label: 'General', to: '/admin/settings/general' }, { label: 'Payment Gateways', to: '/admin/settings/payment' },
           { label: 'Shop & delivery', to: '/admin/settings/shop' }, { label: 'Courier (Leopards)', to: '/admin/settings/courier' },
-          { label: 'WhatsApp & SMS', to: '/admin/settings/messaging' }, { label: 'Invoices', to: '/admin/settings/invoices' },
+          { label: 'WhatsApp & SMS', to: '/admin/settings/messaging' }, { label: 'Invoice settings', to: '/admin/settings/invoices' },
           { label: 'Terms & Privacy', to: '/admin/settings/terms' }, { label: 'SEO & Google', to: '/admin/settings/google' },
           { label: 'Mail & Templates', to: '/admin/settings/mail' }, { label: 'Security & Integrations', to: '/admin/settings/integrations' },
         ],

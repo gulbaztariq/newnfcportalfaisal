@@ -4,7 +4,9 @@ export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString(undefined, { d
 let defaultIcon = 'Rs';
 export const setDefaultCurrencyIcon = (icon) => { if (icon) defaultIcon = icon; };
 export const money = (amount, currency) => { const i = currency?.currency_icon || defaultIcon; return `${i}${/[A-Za-z]$/.test(i) ? ' ' : ''}${Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
-export const fullName = (u) => (u ? `${u.first_name || ''} ${u.last_name || ''}`.trim() : '-');
+// a missing last name stored as '-' or '.' must not show as a dangling dash
+const namePart = (v) => (/^[\s\-.–—]*$/.test(String(v || '')) ? '' : String(v).trim());
+export const fullName = (u) => (u ? `${namePart(u.first_name)} ${namePart(u.last_name)}`.trim() || u.email?.split('@')[0] || '-' : '-');
 export const initials = (u) => fullName(u).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 export const avatarUrl = (u) => u?.avatar || null;
 export const label = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());

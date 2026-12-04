@@ -38,7 +38,7 @@ export default function Users({ role = 'user' }) {
   const endpoint = isAdmin ? '/admin/admins' : '/admin/users';
   const singular = isAdmin ? 'Staff member' : 'User';
   const [meta, setMeta] = useState(null);
-  useEffect(() => { if (isAdmin) api.get('/admin/roles/meta').then(({ data }) => setMeta(data)); }, [isAdmin]);
+  useEffect(() => { if (isAdmin) api.get('/admin/roles/meta').then(({ data }) => setMeta({ ...data, modules: Object.fromEntries(Object.entries(data.modules || {}).filter(([k]) => !(k === 'inventory' && !MODULES.inventory) && !(k === 'shortlinks' && !MODULES.shortLinksMenu))) })); }, [isAdmin]);
   // staff have roles, not plans: the roles the super admin made, plus the built-in full-access Admin
   const [roles, setRoles] = useState(null);
   const [tab, setTab] = useState('staff');
@@ -174,7 +174,7 @@ export default function Users({ role = 'user' }) {
           <Field label="First name" htmlFor="f-first_name" required error={form.errors.first_name}><Input {...form.input('first_name')} /></Field>
           <Field label="Last name" htmlFor="f-last_name" error={form.errors.last_name}><Input {...form.input('last_name')} /></Field>
           <Field label="E-mail" htmlFor="f-email" required error={form.errors.email}><Input {...form.input('email')} type="email" /></Field>
-          <Field label="Phone" htmlFor="f-contact">
+          <Field label="Phone" htmlFor="f-contact" error={form.errors.contact}>
             <div className="flex gap-2"><Input aria-label="Country code" className="w-20" placeholder="+1" value={form.values.region_code || ''} onChange={(e) => form.set('region_code', e.target.value.replace(/\D/g, ''))} /><Input aria-label="Phone number" {...form.input('contact')} className="flex-1" /></div>
           </Field>
           <Field label="Password" htmlFor="f-password" error={form.errors.password} hint={editing ? 'Leave empty to keep the current password' : 'Leave empty (recommended): they get an e-mail link to choose their own password'}><Input {...form.input('password')} type="password" autoComplete="new-password" /></Field>

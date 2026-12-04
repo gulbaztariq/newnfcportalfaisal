@@ -147,7 +147,7 @@ module.exports = {
     T('vcard105', 'Journey', 'Coach / Speaker', 'timeline', '#0ea5e9', '#8b5cf6', '#ffffff', '#0f172a', F.lexend),
     T('vcard106', 'Groovy', 'Cafe / Creative Studio', 'retro', '#e4572e', '#f3a712', '#fdf3e1', '#2b1d0e', F.bricolage),
     T('vcard107', 'Prism', 'Tech / Web3 / Creative', 'holo', '#a78bfa', '#22d3ee', '#0d0b1a', '#f1efff', F.space),
-    T('vcard108', 'Spotlight', 'Performer / Speaker', 'spotlight', '#fbbf24', '#f97316', '#09090b', '#fafafa', F.playfair),
+    T('vcard108', 'Stage Light', 'Performer / Speaker', 'spotlight', '#fbbf24', '#f97316', '#09090b', '#fafafa', F.playfair),
 
     /* ---------- social media ---------- */
     T('vcard109', 'Story', 'Social: Instagram creator', 'story', '#e1306c', '#f58529', '#ffffff', '#171717', F.jakarta),

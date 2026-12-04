@@ -225,7 +225,7 @@ export function MoneyChart({ data, series, height = 300 }) {
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 10, right: 8, left: -8, bottom: 0 }}>
         <CartesianGrid strokeDasharray="4 4" vertical={false} />
-        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} minTickGap={8} />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} minTickGap={4} interval={(data?.length || 0) <= 14 ? 0 : 'preserveStartEnd'} />
         <YAxis tickLine={false} axisLine={false} tickFormatter={pkrShort} width={48} />
         <Tooltip content={<MoneyTip />} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} />
         {series.map((s) => (s.type === 'line'

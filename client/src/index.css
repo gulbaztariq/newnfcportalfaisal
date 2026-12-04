@@ -270,3 +270,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wz .size-9{width:2rem;height:2rem}
 .wz .min-h-\[300px\]{min-height:0}
 .wz button svg{width:1em;height:1em}
+
+/* the sticky header and the floating save bar must never hide the field that has focus or the one being scrolled to */
+html { scroll-padding-top: 5.5rem; scroll-padding-bottom: 6rem; }
