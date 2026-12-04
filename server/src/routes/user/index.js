@@ -322,7 +322,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
   if (b.iframes !== undefined && features.iframes) data.iframes = (Array.isArray(b.iframes) ? b.iframes : []).slice(0, 5).filter((x) => /^https:\/\//.test(x?.url || '')).map((x) => ({ title: String(x.title || '').slice(0, 80), url: String(x.url).slice(0, 500) }));
   if (b.location_embed !== undefined) {
     const src = (String(b.location_embed || '').match(/src="([^"]+)"/) || [null, b.location_embed])[1];
-    if (src && !/^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(src)) fail(422, 'Validation failed', { location_embed: 'Paste the Google Maps "Embed a map" code or URL' });
+    if (src && !/^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(src)) fail(422, 'Validation failed', { location_embed: 'This is not a valid Google Maps embed. It must be a google.com/maps/embed link or the iframe code from it.' });
     data.location_embed = src || null;
   }
   if (b.payment_links !== undefined) {

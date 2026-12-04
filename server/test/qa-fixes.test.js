@@ -53,3 +53,13 @@ test('/pricing is served by the app (it redirects to the pricing section) instea
   const r = await fetch(`${ctx.base}/pricing`, { redirect: 'manual' });
   assert.notEqual(r.status, 404);
 });
+
+test('the live preview shows unsaved hours, social links and removed bank accounts', async () => {
+  await card.update({ bank_accounts: [{ kind: 'bank', name: 'HBLBANKX', account: '12345678' }], business_hours: { fri: { open: true, from: '09:00', to: '17:00' } }, social_links: { instagram: 'https://instagram.com/savedone' }, sections: {} });
+  const get = async () => (await c.get(`/api/user/vcards/${card.id}/preview`)).text;
+  assert.ok((await get()).includes('HBLBANKX'));
+  await c.post(`/api/user/vcards/${card.id}/preview-draft`, { bank_accounts: [], business_hours: { fri: { open: false } }, social_links: {} });
+  const html = await get();
+  assert.ok(!html.includes('HBLBANKX'), 'removed account gone');
+  assert.ok(!html.includes('savedone'), 'cleared social link gone');
+});

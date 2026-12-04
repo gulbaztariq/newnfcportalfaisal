@@ -227,7 +227,7 @@ export function QrTab({ v, form, locked, vcardId, alias, rev }) {
   return (
     <Card>
       <CardHeader icon={QrCode} title="QR code" description="Colours apply after saving" />
-      <CardBody className="grid gap-6 md:grid-cols-[1fr_220px]">
+      <CardBody className="grid gap-6">
         <div className="space-y-4">
           {link && (
             <div className="rounded-2xl border border-primary/30 bg-primary-soft/50 p-4 text-sm">
@@ -258,7 +258,7 @@ export function QrTab({ v, form, locked, vcardId, alias, rev }) {
           </div>
           <SwitchRow id="showqr" title="Show QR code on the card" checked={v.show_qr_code} onChange={(x) => form.set('show_qr_code', x)} />
         </div>
-        <div className="text-center">
+        <div className="mx-auto w-full max-w-[240px] text-center">
           <div className="rounded-3xl border border-border bg-white p-4 shadow-soft"><img key={rev} src={`/api/user/vcards/${vcardId}/qrcode?size=400&inline=1&r=${rev}`} alt="QR code" className="mx-auto aspect-square w-full" /></div>
           <div className="mt-3 grid gap-2">
             <Button variant="outline" size="sm" onClick={() => downloadQrPng(vcardId, alias, q.size || 600)}><Download />PNG</Button>
