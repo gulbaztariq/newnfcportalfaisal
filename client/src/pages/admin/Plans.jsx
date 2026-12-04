@@ -111,10 +111,10 @@ export function PlanForm() {
               {loyalty
                 ? <Field label="Customers who can register" required error={form.errors.max_customers} hint="For example 100 or 1000. Existing customers keep their cards; new sign-ups stop at the limit."><Input {...form.input('max_customers')} type="number" min="1" /></Field>
                 : <Field label="Number of profiles" required error={form.errors.no_of_vcards}><Input {...form.input('no_of_vcards')} type="number" min="0" /></Field>}
+              {loyalty && <Field label="Campaigns allowed" error={form.errors.max_campaigns} hint="Stamp card campaigns the owner can run at once, each with its own link, customers and staff. 0 = no limit. The customer limit above is shared by all of them."><Input {...form.input('max_campaigns')} type="number" min="0" /></Field>}
               <Field label="Trial days" hint="0 = no trial"><Input {...form.input('trial_days')} type="number" min="0" /></Field>
               {!loyalty && <>
               <Field label="Storage limit (MB)"><Input {...form.input('storage_limit')} type="number" min="1" /></Field>
-              {loyalty && <Field label="Campaigns allowed" error={form.errors.max_campaigns} hint="Stamp card campaigns the owner can run at once, each with its own link, customers and staff. 0 = no limit. The customer limit above is shared by all of them."><Input {...form.input('max_campaigns')} type="number" min="0" /></Field>}
               <Field label="Custom duration (days)" hint="Optional, overrides the billing period (e.g. 730 = 2 years)"><Input {...form.input('custom_duration_days')} type="number" min="1" placeholder="-" /></Field>
               <Field label="Monthly profile visitors" hint="0 = unlimited"><Input {...form.input('no_of_visitors')} type="number" min="0" /></Field>
               <Field label="WhatsApp stores" hint="Needs the WhatsApp store feature"><Input {...form.input('no_of_whatsapp_stores')} type="number" min="0" /></Field>
