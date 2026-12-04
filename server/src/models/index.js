@@ -135,6 +135,8 @@ const PLAN_FEATURES = [
 ];
 const Plan = sequelize.define('plan', {
   name: { type: T.STRING(100), allowNull: false },
+  kind: { type: T.STRING(10), defaultValue: 'cards' }, // cards = business card plans; loyalty = stamp-card plans for restaurants (held alongside a card plan)
+  max_customers: { type: T.INTEGER, defaultValue: 0 }, // loyalty: customers who can register in the programme (0 = no limit)
   price: { type: T.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   frequency: { type: T.ENUM('monthly', 'yearly', 'unlimited'), defaultValue: 'monthly' },
   trial_days: { type: T.INTEGER, defaultValue: 0 },
@@ -180,6 +182,7 @@ const Transaction = sequelize.define('transaction', {
 Transaction.belongsTo(User, { foreignKey: 'user_id' }); User.hasMany(Transaction, { foreignKey: 'user_id' });
 
 const Subscription = sequelize.define('subscription', {
+  kind: { type: T.STRING(10), defaultValue: 'cards' }, // copy of the plan's kind: a user has one active subscription per kind
   plan_amount: { type: T.DECIMAL(12, 2), defaultValue: 0 },
   discount: { type: T.DECIMAL(12, 2), defaultValue: 0 },
   payable_amount: { type: T.DECIMAL(12, 2), defaultValue: 0 },

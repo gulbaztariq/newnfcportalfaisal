@@ -174,16 +174,22 @@ r.delete('/vcards/:id', wrap(async (req, res) => {
 
 /* ==================================================================== plans */
 const planBody = (b) => {
-  const d = pick(b, ['name', 'currency_id', 'price', 'frequency', 'trial_days', 'no_of_vcards', 'storage_limit', 'tax_name', 'tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links', 'custom_duration_days']);
+  const d = pick(b, ['name', 'kind', 'max_customers', 'currency_id', 'price', 'frequency', 'trial_days', 'no_of_vcards', 'storage_limit', 'tax_name', 'tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links', 'custom_duration_days']);
   for (const k of ['tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links']) d[k] = Number(d[k] || 0);
   d.custom_duration_days = d.custom_duration_days ? Number(d.custom_duration_days) : null;
   d.tax_name = d.tax_name || null;
   d.status = b.status === undefined ? true : toBool(b.status);
   d.custom_select = toBool(b.custom_select);
   d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, toBool(b.features?.[f])]));
+  d.kind = d.kind === 'loyalty' ? 'loyalty' : 'cards';
+  d.max_customers = Math.max(0, parseInt(d.max_customers, 10) || 0);
+  if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
+    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards']));
+    d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
+  }
   return d;
 };
-const planRules = { name: 'required|max:100', currency_id: 'required', price: 'required|numeric|minv:0', frequency: 'required|in:monthly,yearly,unlimited', no_of_vcards: 'required|integer|minv:0', trial_days: 'integer|minv:0', storage_limit: 'numeric|minv:0' };
+const planRules = { name: 'required|max:100', kind: 'in:cards,loyalty', max_customers: 'integer|minv:0', currency_id: 'required', price: 'required|numeric|minv:0', frequency: 'required|in:monthly,yearly,unlimited', no_of_vcards: 'integer|minv:0', trial_days: 'integer|minv:0', storage_limit: 'numeric|minv:0' };
 r.get('/plans', wrap(async (_req, res) => {
   const rows = await M.Plan.findAll({ include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
   const active = await M.Subscription.findAll({ attributes: ['plan_id', [fn('COUNT', col('id')), 'total']], where: { status: 'active' }, group: ['plan_id'], raw: true });
@@ -197,6 +203,11 @@ r.get('/plans/:id', wrap(async (req, res) => {
 }));
 /* a plan that gives profiles needs templates to build them from; a plan with no profiles (for example loyalty stamp cards only) does not */
 const needTemplates = (b) => {
+  if (b.kind === 'loyalty') { // loyalty plans: a customer limit is needed instead
+    if (!(parseInt(b.max_customers, 10) >= 1)) fail(422, 'Validation failed', { max_customers: 'Enter how many customers can register (1 or more)' });
+    return;
+  }
+  if (b.no_of_vcards === undefined || b.no_of_vcards === '') fail(422, 'Validation failed', { no_of_vcards: 'Number of profiles is required' });
   const ids = Array.isArray(b.template_ids) ? b.template_ids : [];
   if (!ids.length && Number(b.no_of_vcards) > 0) fail(422, 'Validation failed', { template_ids: 'Select at least one template' });
 };
@@ -210,7 +221,10 @@ r.post('/plans', wrap(async (req, res) => {
 r.put('/plans/:id', wrap(async (req, res) => {
   const plan = await M.Plan.findByPk(req.params.id);
   if (!plan) fail(404, 'Not found');
+  if (req.body.kind === undefined) req.body.kind = plan.kind; // callers that do not know about kinds keep the plan as it is
+  if (req.body.max_customers === undefined) req.body.max_customers = plan.max_customers;
   validate(req.body, planRules);
+  if (req.body.kind !== plan.kind && await M.Subscription.count({ where: { plan_id: plan.id, status: 'active' } })) fail(422, 'Validation failed', { kind: 'This plan has active subscribers, so its type cannot be changed' });
   needTemplates(req.body);
   await plan.update(planBody(req.body));
   await plan.setTemplates(Array.isArray(req.body.template_ids) ? req.body.template_ids : []);
@@ -219,6 +233,7 @@ r.put('/plans/:id', wrap(async (req, res) => {
 r.patch('/plans/:id/default', wrap(async (req, res) => {
   const plan = await M.Plan.findByPk(req.params.id);
   if (!plan) fail(404, 'Not found');
+  if (plan.kind === 'loyalty') fail(422, 'A loyalty plan cannot be the default plan for new sign-ups');
   await M.Plan.update({ is_default: false }, { where: {} });
   await plan.update({ is_default: true, status: true });
   res.json({ message: `${plan.name} is now the default plan` });
@@ -299,8 +314,8 @@ r.patch('/transactions/:id/status', wrap(async (req, res) => {
     const pending = await M.Subscription.findOne({ where: { transaction_id: t.id } });
     if (pending) {
       if (req.body.status === 'paid') {
-        await M.Subscription.update({ status: 'inactive' }, { where: { user_id: t.user_id, status: 'active' } });
         const plan = await M.Plan.findByPk(pending.plan_id);
+        await M.Subscription.update({ status: 'inactive' }, { where: { user_id: t.user_id, status: 'active', kind: subs.kindOf(plan) } });
         await pending.update({ status: 'active', starts_at: new Date(), ends_at: subs.endDate(plan) });
         await subs.consumeCoupon(pending.coupon_code_meta);
       } else await pending.update({ status: 'inactive' });

@@ -68,7 +68,7 @@ api.get('/settings', wrap(async (_req, res) => res.json({ data: await settings.p
 api.get('/landing', wrap(async (_req, res) => {
   const [features, about, plans, testimonials, faqs, templates, blogs] = await Promise.all([
     M.Feature.findAll({ order: [['id', 'ASC']] }), M.AboutUs.findAll({ order: [['id', 'ASC']], limit: 6 }),
-    M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id'] }], order: [['price', 'ASC']] }),
+    M.Plan.findAll({ where: { status: true, kind: 'cards' }, include: [M.Currency, { model: M.Template, attributes: ['id'] }], order: [['price', 'ASC']] }),
     M.FrontTestimonial.findAll({ order: [['id', 'DESC']] }), M.FrontFaq.findAll({ order: [['id', 'ASC']] }),
     M.Template.findAll({ where: { status: true }, attributes: ['id', 'name', 'slug', 'profession'], order: [['id', 'ASC']] }),
     M.FrontBlog.findAll({ where: { status: true }, attributes: ['id', 'title', 'slug', 'excerpt', 'image', 'created_at'], order: [['id', 'DESC']], limit: 3 }),

@@ -47,6 +47,9 @@ async function featuresOf(req) {
   if (!req._features) {
     const sub = await subs.current(req.user.id); req._sub = sub;
     const f = { ...(sub?.plan?.features || {}) };
+    // a running loyalty (stamp card) plan is held alongside the card plan and adds what it includes
+    const loy = await subs.loyalty(req.user.id);
+    for (const [k, on] of Object.entries(loy?.plan?.features || {})) if (on) f[k] = true;
     // an owner whose cards come from activated links has no plan of their own: what their link plans include counts as theirs
     const { Op } = require('sequelize');
     const rows = await M.ShortLink.findAll({ where: { user_id: req.user.id, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, status: true }, attributes: ['plan_id', 'expires_at'] });

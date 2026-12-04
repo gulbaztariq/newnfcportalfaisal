@@ -56,6 +56,28 @@ function staffOk(program, token) {
   return sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
 }
 
+/* ------------------------------------------------------------ customer limit (from the owner's plans) */
+/** how many customers the owner's plans let register: Infinity when a plan has no limit; a running loyalty plan and a card plan that includes stamp cards both count, the roomier one wins */
+async function customerLimit(userId) {
+  const subs = require('./subscription');
+  const limits = [];
+  const loy = await subs.loyalty(userId);
+  if (loy && loy.plan) limits.push(Number(loy.plan.max_customers) || 0);
+  const cards = await subs.current(userId);
+  if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan.max_customers) || 0);
+  if (!limits.length) return Infinity; // the feature came some other way (link plan): no cap
+  return limits.some((l) => l === 0) ? Infinity : Math.max(...limits);
+}
+async function customerRoom(program) {
+  const limit = await customerLimit(program.user_id);
+  const used = await M().StampCustomer.count({ where: { program_id: program.id } });
+  return { limit, used, full: used >= limit, left: limit === Infinity ? Infinity : Math.max(0, limit - used) };
+}
+const FULL_MESSAGE = 'This stamp card is not taking new customers right now. Please ask the staff.';
+async function assertRoom(program) {
+  if ((await customerRoom(program)).full) throw new HttpError(422, FULL_MESSAGE);
+}
+
 /* ------------------------------------------------------------ customers */
 const cleanPhone = (raw, region = '92') => require('./messaging').normalizePhone(raw, region);
 function phoneOrFail(raw) {
@@ -72,11 +94,16 @@ async function findByPhone(program, raw) {
   if (rows.length > 1) throw new HttpError(422, 'More than one customer ends with those digits. Type the full number.');
   return rows[0] || null;
 }
+/** the card these join details belong to, if there already is one (so a full programme still lets existing customers back in) */
+async function findExisting(program, b) {
+  try { return isCnicMode(program) ? await findByCnic(program, b.cnic) : await findByPhone(program, b.phone); } catch { return null; }
+}
 async function join(program, { name, phone }) {
   const p = phoneOrFail(phone);
   const n = String(name || '').trim().slice(0, 100);
   let c = await M().StampCustomer.findOne({ where: { program_id: program.id, phone: p } });
   if (c) { if (n && !c.name) await c.update({ name: n }); return { customer: c, created: false }; }
+  await assertRoom(program);
   c = await M().StampCustomer.create({ program_id: program.id, phone: p, name: n || null, token: crypto.randomBytes(18).toString('hex') });
   await M().StampEvent.create({ program_id: program.id, customer_id: c.id, type: 'join', qty: 0, by: 'system' });
   return { customer: c, created: true };
@@ -146,6 +173,7 @@ async function joinCnic(program, { name, cnic, email, phone }) {
     p = phoneOrFail(phone);
     if (await M().StampCustomer.findOne({ where: { program_id: program.id, phone: p }, attributes: ['id'] })) throw new HttpError(422, 'This mobile number is already used on another card', { phone: 'This mobile number is already used on another card' });
   }
+  await assertRoom(program);
   c = await M().StampCustomer.create({ program_id: program.id, phone: p || `x${h.slice(0, 18)}`, name: n, email: e, cnic_hash: h, cnic_last4: d.slice(-4), token: crypto.randomBytes(18).toString('hex') });
   await M().StampEvent.create({ program_id: program.id, customer_id: c.id, type: 'join', qty: 0, by: 'system' });
   return { customer: c, created: true };
@@ -212,4 +240,4 @@ async function liveProgram(slug) {
   return f.stamp_cards ? program : null;
 }
 
-module.exports = { DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { findExisting, customerLimit, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };

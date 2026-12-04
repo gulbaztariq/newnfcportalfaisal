@@ -36,6 +36,7 @@ r.get('/stamps', wrap(async (req, res) => {
   res.json({
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
+    room: await (async () => { const l = await stamps.customerLimit(req.user.id); return { limit: l === Infinity ? null : l, used: customers, full: customers >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
     recent: recent.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, at: e.created_at, name: e.customer?.name || null, phone: e.customer ? stamps.ident(p, e.customer) : null })),
   });

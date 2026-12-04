@@ -8,12 +8,14 @@ function endDate(plan, start = new Date()) {
 }
 
 /** Deactivate the current subscription and start a new active one. */
+const kindOf = (plan) => (plan && plan.kind === 'loyalty' ? 'loyalty' : 'cards');
 async function activate(userId, plan, { transactionId = null, paymentType = 'free', amount = 0, discount = 0, tax = 0, coupon = null, trial = false } = {}) {
-  await Subscription.update({ status: 'inactive' }, { where: { user_id: userId, status: 'active' } });
+  const kind = kindOf(plan); // a loyalty plan runs alongside the card plan: only the same kind is replaced
+  await Subscription.update({ status: 'inactive' }, { where: { user_id: userId, status: 'active', kind } });
   const now = new Date();
   const trialEnds = trial && plan.trial_days ? dayjs(now).add(plan.trial_days, 'day').toDate() : null;
   return Subscription.create({
-    user_id: userId, plan_id: plan.id, transaction_id: transactionId, plan_amount: plan.price, discount,
+    user_id: userId, kind, plan_id: plan.id, transaction_id: transactionId, plan_amount: plan.price, discount,
     payable_amount: amount, plan_frequency: plan.frequency, starts_at: now,
     ends_at: trialEnds || endDate(plan, now), trial_ends_at: trialEnds, status: 'active', payment_type: paymentType,
     coupon_code_meta: coupon, tax_amount: tax,
@@ -26,18 +28,19 @@ async function activate(userId, plan, { transactionId = null, paymentType = 'fre
  */
 async function renew(userId, plan, opts = {}) {
   const now = new Date();
-  const cur = await Subscription.findOne({ where: { user_id: userId, status: 'active' }, order: [['id', 'DESC']] });
+  const kind = kindOf(plan);
+  const cur = await Subscription.findOne({ where: { user_id: userId, status: 'active', kind }, order: [['id', 'DESC']] });
   const base = cur && new Date(cur.ends_at) > now ? new Date(cur.ends_at) : now;
-  await Subscription.update({ status: 'inactive' }, { where: { user_id: userId, status: 'active' } });
+  await Subscription.update({ status: 'inactive' }, { where: { user_id: userId, status: 'active', kind } });
   return Subscription.create({
-    user_id: userId, plan_id: plan.id, plan_amount: plan.price, discount: opts.discount || 0, payable_amount: opts.amount || 0, plan_frequency: plan.frequency,
+    user_id: userId, kind, plan_id: plan.id, plan_amount: plan.price, discount: opts.discount || 0, payable_amount: opts.amount || 0, plan_frequency: plan.frequency,
     starts_at: now, ends_at: endDate(plan, base), status: 'active', payment_type: opts.paymentType || 'renewal', tax_amount: opts.tax || 0,
   });
 }
 
 /** What an upgrade credits: the part of the current period the customer already paid for and has not used. */
-async function upgradeCredit(userId) {
-  const sub = await Subscription.findOne({ where: { user_id: userId, status: 'active' }, include: [Plan], order: [['id', 'DESC']] });
+async function upgradeCredit(userId, kind = 'cards') {
+  const sub = await Subscription.findOne({ where: { user_id: userId, status: 'active', kind }, include: [Plan], order: [['id', 'DESC']] });
   if (!sub) return { sub: null, credit: 0 };
   const start = new Date(sub.starts_at).getTime(); const end = new Date(sub.ends_at).getTime(); const now = Date.now();
   const paid = Number(sub.payable_amount || 0);
@@ -45,14 +48,14 @@ async function upgradeCredit(userId) {
   return { sub, credit: Math.round(paid * left * 100) / 100, paid, left };
 }
 
-async function current(userId) {
-  return Subscription.findOne({ where: { user_id: userId, status: 'active' }, include: [{ model: Plan, include: [Template] }], order: [['id', 'DESC']] });
+async function current(userId, kind = 'cards') {
+  return Subscription.findOne({ where: { user_id: userId, status: 'active', kind }, include: [{ model: Plan, include: [Template] }], order: [['id', 'DESC']] });
 }
 
 /** Gives the default plan (with trial) to a freshly registered user. */
 async function defaultPlan() {
   // the plan marked as default; if none is marked, the cheapest active plan, so a new user is never left without one
-  return (await Plan.findOne({ where: { is_default: true, status: true } })) || (await Plan.findOne({ where: { status: true }, order: [['price', 'ASC'], ['id', 'ASC']] }));
+  return (await Plan.findOne({ where: { is_default: true, status: true, kind: 'cards' } })) || (await Plan.findOne({ where: { status: true, kind: 'cards' }, order: [['price', 'ASC'], ['id', 'ASC']] }));
 }
 async function assignDefaultPlan(userId) {
   const plan = await defaultPlan();
@@ -61,8 +64,8 @@ async function assignDefaultPlan(userId) {
 }
 
 /** true when the owner's plan has expired (their public profiles go offline) */
-async function isExpired(userId) {
-  const sub = await Subscription.findOne({ where: { user_id: userId, status: 'active' }, order: [['id', 'DESC']] });
+async function isExpired(userId, kind = 'cards') {
+  const sub = await Subscription.findOne({ where: { user_id: userId, status: 'active', kind }, order: [['id', 'DESC']] });
   return !sub || new Date(sub.ends_at) < new Date();
 }
 
@@ -112,4 +115,10 @@ async function consumeCoupon(meta) {
   if (c && c.coupon_limit) await c.update({ coupon_limit_left: Math.max(0, (c.coupon_limit_left ?? c.coupon_limit) - 1) });
 }
 
-module.exports = { defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, vcardAllowance, applyCoupon, consumeCoupon, endDate, isExpired };
+/** the user's running loyalty (stamp card) plan, or null when none or it has ended */
+async function loyalty(userId) {
+  const sub = await current(userId, 'loyalty');
+  return sub && new Date(sub.ends_at) >= new Date() ? sub : null;
+}
+
+module.exports = { kindOf, loyalty, defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, vcardAllowance, applyCoupon, consumeCoupon, endDate, isExpired };

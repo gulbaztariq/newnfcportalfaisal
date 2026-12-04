@@ -48,7 +48,7 @@ const holderOf = (link) => { const t = String(link?.title || '').replace(/\s+/g,
  */
 async function adoptLegacy(link) {
   if (!link || !link.nfc_order_id || link.kind || link.user_id || link.vcard_id || link.claimed_at || link.target_type !== 'unassigned' || link.target_url || !link.status) return link;
-  const plan = await M.Plan.findOne({ where: { status: true }, order: [['price', 'ASC'], ['id', 'ASC']], attributes: ['id'] });
+  const plan = await M.Plan.findOne({ where: { status: true, kind: 'cards' }, order: [['price', 'ASC'], ['id', 'ASC']], attributes: ['id'] });
   await link.update({ kind: 'vcard', plan_id: plan ? plan.id : null });
   return link;
 }

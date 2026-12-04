@@ -15,7 +15,7 @@ const REASONS = {
 /** { [cardId]: 'live' | 'hidden' | 'owner_inactive' | 'plan_expired' } for cards loaded with their `user` */
 async function forCards(cards) {
   const owners = [...new Set(cards.map((c) => c.user_id))];
-  const subs = owners.length ? await M.Subscription.findAll({ where: { user_id: owners, status: 'active' }, attributes: ['user_id', 'ends_at'], raw: true }) : [];
+  const subs = owners.length ? await M.Subscription.findAll({ where: { user_id: owners, status: 'active', kind: 'cards' }, attributes: ['user_id', 'ends_at'], raw: true }) : [];
   const valid = new Set(subs.filter((s) => new Date(s.ends_at) >= new Date()).map((s) => s.user_id));
   const out = {};
   for (const c of cards) {

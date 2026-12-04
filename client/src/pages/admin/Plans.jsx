@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Plus, Pencil, Trash2, Star, Package, Check, ArrowLeft, Users, IdCard, Clock, HardDrive, Eye, Download, Store, Receipt } from 'lucide-react';
+import { Plus, Pencil, Trash2, Star, Package, Check, ArrowLeft, Users, IdCard, Clock, HardDrive, Eye, Download, Store, Receipt, Stamp } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { money, label, formatDays } from '@/lib/format';
@@ -12,18 +12,22 @@ import { FEATURE_LABELS } from '@/lib/features';
 export { FEATURE_LABELS };
 
 export default function Plans() {
-  const [rows, setRows] = useState(null);
-  const load = () => api.get('/admin/plans').then(({ data }) => setRows(data.data));
+  const [all, setAll] = useState(null);
+  const [kind, setKind] = useState('cards');
+  const load = () => api.get('/admin/plans').then(({ data }) => setAll(data.data));
+  const setRows = (fn) => setAll((r) => fn(r));
+  const rows = all && all.filter((p) => (p.kind || 'cards') === kind);
   useEffect(() => { load(); }, []);
   const makeDefault = async (p) => { await run(api.patch(`/admin/plans/${p.id}/default`)).catch(() => {}); load(); };
   const status = async (p, v) => { setRows((r) => r.map((x) => (x.id === p.id ? { ...x, status: v } : x))); await run(api.patch(`/admin/plans/${p.id}/status`, { status: v })).catch(load); };
   const remove = async (p) => { if (await confirm({ title: `Delete the plan "${p.name}"?` })) { await run(api.delete(`/admin/plans/${p.id}`)).catch(() => {}); load(); } };
   return (
     <>
-      <PageHeader title="Plans" description="Subscription plans, pricing and the features each plan unlocks.">
-        <ButtonLink as={Link} to="/admin/plans/create"><Plus />New plan</ButtonLink>
+      <PageHeader title="Plans" description={kind === 'loyalty' ? 'Loyalty plans for restaurants and shops: stamp cards with a limit on how many customers can register. Held alongside a business card plan.' : 'Subscription plans, pricing and the features each plan unlocks.'}>
+        <ButtonLink as={Link} to={`/admin/plans/create?kind=${kind}`}><Plus />{kind === 'loyalty' ? 'New loyalty plan' : 'New plan'}</ButtonLink>
       </PageHeader>
-      {!rows ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-96 rounded-3xl" />)}</div> : !rows.length ? <Card><EmptyState icon={Package} title="No plans yet" /></Card> : (
+      <Segmented id="plankind" className="mb-5" value={kind} onChange={setKind} options={[{ value: 'cards', label: 'Business card plans' }, { value: 'loyalty', label: 'Loyalty plans' }]} />
+      {!rows ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-96 rounded-3xl" />)}</div> : !rows.length ? <Card><EmptyState icon={Package} title={kind === 'loyalty' ? 'No loyalty plans yet' : 'No plans yet'} description={kind === 'loyalty' ? 'Create one, for example "Starter: up to 100 customers".' : undefined} /></Card> : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {rows.map((p, i) => {
             const feats = Object.entries(FEATURE_LABELS).filter(([k]) => p.features?.[k]);
@@ -40,19 +44,19 @@ export default function Plans() {
                   <p className="mt-5 font-display text-4xl font-extrabold tracking-tight">{money(p.price, p.currency)}</p>
                   {(Number(p.tax_rate) > 0 || p.custom_duration_days) && <p className="mt-1 text-xs text-muted-foreground">{[Number(p.tax_rate) > 0 && `+ ${p.tax_name || 'tax'} ${Number(p.tax_rate)}%`, p.custom_duration_days && `valid ${formatDays(p.custom_duration_days)}`].filter(Boolean).join(' · ')}</p>}
                   <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
-                    {[[IdCard, `${p.no_of_vcards} profiles`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]].map(([I, t]) => (
+                    {(kind === 'loyalty' ? [[Stamp, Number(p.max_customers) > 0 ? `${Number(p.max_customers).toLocaleString()} customers` : 'Unlimited customers'], [Clock, `${p.trial_days || 0}d trial`], [Users, `${p.subscribers} active`]] : [[IdCard, `${p.no_of_vcards} profiles`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]]).map(([I, t]) => (
                       <span key={t} className="flex items-center gap-1.5 rounded-xl bg-muted px-2.5 py-2 text-muted-foreground"><I className="size-3.5" />{t}</span>
                     ))}
                   </div>
                   <ul className="mt-5 flex-1 space-y-2 text-sm">
                     {feats.slice(0, 6).map(([k, l]) => <li key={k} className="flex items-center gap-2"><Check className="size-4 text-success" />{l}</li>)}
                     {feats.length > 6 && <li className="text-xs text-muted-foreground">+{feats.length - 6} more features</li>}
-                    <li className="flex items-center gap-2 text-muted-foreground"><Check className="size-4 text-success" />{p.templates.length} templates</li>
+                    {kind !== 'loyalty' && <li className="flex items-center gap-2 text-muted-foreground"><Check className="size-4 text-success" />{p.templates.length} templates</li>}
                   </ul>
                   <div className="mt-6 flex items-center gap-2 border-t border-border pt-4">
                     <ButtonLink as={Link} to={`/admin/plans/${p.id}/edit`} variant="soft" size="sm" className="flex-1"><Pencil />Edit</ButtonLink>
                     <Tip content="Download PDF"><a href={`/api/admin/plans/${p.id}/pdf`} className="grid size-8 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-primary hover:text-primary"><Download className="size-4" /></a></Tip>
-                    {!p.is_default && <Tip content="Make default"><Button variant="outline" size="icon-sm" onClick={() => makeDefault(p)}><Star /></Button></Tip>}
+                    {!p.is_default && kind !== 'loyalty' && <Tip content="Make default"><Button variant="outline" size="icon-sm" onClick={() => makeDefault(p)}><Star /></Button></Tip>}
                     {!p.is_default && <Tip content="Delete"><Button variant="danger-soft" size="icon-sm" onClick={() => remove(p)}><Trash2 /></Button></Tip>}
                   </div>
                 </Card>
@@ -70,20 +74,22 @@ export function PlanForm() {
   const navigate = useNavigate();
   const [lookups, setLookups] = useState(null);
   const [saving, setSaving] = useState(false);
-  const form = useForm({ name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
+  const [qs] = useSearchParams();
+  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', max_customers: 100, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
   useEffect(() => {
     api.get('/admin/lookups').then(({ data }) => setLookups(data));
-    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) }));
+    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) }));
   }, [id]); // eslint-disable-line
   if (!lookups) return <Skeleton className="h-[600px] rounded-3xl" />;
   const v = form.values;
   const toggleTpl = (tid) => form.set('template_ids', v.template_ids.includes(tid) ? v.template_ids.filter((x) => x !== tid) : [...v.template_ids, tid]);
   const save = async () => { setSaving(true); try { await run(id ? api.put(`/admin/plans/${id}`, v) : api.post('/admin/plans', v)); navigate('/admin/plans'); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); } };
+  const loyalty = v.kind === 'loyalty';
   const allOn = Object.keys(FEATURE_LABELS).every((k) => v.features[k]);
   return (
     <>
       <Link to="/admin/plans" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All plans</Link>
-      <PageHeader title={id ? `Edit ${v.name || 'plan'}` : 'New plan'} description="Set pricing, limits, features and the templates included.">
+      <PageHeader title={id ? `Edit ${v.name || 'plan'}` : 'New plan'} description={loyalty ? 'A loyalty plan: stamp cards for a restaurant or shop, limited by the number of customers who can register.' : 'Set pricing, limits, features and the templates included.'}>
         <Button variant="outline" onClick={() => navigate('/admin/plans')}>Cancel</Button>
         <Button onClick={save} loading={saving}>Save plan</Button>
       </PageHeader>
@@ -92,29 +98,36 @@ export function PlanForm() {
           <Card>
             <CardHeader icon={Package} title="Plan details" />
             <CardBody className="grid gap-4 sm:grid-cols-2">
-              <Field label="Plan name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} placeholder="e.g. Professional" /></Field>
+              <Field label="Plan type" error={form.errors.kind} className="sm:col-span-2" hint={loyalty ? 'Loyalty plans are sold separately from business card plans and can be held together with one.' : undefined}>
+                <Segmented id="kind" value={v.kind} onChange={(x) => !id && form.set('kind', x)} options={[{ value: 'cards', label: 'Business cards' }, { value: 'loyalty', label: 'Loyalty (stamp cards)' }]} />
+              </Field>
+              <Field label="Plan name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} placeholder={loyalty ? 'e.g. Loyalty Starter (100 customers)' : 'e.g. Professional'} /></Field>
               <Field label="Billing" className="sm:col-span-2" error={form.errors.frequency}>
                 <Segmented id="freq" value={v.frequency} onChange={(x) => form.set('frequency', x)} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: 'Yearly' }, { value: 'unlimited', label: 'Lifetime' }]} />
               </Field>
               <Field label="Currency" required error={form.errors.currency_id}><Select value={v.currency_id} onChange={(x) => form.set('currency_id', x)} options={lookups.currencies.map((c) => ({ value: c.id, label: `${c.currency_code} (${c.currency_icon})` }))} invalid={!!form.errors.currency_id} /></Field>
               <Field label="Price" required error={form.errors.price}><Input {...form.input('price')} type="number" min="0" step="0.01" /></Field>
-              <Field label="Number of profiles" required error={form.errors.no_of_vcards}><Input {...form.input('no_of_vcards')} type="number" min="1" /></Field>
+              {loyalty
+                ? <Field label="Customers who can register" required error={form.errors.max_customers} hint="For example 100 or 1000. Existing customers keep their cards; new sign-ups stop at the limit."><Input {...form.input('max_customers')} type="number" min="1" /></Field>
+                : <Field label="Number of profiles" required error={form.errors.no_of_vcards}><Input {...form.input('no_of_vcards')} type="number" min="0" /></Field>}
               <Field label="Trial days" hint="0 = no trial"><Input {...form.input('trial_days')} type="number" min="0" /></Field>
+              {!loyalty && <>
               <Field label="Storage limit (MB)"><Input {...form.input('storage_limit')} type="number" min="1" /></Field>
               <Field label="Custom duration (days)" hint="Optional, overrides the billing period (e.g. 730 = 2 years)"><Input {...form.input('custom_duration_days')} type="number" min="1" placeholder="-" /></Field>
               <Field label="Monthly profile visitors" hint="0 = unlimited"><Input {...form.input('no_of_visitors')} type="number" min="0" /></Field>
               <Field label="WhatsApp stores" hint="Needs the WhatsApp store feature"><Input {...form.input('no_of_whatsapp_stores')} type="number" min="0" /></Field>
               <Field label="Organisation members" hint="Needs the organisation feature"><Input {...form.input('no_of_organization_users')} type="number" min="0" /></Field>
               <Field label="Dynamic links" hint="Extra QR / redirect links, 0 = unlimited (needs the feature)"><Input {...form.input('no_of_short_links')} type="number" min="0" /></Field>
+              </>}
               <Field label="Tax name" hint="e.g. VAT, GST"><Input {...form.input('tax_name')} placeholder="-" /></Field>
               <Field label="Tax rate (%)" error={form.errors.tax_rate}><Input {...form.input('tax_rate')} type="number" min="0" max="100" step="0.01" /></Field>
               <div className="space-y-3 sm:col-span-2">
                 <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-border p-4"><span className="text-sm font-medium">Active (visible to users)</span><Switch checked={v.status} onChange={(x) => form.set('status', x)} /></label>
-                <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-border p-4"><span className="text-sm font-medium">Allow switching between all plan templates</span><Switch checked={v.custom_select} onChange={(x) => form.set('custom_select', x)} /></label>
+                {!loyalty && <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-border p-4"><span className="text-sm font-medium">Allow switching between all plan templates</span><Switch checked={v.custom_select} onChange={(x) => form.set('custom_select', x)} /></label>}
               </div>
             </CardBody>
           </Card>
-          <Card>
+          {!loyalty && <Card>
             <CardHeader title="Features" description="What users on this plan can use"
               actions={<Button size="xs" variant="outline" onClick={() => form.set('features', Object.fromEntries(Object.keys(FEATURE_LABELS).map((k) => [k, !allOn])))}>{allOn ? 'Clear all' : 'Select all'}</Button>} />
             <CardBody className="grid gap-2 sm:grid-cols-2">
@@ -124,9 +137,9 @@ export function PlanForm() {
                 </label>
               ))}
             </CardBody>
-          </Card>
+          </Card>}
         </div>
-        <Card className="h-fit xl:sticky xl:top-24">
+        {!loyalty && <Card className="h-fit xl:sticky xl:top-24">
           <CardHeader title={`Templates (${v.template_ids.length} selected)`} description={Number(v.no_of_vcards) > 0 ? 'Templates available on this plan' : 'Not needed: this plan includes no profiles (for example a stamp-cards-only plan)'}
             actions={<><Button size="xs" variant="outline" onClick={() => form.set('template_ids', lookups.templates.map((t) => t.id))}>All</Button><Button size="xs" variant="ghost" onClick={() => form.set('template_ids', [])}>None</Button></>} />
           <CardBody>
@@ -146,7 +159,7 @@ export function PlanForm() {
               })}
             </div>
           </CardBody>
-        </Card>
+        </Card>}
       </div>
     </>
   );
