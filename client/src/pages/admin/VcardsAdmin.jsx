@@ -89,7 +89,7 @@ export function Vcards() {
       <PageHeader title="Profiles" description="Every digital card created on the platform."><Button onClick={openAdd}><Plus />Add Profile</Button></PageHeader>
       <TableCard title="All Profiles" list={list} toolbar={<>
         {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
-        <FilterSelect value={list.params.template_id} onChange={(v) => list.set({ template_id: v })} placeholder="All templates" options={templates.map((t) => ({ value: t.id, label: t.name }))} />
+        <FilterSelect value={list.params.template_id} onChange={(v) => list.set({ template_id: v })} placeholder="All templates" options={templates.map((t) => ({ value: t.id, label: templates.filter((x) => x.name === t.name).length > 1 ? `${t.name} (#${t.id})` : t.name }))} />
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={[{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }]} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search profiles..." />
       </>}>

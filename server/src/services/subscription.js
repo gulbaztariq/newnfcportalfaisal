@@ -105,6 +105,8 @@ async function applyCoupon(plan, code) {
   if (!coupon) throw new Error('Invalid coupon code');
   if (coupon.expire_at && dayjs(coupon.expire_at).endOf('day').isBefore(dayjs())) throw new Error('Coupon code has expired');
   if (coupon.coupon_limit && coupon.coupon_limit_left <= 0) throw new Error('Coupon usage limit reached');
+  if (coupon.min_purchase && price < Number(coupon.min_purchase)) throw new Error(`This coupon needs a purchase of at least ${Number(coupon.min_purchase)}`);
+  if (coupon.max_purchase && price > Number(coupon.max_purchase)) throw new Error(`This coupon works only on purchases up to ${Number(coupon.max_purchase)}`);
   const d = coupon.type === 'percentage' ? (price * Number(coupon.discount)) / 100 : Number(coupon.discount);
   const discount = Math.min(price, Math.round(d * 100) / 100);
   return withTax(plan, price, discount, { id: coupon.id, code: coupon.coupon_name, type: coupon.type, discount: coupon.discount });

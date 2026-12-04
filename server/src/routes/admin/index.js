@@ -392,9 +392,12 @@ r.use('/languages', crud(M.Language, { fields: ['name', 'iso_code', 'status'], b
   },
   canDelete: async (row) => (row.is_default ? 'The default language cannot be deleted' : null) }));
 r.use('/coupon-codes', crud(M.CouponCode, {
-  fields: ['coupon_name', 'type', 'discount', 'expire_at', 'coupon_limit', 'status'], booleans: ['status'], search: ['coupon_name'],
-  labels: { coupon_name: 'Coupon code' }, rules: { coupon_name: 'required|max:60', type: 'required|in:percentage,fixed', discount: 'required|numeric|minv:0', coupon_limit: 'integer|minv:0' },
+  fields: ['coupon_name', 'type', 'discount', 'expire_at', 'coupon_limit', 'min_purchase', 'max_purchase', 'status'], booleans: ['status'], search: ['coupon_name'],
+  labels: { coupon_name: 'Coupon code' }, rules: { coupon_name: 'required|max:60', type: 'required|in:percentage,fixed', discount: 'required|numeric|minv:0', coupon_limit: 'integer|minv:0', min_purchase: 'numeric|minv:0', max_purchase: 'numeric|minv:0' },
   beforeSave: (data, _req, row) => {
+    if (data.min_purchase === '' ) data.min_purchase = null;
+    if (data.max_purchase === '') data.max_purchase = null;
+    if (data.min_purchase && data.max_purchase && Number(data.min_purchase) > Number(data.max_purchase)) fail(422, 'Validation failed', { max_purchase: 'Maximum purchase must be at least the minimum purchase' });
     data.coupon_name = String(data.coupon_name || row?.coupon_name).toUpperCase().replace(/\s+/g, '');
     if (data.type === 'percentage' && Number(data.discount) > 100) fail(422, 'Validation failed', { discount: 'Percentage cannot exceed 100' });
     if (data.expire_at && dayjs(data.expire_at).endOf('day').isBefore(dayjs()) && (data.status === undefined ? row?.status : data.status)) fail(422, 'Validation failed', { expire_at: 'Expiry date must be today or later. Switch the coupon off if it has ended.' });

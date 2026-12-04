@@ -37,12 +37,12 @@ export default function Plans() {
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2"><h3 className="font-display text-lg font-bold">{p.name}</h3>{p.is_default && <Badge tone="primary"><Star className="size-3 fill-current" />Default</Badge>}</div>
-                      <p className="text-xs text-muted-foreground">{p.frequency === 'unlimited' ? 'One-time, no expiry' : Number(p.custom_duration_days) > 0 ? `${label(p.frequency)} · valid ${formatDays(p.custom_duration_days)}` : label(p.frequency)}</p>
+                      <p className="text-xs text-muted-foreground">{p.frequency === 'unlimited' ? 'One-time, no expiry' : Number(p.custom_duration_days) > 0 ? `Valid for ${formatDays(p.custom_duration_days)}` : label(p.frequency)}</p>
                     </div>
                     <Switch size="sm" checked={p.status} disabled={p.is_default} onChange={(v) => status(p, v)} />
                   </div>
                   <p className="mt-5 font-display text-4xl font-extrabold tracking-tight">{money(p.price, p.currency)}</p>
-                  {(Number(p.tax_rate) > 0 || p.custom_duration_days) && <p className="mt-1 text-xs text-muted-foreground">{[Number(p.tax_rate) > 0 && `+ ${p.tax_name || 'tax'} ${Number(p.tax_rate)}%`, p.custom_duration_days && `valid ${formatDays(p.custom_duration_days)}`].filter(Boolean).join(' · ')}</p>}
+                  {Number(p.tax_rate) > 0 && <p className="mt-1 text-xs text-muted-foreground">{[Number(p.tax_rate) > 0 && `+ ${p.tax_name || 'tax'} ${Number(p.tax_rate)}%`].filter(Boolean).join(' · ')}</p>}
                   {kind !== 'loyalty' && Number(p.no_of_vcards) === 0 && p.features?.stamp_cards && <p className="mt-3 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs">This plan only has stamp cards. Open Edit and set Plan type to Loyalty so it appears under Loyalty plans.</p>}
                   <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
                     {(kind === 'loyalty' ? [[Stamp, Number(p.max_customers) > 0 ? `${Number(p.max_customers).toLocaleString()} customers` : 'Unlimited customers'], [Clock, `${p.trial_days || 0}d trial`], [Users, `${p.subscribers} active`]] : [[IdCard, `${p.no_of_vcards} ${Number(p.no_of_vcards) === 1 ? 'profile' : 'profiles'}`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]]).map(([I, t]) => (

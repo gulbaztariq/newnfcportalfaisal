@@ -166,7 +166,7 @@ export default function VcardEditor() {
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[200px_minmax(0,1fr)_350px]">
         {/* section nav */}
-        <Card className="h-fit min-w-0 p-2 xl:col-span-2 2xl:sticky 2xl:top-28 2xl:z-0 2xl:col-span-1">
+        <Card className="scroll-fade h-fit min-w-0 p-2 xl:col-span-2 2xl:sticky 2xl:top-24 2xl:z-10 2xl:col-span-1 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto">
           <div className="flex flex-wrap gap-1 2xl:flex-col 2xl:flex-nowrap">
             {TABS.map(([k, I, l]) => (
               <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition', tab === k ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>

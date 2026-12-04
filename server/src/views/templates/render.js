@@ -384,6 +384,16 @@ ${v.newsletter_popup ? `<div class="modal" id="nlm"><div class="sheet"><h4>${L.n
   var A=${js(v.url_alias)},API='/api/public/vcards/'+encodeURIComponent(A),WFDONE=${js(L.wifi_copied)},WFSTEPS=${js(L.wifi_steps)};
   var $=function(s){return document.querySelector(s)},$$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
   ${sig ? sig.script : ''}
+  /* the floating quick-actions bar steps aside while a form field or the QR download button is under it, so it never covers them */
+  (function(){var bars=$$('nav[aria-label="Quick actions"]').filter(function(n){return getComputedStyle(n).position==='fixed'});if(!bars.length||!('IntersectionObserver' in window))return;
+    var under=[],io=null,H=96;
+    function apply(){var hide=under.length>0;bars.forEach(function(b){b.style.transition='opacity .2s';b.style.opacity=hide?'0':'';b.style.pointerEvents=hide?'none':''})}
+    function mark(el,on){var i=under.indexOf(el);if(on&&i<0)under.push(el);if(!on&&i>=0)under.splice(i,1)}
+    function watch(){if(io)io.disconnect();under=[];io=new IntersectionObserver(function(es){es.forEach(function(e){mark(e.target,e.isIntersecting)});apply()},{rootMargin:'-'+Math.max(0,window.innerHeight-H)+'px 0px 0px 0px',threshold:0});
+      $$('.s-qr a,.s-qr button,form input,form textarea,form select,form button').forEach(function(el){io.observe(el)})}
+    watch();window.addEventListener('resize',watch);
+    document.addEventListener('focusin',function(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){mark(e.target,true);apply()}});
+    document.addEventListener('focusout',function(e){mark(e.target,false);apply()})})();
   var t=$('#toast');function toast(m){t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2400)}
   function post(u,body,isForm){return fetch(u,{method:'POST',headers:isForm?{'X-Requested-With':'XMLHttpRequest'}:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:isForm?body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})}
   var SHARE_TITLE=${js(fullName)},SHARE_URL=${js(link)};
