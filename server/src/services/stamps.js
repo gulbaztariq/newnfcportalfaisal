@@ -46,15 +46,41 @@ function checkPin(pin, stored) {
   const want = Buffer.from(hash, 'hex');
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
-const sign = (program, exp) => crypto.createHmac('sha256', config.jwtSecret).update(`stamps:${program.id}:${exp}:${String(program.pin_hash || '').slice(-12)}`).digest('hex').slice(0, 40);
-/** a counter session: changing the PIN ends every open session */
-const staffToken = (program) => { const exp = Date.now() + STAFF_HOURS * 3600 * 1000; return `${exp}.${sign(program, exp)}`; };
-function staffOk(program, token) {
-  const [exp, sig] = String(token || '').split('.');
-  if (!exp || !sig || Number(exp) < Date.now()) return false;
-  const want = sign(program, exp);
-  return sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+const sign = (program, exp, sid, pinHash) => crypto.createHmac('sha256', config.jwtSecret).update(`stamps:${program.id}:${exp}:${sid}:${String(pinHash || '').slice(-12)}`).digest('hex').slice(0, 40);
+/** a counter session: changing the PIN ends every open session. sid is the staff account, 0 for the shared PIN */
+function staffToken(program, staff) {
+  const exp = Date.now() + STAFF_HOURS * 3600 * 1000; const sid = staff ? staff.id : 0;
+  return `${exp}.${sid}.${sign(program, exp, sid, staff ? staff.pin_hash : program.pin_hash)}`;
 }
+const SHARED = { id: 0, name: 'Counter', role: 'sales', branch: null };
+/** who is at the counter: the staff account (or the shared PIN) a valid token belongs to, else null */
+async function staffOk(program, token) {
+  const [exp, sid, sig] = String(token || '').split('.');
+  if (!exp || sid === undefined || !sig || Number(exp) < Date.now() || !/^\d+$/.test(sid)) return null;
+  let who = SHARED; let pinHash = program.pin_hash;
+  if (Number(sid) > 0) {
+    const st = await M().StampStaff.findOne({ where: { id: Number(sid), program_id: program.id, active: true } });
+    if (!st) return null;
+    who = { id: st.id, name: st.name, role: st.role, branch: st.branch || null }; pinHash = st.pin_hash;
+  }
+  const want = sign(program, exp, sid, pinHash);
+  return sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? who : null;
+}
+/** a PIN typed at the counter: a named staff account first, then the shared PIN */
+async function staffLogin(program, pin) {
+  if (!validPin(pin)) return null;
+  const accounts = await M().StampStaff.findAll({ where: { program_id: program.id, active: true } });
+  for (const a of accounts) if (checkPin(pin, a.pin_hash)) return { token: staffToken(program, a), who: { id: a.id, name: a.name, role: a.role, branch: a.branch || null } };
+  if (checkPin(pin, program.pin_hash)) return { token: staffToken(program), who: SHARED };
+  return null;
+}
+/** a PIN already used by the shared PIN or another staff account would make two people look like one */
+async function pinTaken(program, pin, exceptId) {
+  if (program.pin_hash && checkPin(pin, program.pin_hash)) return true;
+  const accounts = await M().StampStaff.findAll({ where: { program_id: program.id } });
+  return accounts.some((a) => a.id !== Number(exceptId) && checkPin(pin, a.pin_hash));
+}
+const branchesOf = (program) => { try { const b = JSON.parse(program.branches || '[]'); return Array.isArray(b) ? b.filter((x) => typeof x === 'string' && x.trim()) : []; } catch { return []; } };
 
 /* ------------------------------------------------------------ customer limit (from the owner's plans) */
 /** how many customers the owner's plans let register: Infinity when a plan has no limit; a running loyalty plan and a card plan that includes stamp cards both count, the roomier one wins */
@@ -116,20 +142,26 @@ async function checkCooldown(program, customer) {
   }
 }
 /** give stamps; a customer who has just been stamped has to wait the cool-down (it stops double stamping on one bill) */
-async function addStamps(program, customer, qty, { by = 'staff', note } = {}) {
+const who = (w) => ({ staff_name: w && w.name ? String(w.name).slice(0, 80) : null, branch: w && w.branch ? String(w.branch).slice(0, 60) : null });
+async function addStamps(program, customer, qty, { by = 'staff', note, staff } = {}) {
   const n = Math.min(Math.max(parseInt(qty, 10) || 1, 1), by === 'owner' ? 50 : program.max_per_visit || 1);
-  if (by === 'staff') await checkCooldown(program, customer);
+  if (by === 'staff') { // a second stamp inside the wait time is refused and logged, so repeated tries show up in the owner's records
+    try { await checkCooldown(program, customer); } catch (e) {
+      await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'blocked', qty: 0, by, note: 'Stamp refused: too soon after the last one', ...who(staff) });
+      throw e;
+    }
+  }
   const total = customer.stamps + n;
   await customer.update({ stamps: total, total_stamps: customer.total_stamps + n, rewards_earned: customer.rewards_redeemed + Math.floor(total / program.stamps_required), last_stamp_at: new Date() });
-  await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'stamp', qty: n, by, note: note ? String(note).slice(0, 200) : null });
+  await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'stamp', qty: n, by, note: note ? String(note).slice(0, 200) : null, ...who(staff) });
   return { added: n, reward_ready: available(program, customer) > 0 };
 }
 /** rewards a customer can claim now: stamps beyond the ones already spent on redeemed rewards */
 const available = (program, c) => Math.max(0, Math.floor(c.stamps / program.stamps_required));
-async function redeem(program, customer, { by = 'staff', note } = {}) {
+async function redeem(program, customer, { by = 'staff', note, staff } = {}) {
   if (!available(program, customer)) throw new HttpError(422, `This customer needs ${program.stamps_required - customer.stamps} more stamp${program.stamps_required - customer.stamps === 1 ? '' : 's'} for the reward.`);
   await customer.update({ stamps: customer.stamps - program.stamps_required, rewards_redeemed: customer.rewards_redeemed + 1 }); // rewards_earned stays: it already counted this one
-  await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'redeem', qty: program.stamps_required, by, note: note ? String(note).slice(0, 200) : null });
+  await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'redeem', qty: program.stamps_required, by, note: note ? String(note).slice(0, 200) : null, ...who(staff) });
 }
 /** the owner fixes a mistake: sets the current stamps */
 async function adjust(program, customer, stamps, note) {
@@ -138,6 +170,65 @@ async function adjust(program, customer, stamps, note) {
   await customer.update({ stamps: to, rewards_earned: Math.max(customer.rewards_earned, customer.rewards_redeemed + Math.floor(to / program.stamps_required)) });
 }
 
+
+/** undo a stamp or a reward (a refund, or a wrong tap). The event stays in the record, marked as reversed, with a new line saying who undid it */
+async function reverseEvent(program, event, { by = 'owner', staff, note } = {}) {
+  if (!event || event.program_id !== program.id || !['stamp', 'redeem'].includes(event.type)) throw new HttpError(404, 'Nothing to undo');
+  if (event.reversed) throw new HttpError(422, 'This was already undone');
+  const c = await M().StampCustomer.findByPk(event.customer_id);
+  if (!c) throw new HttpError(404, 'Customer not found');
+  if (event.type === 'stamp') {
+    if (c.stamps < event.qty) throw new HttpError(422, 'These stamps were already spent on a reward. Undo that reward first.');
+    await c.update({ stamps: c.stamps - event.qty, total_stamps: Math.max(0, c.total_stamps - event.qty), rewards_earned: Math.max(c.rewards_redeemed, c.rewards_earned - (Math.floor(c.stamps / program.stamps_required) - Math.floor((c.stamps - event.qty) / program.stamps_required))) });
+  } else {
+    await c.update({ stamps: c.stamps + event.qty, rewards_redeemed: Math.max(0, c.rewards_redeemed - 1) });
+  }
+  await event.update({ reversed: true });
+  await M().StampEvent.create({ program_id: program.id, customer_id: c.id, type: 'reverse', qty: event.qty, by, ref_id: event.id, note: note ? String(note).slice(0, 200) : (event.type === 'stamp' ? 'Stamp undone' : 'Reward undone'), ...who(staff) });
+  return c;
+}
+
+/** a customer's full record: every event with who and where, plus how often they visit */
+async function history(program, customer) {
+  const rows = await M().StampEvent.findAll({ where: { customer_id: customer.id, program_id: program.id }, order: [['id', 'DESC']], limit: 200 });
+  const visits = rows.filter((e) => e.type === 'stamp' && !e.reversed);
+  const days = visits.map((e) => dayjs(e.created_at).startOf('day').valueOf());
+  const distinct = [...new Set(days)].sort((a, b) => a - b);
+  const gaps = distinct.slice(1).map((d, i) => (d - distinct[i]) / 86400000);
+  return {
+    visits: distinct.length,
+    avg_days_between: gaps.length ? Math.round((gaps.reduce((a, b) => a + b, 0) / gaps.length) * 10) / 10 : null,
+    first_visit: distinct.length ? new Date(distinct[0]) : null,
+    events: rows.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, staff: e.staff_name, branch: e.branch, reversed: !!e.reversed, at: e.created_at })),
+  };
+}
+
+/** headline numbers for the owner: totals, redemption rate, new vs returning, branches, staff and refused attempts */
+async function analytics(program, days = 30) {
+  const since = dayjs().subtract(days, 'day').startOf('day').toDate();
+  const [events, customers] = await Promise.all([
+    M().StampEvent.findAll({ where: { program_id: program.id, type: { [Op.in]: ['stamp', 'redeem', 'reverse', 'blocked'] } }, attributes: ['id', 'customer_id', 'type', 'qty', 'reversed', 'staff_name', 'branch', 'created_at'] }),
+    M().StampCustomer.findAll({ where: { program_id: program.id }, attributes: ['id', 'created_at', 'rewards_earned', 'rewards_redeemed'] }),
+  ]);
+  const live = events.filter((e) => e.type === 'stamp' && !e.reversed);
+  const inRange = (e) => new Date(e.created_at) >= since;
+  const visitDays = {};
+  live.forEach((e) => { (visitDays[e.customer_id] = visitDays[e.customer_id] || new Set()).add(dayjs(e.created_at).format('YYYY-MM-DD')); });
+  const returning = Object.values(visitDays).filter((s) => s.size > 1).length;
+  const newCust = customers.filter((c) => new Date(c.created_at) >= since).length;
+  const earned = customers.reduce((a, c) => a + (c.rewards_earned || 0), 0);
+  const redeemed = events.filter((e) => e.type === 'redeem' && !e.reversed).length;
+  const tally = (key) => { const m = {}; live.filter(inRange).forEach((e) => { const k = e[key] || (key === 'branch' ? 'No branch' : 'Counter'); m[k] = (m[k] || 0) + e.qty; }); return Object.entries(m).map(([name, stamps]) => ({ name, stamps })).sort((a, b) => b.stamps - a.stamps); };
+  const series = []; for (let i = days - 1; i >= 0; i--) { const d = dayjs().subtract(i, 'day').format('YYYY-MM-DD'); series.push({ date: d, stamps: live.filter((e) => dayjs(e.created_at).format('YYYY-MM-DD') === d).reduce((a, e) => a + e.qty, 0) }); }
+  return {
+    days, customers: customers.length, new_customers: newCust,
+    returning_customers: returning, one_visit_customers: Math.max(0, Object.keys(visitDays).length - returning),
+    stamps_total: live.reduce((a, e) => a + e.qty, 0), stamps_period: live.filter(inRange).reduce((a, e) => a + e.qty, 0),
+    rewards_earned: earned, rewards_redeemed: redeemed, redemption_rate: earned ? Math.round((redeemed / earned) * 100) : 0,
+    undone: events.filter((e) => e.type === 'reverse' && inRange(e)).length, refused: events.filter((e) => e.type === 'blocked' && inRange(e)).length,
+    by_branch: tally('branch'), by_staff: tally('staff_name'), series,
+  };
+}
 
 /* ------------------------------------------------------------ CNIC + e-mail identity (id_mode = cnic) */
 const OTP_MINUTES = 10, OTP_TRIES = 5, OTP_SENDS = 5;
@@ -229,7 +320,7 @@ const cardView = (program, c) => ({
   name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
   rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps,
 });
-const programView = (p) => ({ design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {
@@ -240,4 +331,4 @@ async function liveProgram(slug) {
   return f.stamp_cards ? program : null;
 }
 
-module.exports = { findExisting, customerLimit, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { findExisting, customerLimit, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
