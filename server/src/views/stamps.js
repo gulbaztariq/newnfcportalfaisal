@@ -89,6 +89,27 @@ try{localStorage.setItem(key,x.j.token||'')}catch(e){}location.href=x.j.url}).ca
   return shell(p, app, body, script, nonce);
 }
 
+function infoPanel(p, c) {
+  const rows = [];
+  if (p.offers) rows.push(['ri-price-tag-3-line', 'Offers', esc(p.offers)]);
+  if (p.hours) rows.push(['ri-time-line', 'Open', esc(p.hours)]);
+  if (p.address) rows.push(['ri-map-pin-line', 'Find us', esc(p.address)]);
+  if (p.contact_phone) rows.push(['ri-phone-line', 'Call', `<a href="tel:${esc(String(p.contact_phone).replace(/[^\d+]/g, ''))}">${esc(p.contact_phone)}</a>`]);
+  if (p.whatsapp) rows.push(['ri-whatsapp-line', 'WhatsApp', `<a href="https://wa.me/${esc(String(p.whatsapp).replace(/\D/g, ''))}" rel="noopener">Message ${esc(p.name)}</a>`]);
+  const list = rows.length ? `<ul style="list-style:none;margin:0 0 4px;padding:0;display:grid;gap:9px;font-size:14px">${rows.map(([i, t, x]) => `<li style="display:flex;gap:9px"><i class="${i}" style="color:var(--p);margin-top:2px"></i><span><b>${t}:</b> ${x}</span></li>`).join('')}</ul>` : '';
+  const bday = p.birthday_bonus > 0 ? `Tell us your birthday and get ${p.birthday_bonus} bonus stamp${p.birthday_bonus > 1 ? 's' : ''} on your birthday visit.` : 'Optional: tell us your birthday.';
+  return `<div class="panel" style="margin-top:14px">${list}
+<form id="pf" class="stack" novalidate style="margin-top:${rows.length ? 14 : 0}px"><b style="font-size:14px">Your details</b><p class="terms" style="margin:0">${bday}</p>
+<div><label for="bd">Birthday</label><input id="bd" type="date" value="${c.birthday ? `2000-${esc(c.birthday)}` : ''}"></div>
+<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="cs" type="checkbox" style="width:auto;margin-top:3px" ${c.consent ? 'checked' : ''}><span>Send me offers and greetings from ${esc(p.name)}</span></label>
+<button class="btn pri" type="submit">Save my details</button><div id="pm" class="msg" hidden></div></form>
+<form id="fb" class="stack" novalidate style="margin-top:14px"><b style="font-size:14px">Tell us how we did</b><p class="terms" style="margin:0">Anonymous. The owner never sees who wrote it.</p>
+<div><label for="rt">Rating</label><select id="rt"><option value="5">5 - Loved it</option><option value="4">4 - Good</option><option value="3">3 - Okay</option><option value="2">2 - Poor</option><option value="1">1 - Bad</option></select></div>
+<div><label for="fm">Message (optional)</label><textarea id="fm" rows="2" maxlength="500" style="width:100%"></textarea></div>
+<input class="hp" id="fw" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" type="submit">Send feedback</button><div id="fo" class="msg" hidden></div></form></div>`;
+}
+
 function card({ program: p, card: c, token, app, nonce }) {
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
 <div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
@@ -96,7 +117,7 @@ function card({ program: p, card: c, token, app, nonce }) {
 <div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
 <div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
 <div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
-${rules(p)}<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>`;
+${rules(p)}<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>${infoPanel(p, c)}`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
 var D=${JSON.stringify(dz(p))},grid=document.getElementById('grid');
 function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?D.gift:D.icon)+'"></i></div>'}grid.innerHTML=h;
@@ -104,7 +125,11 @@ document.getElementById('n').textContent=c.stamps;document.getElementById('used'
 var left=c.required-c.stamps;document.getElementById('left').textContent=c.rewards_ready?'':left+' to go'}
 draw(${JSON.stringify(c)});
 function poll(){if(document.hidden)return;fetch('/stamps/'+slug+'/c/'+token+'?json=1',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.card)draw(j.card)}).catch(function(){})}
-setInterval(poll,6000);document.addEventListener('visibilitychange',poll)})();`;
+setInterval(poll,6000);document.addEventListener('visibilitychange',poll);
+function post(path,body,out){var o=document.getElementById(out);o.hidden=true;return fetch('/stamps/'+slug+'/c/'+token+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){o.className='msg '+(r.ok?'ok':'bad');o.textContent=r.ok?j.message:((j.errors&&Object.values(j.errors)[0])||j.message||'Something went wrong');o.hidden=false;return r.ok})}).catch(function(){o.className='msg bad';o.textContent='No connection. Please try again.';o.hidden=false})}
+document.getElementById('pf').addEventListener('submit',function(e){e.preventDefault();var d=document.getElementById('bd').value;post('/profile',{birthday:d?d.slice(5):'',consent:document.getElementById('cs').checked},'pm')});
+document.getElementById('fb').addEventListener('submit',function(e){e.preventDefault();post('/feedback',{rating:document.getElementById('rt').value,message:document.getElementById('fm').value,website:document.getElementById('fw').value},'fo').then(function(ok){if(ok)document.getElementById('fm').value=''})});
+})();`;
   return shell(p, app, body, script, nonce, `${p.name} · Stamp card`);
 }
 

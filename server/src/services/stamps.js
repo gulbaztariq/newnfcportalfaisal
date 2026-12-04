@@ -142,6 +142,11 @@ async function checkCooldown(program, customer) {
   }
 }
 /** give stamps; a customer who has just been stamped has to wait the cool-down (it stops double stamping on one bill) */
+/** extra stamps on the customer's birthday, once a year */
+function birthdayBonus(program, c) {
+  if (!(program.birthday_bonus > 0) || !c.birthday) return 0;
+  return c.birthday === dayjs().format('MM-DD') && c.birthday_year !== new Date().getFullYear() ? program.birthday_bonus : 0;
+}
 const who = (w) => ({ staff_name: w && w.name ? String(w.name).slice(0, 80) : null, branch: w && w.branch ? String(w.branch).slice(0, 60) : null });
 async function addStamps(program, customer, qty, { by = 'staff', note, staff } = {}) {
   const n = Math.min(Math.max(parseInt(qty, 10) || 1, 1), by === 'owner' ? 50 : program.max_per_visit || 1);
@@ -151,10 +156,14 @@ async function addStamps(program, customer, qty, { by = 'staff', note, staff } =
       throw e;
     }
   }
-  const total = customer.stamps + n;
-  await customer.update({ stamps: total, total_stamps: customer.total_stamps + n, rewards_earned: customer.rewards_redeemed + Math.floor(total / program.stamps_required), last_stamp_at: new Date() });
+  const before = available(program, customer);
+  const bonus = birthdayBonus(program, customer);
+  const total = customer.stamps + n + bonus;
+  await customer.update({ ...(bonus ? { birthday_year: new Date().getFullYear() } : {}), stamps: total, total_stamps: customer.total_stamps + n + bonus, rewards_earned: customer.rewards_redeemed + Math.floor(total / program.stamps_required), last_stamp_at: new Date() });
   await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'stamp', qty: n, by, note: note ? String(note).slice(0, 200) : null, ...who(staff) });
-  return { added: n, reward_ready: available(program, customer) > 0 };
+  if (bonus) await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'bonus', qty: bonus, by, note: 'Birthday bonus', ...who(staff) });
+  if (!before && available(program, customer) > 0) require('./stampnotify').rewardReady(program, customer).catch(() => {});
+  return { added: n, bonus, reward_ready: available(program, customer) > 0 };
 }
 /** rewards a customer can claim now: stamps beyond the ones already spent on redeemed rewards */
 const available = (program, c) => Math.max(0, Math.floor(c.stamps / program.stamps_required));
@@ -207,10 +216,10 @@ async function history(program, customer) {
 async function analytics(program, days = 30) {
   const since = dayjs().subtract(days, 'day').startOf('day').toDate();
   const [events, customers] = await Promise.all([
-    M().StampEvent.findAll({ where: { program_id: program.id, type: { [Op.in]: ['stamp', 'redeem', 'reverse', 'blocked'] } }, attributes: ['id', 'customer_id', 'type', 'qty', 'reversed', 'staff_name', 'branch', 'created_at'] }),
+    M().StampEvent.findAll({ where: { program_id: program.id, type: { [Op.in]: ['stamp', 'bonus', 'redeem', 'reverse', 'blocked'] } }, attributes: ['id', 'customer_id', 'type', 'qty', 'reversed', 'staff_name', 'branch', 'created_at'] }),
     M().StampCustomer.findAll({ where: { program_id: program.id }, attributes: ['id', 'created_at', 'rewards_earned', 'rewards_redeemed'] }),
   ]);
-  const live = events.filter((e) => e.type === 'stamp' && !e.reversed);
+  const live = events.filter((e) => (e.type === 'stamp' || e.type === 'bonus') && !e.reversed);
   const inRange = (e) => new Date(e.created_at) >= since;
   const visitDays = {};
   live.forEach((e) => { (visitDays[e.customer_id] = visitDays[e.customer_id] || new Set()).add(dayjs(e.created_at).format('YYYY-MM-DD')); });
@@ -318,9 +327,9 @@ const ident = (program, c) => (program.id_mode === 'cnic' ? `CNIC ••••�
 /** what the customer's own card page may show */
 const cardView = (program, c) => ({
   name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
-  rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps,
+  rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, birthday: c.birthday || null, consent: !!c.consent,
 });
-const programView = (p) => ({ product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ contact_phone: p.contact_phone || null, whatsapp: p.whatsapp || null, address: p.address || null, hours: p.hours || null, offers: p.offers || null, birthday_bonus: p.birthday_bonus || 0, product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {

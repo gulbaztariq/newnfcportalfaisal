@@ -63,9 +63,11 @@ async function overdueInvoices() {
   await M.Invoice.update({ status: 'overdue' }, { where: { status: { [Op.in]: ['sent', 'partial'] }, due_date: { [Op.lt]: dayjs().format('YYYY-MM-DD') } } });
 }
 
+async function stampMessages() { await require('./stampnotify').sweep(); }
+
 /** Everything the hourly timer does, awaitable (used by scripts/cron.js on hosts that cannot keep timers alive) */
 async function runHourly() {
-  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices]]) {
+  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices], ['stampMessages', stampMessages]]) {
     try { await fn(); } catch (e) { console.error(`job ${name}`, e.message); }
   }
 }
@@ -77,6 +79,7 @@ function start() {
     expiryReminders().catch((e) => console.error('job expiryReminders', e.message));
     weeklyProductSync().catch((e) => console.error('job weeklyProductSync', e.message));
     overdueInvoices().catch((e) => console.error('job overdueInvoices', e.message));
+    stampMessages().catch((e) => console.error('job stampMessages', e.message));
   };
   const courier = () => courierSync().catch((e) => console.error('job courierSync', e.message));
   setTimeout(hourly, 30_000);
