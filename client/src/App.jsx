@@ -143,6 +143,7 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/claim/:code" element={<ClaimLink />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/register/restaurant" element={<Register kind="loyalty" />} />
               <Route path="/forgot-password" element={<Forgot />} />
               <Route path="/reset-password" element={<Reset />} />
               <Route path="/verify-email" element={<Verify />} />

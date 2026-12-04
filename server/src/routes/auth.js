@@ -215,14 +215,14 @@ async function checkBotAndDomain(req) {
   if (await extras.isBlockedEmail(req.body.email)) fail(422, 'Validation failed', { email: 'This e-mail domain is not allowed' });
 }
 
-async function createAccount({ first_name, last_name, email, password, contact, region_code, referral, avatar, verified }) {
+async function createAccount({ first_name, last_name, email, password, contact, region_code, referral, avatar, verified, loyaltyOnly }) {
   const user = await User.create({
     first_name, last_name, email, role: 'user', contact, region_code, avatar,
     password: await bcrypt.hash(String(password), 12),
     email_verified_at: verified ? new Date() : null,
     affiliate_code: crypto.randomBytes(5).toString('hex'),
   });
-  await subs.assignDefaultPlan(user.id);
+  if (!loyaltyOnly) await subs.assignDefaultPlan(user.id); // a restaurant signing up for loyalty gets no business card plan or trial: they choose a loyalty plan
   if (referral) {
     const affiliator = await User.findOne({ where: { affiliate_code: String(referral) } });
     if (affiliator) {
@@ -231,7 +231,7 @@ async function createAccount({ first_name, last_name, email, password, contact, 
     }
   }
   extras.slack('user_registered', `New user registered: ${first_name} ${last_name} <${email}>`);
-  await onboarding.defaultVcard(user);
+  if (!loyaltyOnly) await onboarding.defaultVcard(user);
   return User.scope('withSecrets').findByPk(user.id);
 }
 
@@ -246,7 +246,7 @@ r.post('/register', authLimiter, wrap(async (req, res) => {
   const email = String(req.body.email).toLowerCase().trim();
   if (await User.findOne({ where: { email } })) fail(422, 'Validation failed', { email: 'This e-mail is already registered' });
   const needsVerify = s.email_verification_enable === '1';
-  const user = await createAccount({ ...pick(req.body, ['first_name', 'last_name', 'password', 'contact', 'region_code', 'referral']), email, verified: !needsVerify });
+  const user = await createAccount({ ...pick(req.body, ['first_name', 'last_name', 'password', 'contact', 'region_code', 'referral']), email, verified: !needsVerify, loyaltyOnly: req.body.signup_kind === 'loyalty' });
   if (needsVerify) {
     await sendVerification(user);
     return res.status(201).json({ verify: true, message: 'Account created! We sent you a link to verify your e-mail address.' });
@@ -279,7 +279,7 @@ r.post('/google', authLimiter, wrap(async (req, res) => {
   if (!user) {
     if ((await settings.get('register_enable')) !== '1') fail(403, 'Registration is currently disabled');
     if (await extras.isBlockedEmail(g.email)) fail(422, 'This e-mail domain is not allowed');
-    user = await createAccount({ ...g, password: crypto.randomBytes(24).toString('hex'), referral: req.body.referral, verified: true });
+    user = await createAccount({ ...g, password: crypto.randomBytes(24).toString('hex'), referral: req.body.referral, verified: true, loyaltyOnly: req.body.signup_kind === 'loyalty' });
   } else if (!user.email_verified_at) await user.update({ email_verified_at: new Date() });
   if (!user.is_active) fail(403, 'Your account is deactivated. Please contact the administrator.');
   if (!org.canSignIn(user)) fail(403, org.LOCKED_MESSAGE);
@@ -293,7 +293,7 @@ r.post('/facebook', authLimiter, wrap(async (req, res) => {
   if (!user) {
     if ((await settings.get('register_enable')) !== '1') fail(403, 'Registration is currently disabled');
     if (await extras.isBlockedEmail(g.email)) fail(422, 'This e-mail domain is not allowed');
-    user = await createAccount({ ...g, password: crypto.randomBytes(24).toString('hex'), referral: req.body.referral, verified: true });
+    user = await createAccount({ ...g, password: crypto.randomBytes(24).toString('hex'), referral: req.body.referral, verified: true, loyaltyOnly: req.body.signup_kind === 'loyalty' });
   } else if (!user.email_verified_at) await user.update({ email_verified_at: new Date() });
   if (!user.is_active) fail(403, 'Your account is deactivated. Please contact the administrator.');
   if (!org.canSignIn(user)) fail(403, org.LOCKED_MESSAGE);
