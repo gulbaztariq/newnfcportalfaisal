@@ -340,6 +340,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     max_per_visit: { type: T.INTEGER, defaultValue: 1 }, // stamps staff can give in one go
     cooldown_minutes: { type: T.INTEGER, defaultValue: 30 }, // one stamp round per customer per this time (0 = no limit)
     color: { type: T.STRING(9), defaultValue: '#e11d48' },
+    design: { type: T.STRING(12), defaultValue: 'classic' }, // ready-made look of the card: classic | cafe | grill | sweet | fresh
     logo: T.STRING(255),
     message: T.STRING(300), // short line shown on the card
     terms: T.STRING(500),

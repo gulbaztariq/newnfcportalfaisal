@@ -3,6 +3,11 @@
  * Plain server-rendered HTML with one small inline script per page (CSP nonce), like the contact tag pages.
  */
 const { esc } = require('../utils/html');
+const DESIGNS = {
+  classic: { icon: 'ri-check-line', gift: 'ri-gift-2-fill' }, cafe: { icon: 'ri-cup-fill', gift: 'ri-gift-2-fill' }, grill: { icon: 'ri-fire-fill', gift: 'ri-restaurant-2-fill' },
+  sweet: { icon: 'ri-heart-3-fill', gift: 'ri-cake-3-fill' }, fresh: { icon: 'ri-leaf-fill', gift: 'ri-gift-2-fill' },
+};
+const dz = (p) => DESIGNS[p && p.design] || DESIGNS.classic;
 
 const CSS = `
 :root{--bg:#f6f4f1;--card:#fff;--tx:#1c1917;--muted:#78716c;--line:#e7e5e4;--ok:#16a34a;--bad:#dc2626}
@@ -31,18 +36,29 @@ input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(-
 .hp{position:absolute;left:-9999px;opacity:0}.foot{margin-top:16px;text-align:center;font-size:12px;color:var(--muted)}.foot a{color:inherit;font-weight:600}
 .cust{padding:16px;border:1.5px solid var(--line);border-radius:18px}.cust h2{font-size:19px}.cust p{color:var(--muted);font-size:14px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.link{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;justify-self:center}
+
+.dot{border-radius:var(--r,50%)}
+.d-cafe{--r:50%}.d-cafe body,body.d-cafe{background:#f3eadf}@media(prefers-color-scheme:dark){body.d-cafe{background:#1b1612}}
+.d-cafe .panel{border-color:color-mix(in srgb,var(--p) 25%,var(--line))}
+.d-cafe .dot:not(.on):not(.gift),.d-grill .dot:not(.on):not(.gift),.d-sweet .dot:not(.on):not(.gift),.d-fresh .dot:not(.on):not(.gift){color:color-mix(in srgb,var(--p) 26%,transparent)}
+.d-grill{--r:16px}.d-grill .hero{background:#1c1917;border-bottom:5px solid var(--p)}.d-grill .hero h1{color:#fff}.d-grill .hero:after{background:radial-gradient(closest-side,color-mix(in srgb,var(--p) 40%,transparent),transparent)}
+.d-grill .dot{border-style:solid;border-width:2px}.d-grill .dot.on{box-shadow:0 6px 14px -6px var(--p)}
+.d-sweet{--r:50%}.d-sweet .hero{background:color-mix(in srgb,var(--p) 13%,#fff);color:var(--p)}.d-sweet .hero p{color:color-mix(in srgb,var(--p) 80%,#000)}@media(prefers-color-scheme:dark){.d-sweet .hero{background:color-mix(in srgb,var(--p) 22%,#1f1c1a)}.d-sweet .hero p{color:#fff}}
+.d-sweet .hero:after{display:none}.d-sweet .panel,.d-sweet .hero{border-radius:32px 32px 0 0}.d-sweet .panel{border-radius:0 0 32px 32px}
+.d-fresh{--r:30%}.d-fresh .hero{background:linear-gradient(135deg,var(--p),color-mix(in srgb,var(--p) 50%,#022c22))}
+.d-fresh .reward{border:1.5px dashed color-mix(in srgb,var(--p) 50%,transparent)}
 `;
 
 const head = (title, color, app) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${esc(color || '#e11d48')}"><title>${esc(title)}</title><link rel="icon" href="${esc(app?.favicon || '/brand/favicon.svg')}"><link rel="stylesheet" href="/vendor/remixicon/remixicon.css"><style>${CSS}</style>`;
 const foot = (app) => `<p class="foot">Stamp cards by <a href="/" target="_blank" rel="noopener">${esc(app?.app_name || 'NFC Profile')}</a></p>`;
 const style = (p) => `--p:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#e11d48'}`;
 const cols = (n) => (n <= 5 ? n : n <= 10 ? 5 : n <= 12 ? 6 : 6);
-const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}</head><body style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}</head><body class="d-${esc(DESIGNS[p.design] ? p.design : 'classic')}" style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 
 /** one dot per stamp, the last one is the gift */
-const dots = (card) => Array.from({ length: card.required }, (_, i) => {
+const dots = (card, d) => Array.from({ length: card.required }, (_, i) => {
   const last = i === card.required - 1; const on = i < card.stamps;
-  return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? '<i class="ri-gift-2-fill"></i>' : '<i class="ri-check-line"></i>'}</div>`;
+  return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? `<i class="${d.gift}"></i>` : `<i class="${d.icon}"></i>`}</div>`;
 }).join('');
 
 function joinPhone({ program: p, app, nonce }) {
@@ -67,14 +83,14 @@ try{localStorage.setItem(key,x.j.token||'')}catch(e){}location.href=x.j.url}).ca
 function card({ program: p, card: c, token, app, nonce }) {
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
 <div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
-<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c)}</div>
+<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c, dz(p))}</div>
 <div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
 <div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
 <div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
 <p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
-var grid=document.getElementById('grid');
-function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?'ri-gift-2-fill':'ri-check-line')+'"></i></div>'}grid.innerHTML=h;
+var D=${JSON.stringify(dz(p))},grid=document.getElementById('grid');
+function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?D.gift:D.icon)+'"></i></div>'}grid.innerHTML=h;
 document.getElementById('n').textContent=c.stamps;document.getElementById('used').textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;
 var left=c.required-c.stamps;document.getElementById('left').textContent=c.rewards_ready?'':left+' to go'}
 draw(${JSON.stringify(c)});

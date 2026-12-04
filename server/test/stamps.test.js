@@ -71,6 +71,19 @@ test('owner dashboard: stats, customers, manual stamp and export; changing the P
   assert.equal((await o.del(`/api/user/stamps/customers/${id}`)).status, 200);
 });
 
+test('card designs: five ready-made looks, bad one refused, the public pages follow the choice', async () => {
+  const base = { name: 'Grill House', reward: 'Free dessert', stamps_required: 3, max_per_visit: 2, cooldown_minutes: 0 };
+  const g0 = await o.get('/api/user/stamps'); assert.equal(g0.body.program?.design, 'classic', JSON.stringify(g0.body).slice(0, 200));
+  const bad = await o.put('/api/user/stamps', { ...base, design: 'neon' }); assert.equal(bad.status, 422); assert.ok(bad.body.errors.design);
+  for (const [d, icon] of [['cafe', 'ri-cup-fill'], ['grill', 'ri-fire-fill'], ['sweet', 'ri-heart-3-fill'], ['fresh', 'ri-leaf-fill'], ['classic', 'ri-check-line']]) {
+    const ok = await o.put('/api/user/stamps', { ...base, design: d, color: '#112233' }); assert.equal(ok.status, 200, JSON.stringify(ok.body)); assert.equal(ok.body.program.design, d);
+    const j = await anon.post(`/stamps/${slug}/join`, { phone: '0300 1234567' });
+    const html = String((await anon.get(`/stamps/${slug}/c/${j.body.token}`)).text);
+    assert.match(html, new RegExp(`class="d-${d}"`)); assert.ok(html.includes(icon), `${d} uses ${icon}`);
+  }
+  const keep = await o.put('/api/user/stamps', base); assert.equal(keep.body.program.design, 'classic', 'leaving the design out keeps the current one');
+});
+
 test('when the plan loses the feature the public card goes dark', async () => {
   await M.Subscription.update({ status: 'inactive' }, { where: { user_id: owner.id } });
   assert.equal((await anon.get(`/stamps/${slug}`)).status, 404);

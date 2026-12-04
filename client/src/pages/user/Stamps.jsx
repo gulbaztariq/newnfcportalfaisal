@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Stamp, Gift, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil } from 'lucide-react';
+import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import {
@@ -11,6 +11,20 @@ import {
 } from '@/components/ui';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
+/* the five ready-made designs: same names, icons and colours as the public pages (server/src/services/stamps.js) */
+export const DESIGNS = {
+  classic: { name: 'Classic', color: '#e11d48', icon: Check, gift: Gift, shape: '50%', hero: 'solid' },
+  cafe: { name: 'Café', color: '#8a5a3c', icon: Coffee, gift: Gift, shape: '50%', hero: 'solid' },
+  grill: { name: 'Grill', color: '#ea580c', icon: Flame, gift: UtensilsCrossed, shape: '16%', hero: 'dark' },
+  sweet: { name: 'Sweet', color: '#db2777', icon: Heart, gift: CakeSlice, shape: '50%', hero: 'soft' },
+  fresh: { name: 'Fresh', color: '#16a34a', icon: Leaf, gift: Gift, shape: '30%', hero: 'gradient' },
+};
+const heroStyle = (kind) => ({
+  solid: { background: 'var(--p)', color: '#fff' },
+  dark: { background: '#1c1917', color: '#fff', borderBottom: '4px solid var(--p)' },
+  soft: { background: 'color-mix(in srgb, var(--p) 13%, #fff)', color: 'var(--p)' },
+  gradient: { background: 'linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 50%, #022c22))', color: '#fff' },
+}[kind]);
 const phoneShow = (p) => (p ? `+${p}` : '');
 
 /* ------------------------------------------------------------ settings / setup form */
@@ -18,7 +32,7 @@ function ProgramForm({ program, onSaved }) {
   const editing = !!program;
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -37,6 +51,25 @@ function ProgramForm({ program, onSaved }) {
             <Field label="Business name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} maxLength={120} placeholder="e.g. Karachi Grill House" /></Field>
             <Field label="Reward" required error={form.errors.reward} hint="What the customer gets when the card is full" className="sm:col-span-2"><Input {...form.input('reward')} maxLength={160} placeholder="e.g. Free dessert" /></Field>
             <Field label="Stamps needed for the reward" error={form.errors.stamps_required}><Input {...num('stamps_required')} min={2} max={30} /></Field>
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-sm font-medium">Card design</p>
+              <div className="grid grid-cols-5 gap-2">
+                {Object.entries(DESIGNS).map(([key, d]) => {
+                  const Icon = d.icon; const on = v.design === key;
+                  return (
+                    <button key={key} type="button" aria-pressed={on} onClick={() => { form.set('design', key); form.set('color', d.color); }}
+                      className={`cursor-pointer rounded-2xl border-2 p-2 text-center transition ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
+                      <span className="mx-auto mb-1.5 grid h-9 place-items-center rounded-lg" style={{ '--p': d.color, ...heroStyle(d.hero) }}>
+                        <span className="grid size-5 place-items-center bg-white/90 text-[0]" style={{ borderRadius: d.shape }}><Icon className="size-3" style={{ color: d.color }} /></span>
+                      </span>
+                      <span className="text-xs font-medium">{d.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {form.errors.design && <p className="mt-1 text-xs text-danger">{form.errors.design}</p>}
+              <p className="mt-1.5 text-xs text-muted-foreground">Picking a design sets its suggested colour. You can change the colour below.</p>
+            </div>
             <ColorInput label="Card colour" value={v.color} onChange={(c) => form.set('color', c)} />
             <Field label="Short message" error={form.errors.message} hint="Shown at the top of the card" className="sm:col-span-2"><Input {...form.input('message')} maxLength={300} placeholder="e.g. Every 8th visit is on us" /></Field>
             <Field label="Terms" error={form.errors.terms} hint="Optional, shown under the card" className="sm:col-span-2"><Textarea {...form.input('terms')} rows={2} maxLength={500} placeholder="e.g. One stamp per bill of Rs 1,000 or more." /></Field>
@@ -73,21 +106,22 @@ function Preview({ v }) {
   const n = Math.min(Math.max(parseInt(v.stamps_required, 10) || 8, 2), 30);
   const cols = n <= 5 ? n : 5;
   const filled = Math.min(3, n - 1);
+  const d = DESIGNS[v.design] || DESIGNS.classic; const StampIcon = d.icon; const GiftIcon = d.gift;
   return (
     <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm" style={{ '--p': /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '#e11d48' }}>
-      <div className="px-5 py-5 text-center text-white" style={{ background: 'var(--p)' }}>
+      <div className="px-5 py-5 text-center" style={heroStyle(d.hero)}>
         <p className="font-display text-lg font-bold">{v.name || 'Your business'}</p>
         <p className="mt-1 text-sm opacity-90">{v.message || 'Collect stamps, get rewarded.'}</p>
       </div>
       <div className="p-5">
         <div className="mb-4 flex items-center gap-3 rounded-2xl p-3" style={{ background: 'color-mix(in srgb, var(--p) 10%, transparent)' }}>
-          <Gift className="size-6" style={{ color: 'var(--p)' }} />
+          <GiftIcon className="size-6" style={{ color: 'var(--p)' }} />
           <div><p className="text-[11px] uppercase tracking-wide text-muted-foreground">Your reward</p><p className="font-semibold">{v.reward || 'A free reward'}</p></div>
         </div>
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {Array.from({ length: n }).map((_, i) => (
-            <div key={i} className="grid aspect-square place-items-center rounded-full border-2 text-xs" style={i < filled ? { background: 'var(--p)', borderColor: 'var(--p)', color: '#fff' } : { borderStyle: i === n - 1 ? 'solid' : 'dashed', borderColor: 'color-mix(in srgb, var(--p) 45%, #d6d3d1)', color: 'var(--p)' }}>
-              {i < filled ? '✓' : i === n - 1 ? <Gift className="size-3.5" /> : ''}
+            <div key={i} className="grid aspect-square place-items-center border-2 text-xs" style={{ borderRadius: d.shape, ...(i < filled ? { background: 'var(--p)', borderColor: 'var(--p)', color: '#fff' } : { borderStyle: i === n - 1 || v.design === 'grill' ? 'solid' : 'dashed', borderColor: 'color-mix(in srgb, var(--p) 45%, #d6d3d1)', color: 'color-mix(in srgb, var(--p) 30%, transparent)' }) }}>
+              {i === n - 1 ? <GiftIcon className="size-3.5" style={i < filled ? undefined : { color: 'var(--p)' }} /> : <StampIcon className="size-3.5" />}
             </div>
           ))}
         </div>
