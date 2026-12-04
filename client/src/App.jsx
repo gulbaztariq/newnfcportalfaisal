@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import ErrorBoundary, { reloadOnce } from '@/components/ErrorBoundary';
 import { MODULES } from '@/lib/modules';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
@@ -129,12 +130,15 @@ function OldProfilesPath() { const l = useLocation(); return <Navigate to={`${l.
 
 function PricingRedirect() { const nav = useNavigate(); useEffect(() => { nav('/#pricing', { replace: true }); let n = 0; const t = setInterval(() => { const el = document.getElementById('pricing'); if (el || ++n > 20) { clearInterval(t); el?.scrollIntoView({ behavior: 'smooth' }); } }, 300); return () => clearInterval(t); }, []); /* eslint-disable-line */ return null; }
 
+window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault(); });
+
 export default function App() {
   return (
     <AuthProvider>
       <TooltipProvider>
         <BrowserRouter>
           <CartProvider>
+          <ErrorBoundary>
           <Suspense fallback={<Splash />}>
             <Routes>
               <Route path="/" element={<Landing />} />
@@ -268,6 +272,7 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
           </CartProvider>
           <DialogHost />
           <Toaster position="top-right" visibleToasts={1} offset={{ top: 72, right: 16 }} richColors closeButton toastOptions={{ className: '!rounded-2xl !font-sans' }} />

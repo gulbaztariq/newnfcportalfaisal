@@ -214,7 +214,7 @@ export default function PortalLayout({ area }) {
           </div>
         )}
         {/* top bar */}
-        <header className="glass sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
+        <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-md flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><MenuIcon className="!size-5" /></Button>
           <div className="hidden min-w-0 md:block">
             <p className="text-xs text-muted-foreground">{current?.group || (area === 'admin' ? 'Admin' : 'Portal')}</p>

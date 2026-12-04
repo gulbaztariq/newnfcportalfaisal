@@ -34,6 +34,7 @@ function SectionTitle({ icon: Icon, title, hint }) {
 }
 
 export default function Users({ role = 'user' }) {
+  const { user: me } = useAuth();
   const isAdmin = role === 'admin';
   const endpoint = isAdmin ? '/admin/admins' : '/admin/users';
   const singular = isAdmin ? 'Staff member' : 'User';
@@ -107,8 +108,8 @@ export default function Users({ role = 'user' }) {
       ) : u.organisation_id ? <div><Badge tone="info">{label(u.company_role || 'member')}</Badge><p className="mt-0.5 truncate text-xs text-muted-foreground">{u.organisation_name || 'Organisation'}</p></div>
         : <span className="text-xs text-muted-foreground">Individual</span>),
     },
-    isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
-    isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' ? 'Everything' : `${(Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []).filter((k) => k.endsWith('.view')).length} modules`}</span> },
+    isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'super_admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'super_admin' ? 'Super admin' : u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
+    isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' || u.role === 'super_admin' ? 'Everything' : `${(Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []).filter((k) => k.endsWith('.view')).length} modules`}</span> },
     !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan ? <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (link)' : ''}</Badge> : <span className="text-muted-foreground">-</span>) },
     !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
@@ -116,7 +117,7 @@ export default function Users({ role = 'user' }) {
     { key: 'created', label: 'Joined', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
     { key: 'active', label: 'Active', render: (u) => <Switch size="sm" disabled={u.role === 'super_admin'} checked={u.is_active} onChange={(v) => status(u, v)} /> },
     {
-      key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">Owner account · edit it in My account</span> : (
+      key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
           {!isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}

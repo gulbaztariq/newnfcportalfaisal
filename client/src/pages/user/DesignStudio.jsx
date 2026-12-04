@@ -296,7 +296,7 @@ export function LivePreview({ vcardId, design, content, section, keys, rev = 0, 
       if (content) { try { await api.post(`/user/vcards/${vcardId}/preview-draft`, JSON.parse(cjson)); } catch { /* the preview still works with the saved text */ } }
       if (off) return;
       setSrc(`/api/user/vcards/${vcardId}/preview?d=${b64url(JSON.stringify({ ...JSON.parse(json), still }))}&r=${rev}-${tick}-${cjson.length}-${hash(cjson)}`);
-    }, src ? 450 : 0);
+    }, src ? 250 : 0);
     return () => { off = true; clearTimeout(t); };
   }, [json, cjson, vcardId, rev, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const loaded = () => { setBusy(false); setTimeout(() => jump(sectionRef.current), 120); };

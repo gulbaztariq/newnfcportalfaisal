@@ -165,6 +165,8 @@ const CouponCode = sequelize.define('coupon_code', {
   expire_at: T.DATEONLY,
   coupon_limit: T.INTEGER,
   coupon_limit_left: T.INTEGER,
+  min_purchase: T.DECIMAL(12, 2),
+  max_purchase: T.DECIMAL(12, 2),
   status: { type: T.BOOLEAN, defaultValue: true },
 });
 

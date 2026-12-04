@@ -27,20 +27,9 @@ export const StaggerItem = ({ children, className }) => (
 );
 
 /** Animated number */
-export function CountUp({ value, format = (v) => Math.round(v).toLocaleString(), duration = 1.2 }) {
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-  const target = Number(value) || 0;
-  useEffect(() => {
-    const el = ref.current;
-    const show = (v) => { if (el) el.textContent = format(v); };
-    // the real number is always shown: when the tab is hidden, the element is off screen or animation is unavailable it must never stay at 0
-    if (!inView || (typeof document !== 'undefined' && document.hidden)) { show(target); return undefined; }
-    const c = animate(0, target, { duration, ease, onUpdate: show, onComplete: () => show(target) });
-    const t = setTimeout(() => show(target), (duration + 0.4) * 1000);
-    return () => { c.stop(); clearTimeout(t); show(target); };
-  }, [inView, target]); // eslint-disable-line
-  return <span ref={ref}>{format(target)}</span>;
+export function CountUp({ value, format = (v) => Math.round(v).toLocaleString() }) {
+  // the real number is shown straight away: a count-up from 0 flashed wrong intermediate totals ("Rs 8,668" before "Rs 19,030")
+  return <span>{format(Number(value) || 0)}</span>;
 }
 
 /** Infinite horizontal marquee */

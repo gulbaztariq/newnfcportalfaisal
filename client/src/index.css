@@ -133,6 +133,8 @@
 @utility mask-fade-y { mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent); }
 @utility mask-fade-x { mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); }
 @utility mask-radial { mask-image: radial-gradient(ellipse at center, #000 30%, transparent 72%); }
+/* a scrolling box shows a soft shadow on the edge that has more content beyond it */
+@utility scroll-fade { background-image: linear-gradient(var(--card) 30%, transparent), linear-gradient(transparent, var(--card) 70%), radial-gradient(farthest-side at 50% 0, color-mix(in oklab, currentColor 20%, transparent), transparent), radial-gradient(farthest-side at 50% 100%, color-mix(in oklab, currentColor 20%, transparent), transparent); background-position: top, bottom, top, bottom; background-repeat: no-repeat; background-size: 100% 36px, 100% 36px, 100% 12px, 100% 12px; background-attachment: local, local, scroll, scroll; }
 @utility glass { background: color-mix(in oklch, var(--card) 72%, transparent); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%); }
 @utility skeleton {
   background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklch, var(--muted) 60%, var(--card)) 50%, var(--muted) 75%);

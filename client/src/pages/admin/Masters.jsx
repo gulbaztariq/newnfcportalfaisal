@@ -95,6 +95,8 @@ export const CouponCodes = () => (
       { name: 'type', label: 'Type', type: 'select', half: true, options: [{ value: 'percentage', label: 'Percentage' }, { value: 'fixed', label: 'Fixed amount' }], default: 'percentage' },
       { name: 'discount', label: 'Discount', type: 'number', half: true, required: true, min: 0, step: '0.01' },
       { name: 'coupon_limit', label: 'Usage limit', type: 'number', half: true, min: 1, hint: 'Empty = unlimited' },
+      { name: 'min_purchase', label: 'Minimum purchase', type: 'number', half: true, min: 0, step: '0.01', hint: 'Plan price must be at least this. Empty = no minimum' },
+      { name: 'max_purchase', label: 'Maximum purchase', type: 'number', half: true, min: 0, step: '0.01', hint: 'Plan price must be at most this. Empty = no maximum' },
       { name: 'expire_at', label: 'Expires on', type: 'date', half: true },
       { name: 'status', label: 'Active', type: 'switch' },
     ]} />

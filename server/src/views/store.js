@@ -27,7 +27,7 @@ function renderStore({ st, categories, products, app, nonce, appUrl }) {
   const p = color(st.theme?.primary, pre[0]);
   const bg = color(st.theme?.background, pre[1]);
   const tx = color(st.theme?.text, pre[2]);
-  const cur = esc(st.currency_icon || '$');
+  const cur = esc(st.currency_icon || '$') + (/[A-Za-z]$/.test(st.currency_icon || '') ? ' ' : '');
   const items = products.map((x) => ({ id: x.id, name: x.name, price: Number(x.sale_price ?? x.price), was: x.sale_price !== null && x.sale_price !== undefined ? Number(x.price) : null, img: (x.images || [])[0] || null, cat: x.category_id, out: x.stock !== null && x.stock !== undefined && x.stock <= 0, desc: x.description || '' }));
   const hours = st.business_hours || {};
   const days = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
@@ -118,7 +118,7 @@ var $=function(s){return document.querySelector(s)},$$=function(s){return Array.
 var cart={};try{cart=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(cart))}catch(e){}draw()}
 function byId(id){return P.find(function(x){return x.id===Number(id)})}
-function money(n){return CUR+Number(n).toFixed(2)}
+function money(n){return CUR+(/[A-Za-z]$/.test(CUR)?' ':'')+Number(n).toFixed(2)}
 function draw(){var n=0,sum=0,h='';Object.keys(cart).forEach(function(id){var p=byId(id);if(!p){delete cart[id];return}n+=cart[id];sum+=p.price*cart[id];
  h+='<div class="line">'+(p.img?'<img src="'+p.img+'" alt="">':'<img alt="">')+'<div class="n">'+p.name.replace(/</g,'&lt;')+'<small>'+money(p.price)+'</small></div><div class="qty"><button type="button" data-d="'+id+'">-</button><b>'+cart[id]+'</b><button type="button" data-i="'+id+'">+</button></div></div>'});
  $('#lines').innerHTML=h||'<p class="empty">'+L.empty+'</p>';$('#count').textContent=n;var del=($('input[name=delivery_type]:checked')||{}).value==='delivery'?DEL:0;$('#total').textContent=money(sum+(n?del:0));

@@ -347,7 +347,7 @@ function CardsTable({ rows, admin, onFocus, focusId }) {
   );
   return (
     <Card>
-      <CardHeader icon={Eye} title={admin ? 'Top cards' : 'Card performance'} description="Compare cards side by side. Click a column to sort." actions={rows.length > 4 ? <div className="w-52"><Input icon={Search} placeholder="Search cards" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search cards" /></div> : null} />
+      <CardHeader icon={Eye} title={admin ? 'Top cards' : 'Card performance'} description="Views and actions in the selected date range, counted once per visitor every 30 minutes. A card's total on its profile page counts every day since it was made." actions={rows.length > 4 ? <div className="w-52"><Input icon={Search} placeholder="Search cards" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search cards" /></div> : null} />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
           <thead><tr className="border-y border-border bg-muted/40 text-xs text-muted-foreground">{th('name', 'Card', true)}{th('views', 'Views')}{th('change', 'Change')}{th('visitors', 'Visitors')}{th('actions', 'Actions')}{th('saves', 'Saved')}{th('leads', 'Leads')}{th('conversion', 'Action rate')}<th className="px-5 py-2.5" /></tr></thead>
