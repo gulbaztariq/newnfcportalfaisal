@@ -45,7 +45,7 @@ const dots = (card) => Array.from({ length: card.required }, (_, i) => {
   return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? '<i class="ri-gift-2-fill"></i>' : '<i class="ri-check-line"></i>'}</div>`;
 }).join('');
 
-function join({ program: p, app, nonce }) {
+function joinPhone({ program: p, app, nonce }) {
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
 <div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b><small style="text-transform:none;letter-spacing:0">after ${p.stamps_required} stamps</small></div></div>
 <form id="f" novalidate>
@@ -83,7 +83,7 @@ setInterval(poll,6000);document.addEventListener('visibilitychange',poll)})();`;
   return shell(p, app, body, script, nonce, `${p.name} · Stamp card`);
 }
 
-function staff({ program: p, max, app, nonce }) {
+function staffPhone({ program: p, max, app, nonce }) {
   const qty = max > 1 ? `<div><label for="q">Stamps to give</label><select id="q">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></div>` : '';
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>Counter · add stamps for your customers</p></div>
 <div class="panel">
@@ -114,6 +114,75 @@ call('/staff/lookup',{phone:p}).then(function(j){if(!j.customer&&p.replace(/\\D/
 $('out2').onclick=lock;if(tok)open();})();`;
   return shell(p, app, body, script, nonce, `${p.name} · Counter`);
 }
+
+
+/* ---------------------------------------------------------------- CNIC + e-mailed code version */
+function joinCnic({ program: p, app, nonce }) {
+  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
+<div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b><small style="text-transform:none;letter-spacing:0">after ${p.stamps_required} stamps</small></div></div>
+<form id="f" novalidate>
+<div><label for="n">Name (as on your CNIC)</label><input id="n" name="name" maxlength="100" autocomplete="name" required></div>
+<div><label for="c">CNIC number</label><input id="c" name="cnic" inputmode="numeric" maxlength="15" placeholder="35202-1234567-1" autocomplete="off" required></div>
+<div><label for="e">E-mail</label><input id="e" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required></div>
+<div><label for="p">Mobile number (optional)</label><input id="p" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567"></div>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn pri" id="go" type="submit"><i class="ri-mail-send-line"></i>Send me a code</button>
+<div id="out" class="msg bad" role="alert" hidden></div></form>
+<form id="v" class="stack" novalidate hidden><div class="msg ok" id="sent"></div><div><label for="k">6-digit code</label><input id="k" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></div>
+<button class="btn pri" id="vg" type="submit"><i class="ri-bank-card-line"></i>Get my stamp card</button><button class="link" id="back" type="button">Change my details</button><div id="vout" class="msg bad" hidden></div></form>
+<p class="terms">${esc(p.terms || 'Keep your original CNIC with you: the staff will check it before every stamp, and we e-mail you a code to confirm each one. Your CNIC is stored securely and only its last 4 digits are ever shown.')}</p></div>`;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},key='stamp:'+slug;try{var t=localStorage.getItem(key);if(t){location.replace('/stamps/'+slug+'/c/'+t);return}}catch(e){}
+var f=document.getElementById('f'),v=document.getElementById('v'),out=document.getElementById('out'),vout=document.getElementById('vout'),go=document.getElementById('go'),otp=null;
+function say(el,x,j){el.textContent=(j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong. Please try again.';el.hidden=false}
+function post(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})}
+f.addEventListener('submit',function(e){e.preventDefault();out.hidden=true;go.disabled=true;
+post('/join',Object.fromEntries(new FormData(f))).then(function(x){go.disabled=false;if(!x.ok){say(out,x,x.j);return}
+if(x.j.url){location.href=x.j.url;return}
+otp=x.j.otp_id;document.getElementById('sent').textContent='We sent a 6-digit code to '+x.j.email+'. It works for '+x.j.minutes+' minutes.';f.hidden=true;v.hidden=false;document.getElementById('k').focus()}).catch(function(){go.disabled=false;out.textContent='No connection. Please try again.';out.hidden=false})});
+v.addEventListener('submit',function(e){e.preventDefault();vout.hidden=true;var b=document.getElementById('vg');b.disabled=true;
+post('/join/verify',{otp_id:otp,code:document.getElementById('k').value}).then(function(x){b.disabled=false;if(!x.ok){say(vout,x,x.j);return}try{localStorage.setItem(key,x.j.token||'')}catch(e){}location.href=x.j.url}).catch(function(){b.disabled=false;vout.textContent='No connection. Please try again.';vout.hidden=false})});
+document.getElementById('back').onclick=function(){v.hidden=true;f.hidden=false}})();`;
+  return shell(p, app, body, script, nonce);
+}
+
+function staffCnic({ program: p, max, app, nonce }) {
+  const qty = max > 1 ? `<div><label for="q">Stamps to give</label><select id="q">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></div>` : '';
+  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>Counter · check the original CNIC, then confirm with the e-mailed code</p></div>
+<div class="panel">
+<form id="pin" class="stack" novalidate><div><label for="pn">Staff PIN</label><input id="pn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••"></div><button class="btn pri" type="submit">Open counter</button><div id="pe" class="msg bad" hidden></div></form>
+<div id="app" class="stack" hidden>
+<form id="find" class="stack" novalidate><div><label for="ph">CNIC number (from the original card)</label><input id="ph" inputmode="numeric" maxlength="15" placeholder="35202-1234567-1" autocomplete="off"></div><button class="btn pri" type="submit"><i class="ri-search-line"></i>Find customer</button></form>
+<div id="res" class="stack" hidden></div><div id="out" class="msg" hidden></div>
+<button class="link" id="out2" type="button">Lock the counter</button></div></div>`;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},KEY='stampstaff:'+slug,reward=${JSON.stringify(p.reward)},QTY=${JSON.stringify(qty)};
+var $=function(i){return document.getElementById(i)},tok='';try{tok=localStorage.getItem(KEY)||''}catch(e){}
+var cnic='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function msg(t,ok){var o=$('out');o.className='msg '+(ok?'ok':'bad');o.textContent=t;o.hidden=!t}
+function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');return j})})}
+function lock(){tok='';try{localStorage.removeItem(KEY)}catch(e){}$('app').hidden=true;$('pin').hidden=false;$('res').hidden=true}
+function open(){$('pin').hidden=true;$('app').hidden=false;$('ph').focus()}
+function head(c){return '<div class="cust"><h2>'+esc(c.name||'Customer')+'</h2><p>'+esc(c.phone)+(c.email?' · '+esc(c.email):'')+'</p><p style="margin-top:8px;color:var(--tx);font-size:17px"><b>'+c.stamps+'</b> of '+c.required+' stamps'+(c.rewards_ready?' · <b style="color:var(--ok)">reward ready</b>':'')+'</p><p style="margin-top:6px;font-size:13px">Check that the name matches the original CNIC.</p></div>'}
+function show(c){var r=$('res');r.hidden=false;
+if(!c){r.innerHTML='<div class="cust"><h2>New customer</h2><p>No card for this CNIC yet. Check the original CNIC and enter the details.</p></div><div><label for="nm">Name (as on the CNIC)</label><input id="nm" maxlength="100"></div><div><label for="em">Customer e-mail</label><input id="em" type="email" inputmode="email" placeholder="name@example.com"></div><button class="btn pri" id="sendj" type="button"><i class="ri-mail-send-line"></i>E-mail a code</button>';
+$('sendj').onclick=function(){var b=this;b.disabled=true;msg('');call('/staff/otp',{purpose:'join',cnic:cnic,name:$('nm').value,email:$('em').value}).then(function(j){codeBox(null,'join',j)}).catch(function(e){msg(e.message,false);b.disabled=false})};return}
+r.innerHTML=head(c)+'<button class="btn pri" id="add" type="button"><i class="ri-mail-send-line"></i>Add stamp (e-mail a code)</button>'+(c.rewards_ready?'<button class="btn ok" id="red" type="button"><i class="ri-gift-2-line"></i>Give reward: '+esc(reward)+' (e-mail a code)</button>':'');
+$('add').onclick=function(){ask(c,'stamp',this)};var rb=$('red');if(rb)rb.onclick=function(){ask(c,'redeem',this)}}
+function ask(c,purpose,b){b.disabled=true;msg('');call('/staff/otp',{purpose:purpose,customer_id:c.id}).then(function(j){codeBox(c,purpose,j)}).catch(function(e){msg(e.message,false);b.disabled=false})}
+function codeBox(c,purpose,j){var r=$('res');var label=purpose==='redeem'?'Give reward':purpose==='join'?'Create card + add stamp':'Add stamp';
+r.innerHTML=(c?head(c):'')+'<div class="msg ok">A code was e-mailed to '+esc(j.email)+'. Ask the customer to read it from their phone.</div>'+(purpose==='redeem'?'':QTY.replace(/id="q"/,'id="q"'))+'<div><label for="cd">6-digit code</label><input id="cd" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="123456"></div><button class="btn ok" id="ok" type="button"><i class="ri-check-line"></i>'+label+'</button><button class="link" id="cx" type="button">Cancel</button>';
+$('cd').focus();$('cx').onclick=function(){c?show(c):show(null);msg('')};
+$('ok').onclick=function(){var b=this;b.disabled=true;msg('');var q=$('q');var body={otp_id:j.otp_id,code:$('cd').value,qty:q?q.value:1};
+var path='/staff/stamp';if(purpose==='redeem'){path='/staff/redeem';body.customer_id=c.id}else if(c){body.customer_id=c.id}
+call(path,body).then(function(x){msg(x.message+(x.created?' New card created.':''),true);show(x.customer)}).catch(function(e){msg(e.message,false);b.disabled=false})}}
+$('pin').addEventListener('submit',function(e){e.preventDefault();$('pe').hidden=true;call('/staff/login',{pin:$('pn').value}).then(function(j){tok=j.token;try{localStorage.setItem(KEY,tok)}catch(e){}$('pn').value='';open()}).catch(function(er){$('pe').textContent=er.message;$('pe').hidden=false})});
+$('find').addEventListener('submit',function(e){e.preventDefault();msg('');var p=$('ph').value.trim();if(p.replace(/\\D/g,'').length!==13){msg('Type the full 13-digit CNIC number.',false);return}cnic=p;
+call('/staff/lookup',{cnic:p}).then(function(j){show(j.customer)}).catch(function(er){msg(er.message,false);$('res').hidden=true})});
+$('out2').onclick=lock;if(tok)open();})();`;
+  return shell(p, app, body, script, nonce, `${p.name} · Counter`);
+}
+const join = (o) => (o.program.id_mode === 'cnic' ? joinCnic(o) : joinPhone(o));
+const staff = (o) => (o.program.id_mode === 'cnic' ? staffCnic(o) : staffPhone(o));
 
 const unavailable = ({ app }) => `<!doctype html><html lang="en"><head>${head('Stamp card not available', '#78716c', app)}</head><body style="--p:#78716c"><div class="wrap"><div class="hero"><h1>This stamp card is not available</h1><p>The business may have paused it. Please ask the staff.</p></div><div class="panel" style="text-align:center;color:var(--muted)">Check the link or QR code and try again.</div>${foot(app)}</div></body></html>`;
 

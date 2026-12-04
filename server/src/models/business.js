@@ -344,6 +344,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     message: T.STRING(300), // short line shown on the card
     terms: T.STRING(500),
     pin_hash: T.STRING(100), // staff PIN, stored as a salted hash
+    id_mode: { type: T.STRING(8), defaultValue: 'phone' }, // how customers are identified: phone | cnic (CNIC + e-mail, every stamp confirmed by an e-mailed code)
     status: { type: T.BOOLEAN, defaultValue: true },
   });
   const StampCustomer = sequelize.define('stamp_customer', {
@@ -356,7 +357,22 @@ module.exports = function defineBusiness(sequelize, json, M) {
     rewards_earned: { type: T.INTEGER, defaultValue: 0 },
     rewards_redeemed: { type: T.INTEGER, defaultValue: 0 },
     last_stamp_at: T.DATE,
-  }, { indexes: [{ unique: true, fields: ['program_id', 'phone'] }, { fields: ['token'] }] });
+    cnic_hash: T.STRING(64), // keyed hash of the 13-digit CNIC: the number itself is never stored
+    cnic_last4: T.STRING(4),
+    email: T.STRING(190),
+  }, { indexes: [{ unique: true, fields: ['program_id', 'phone'] }, { fields: ['token'] }, { fields: ['program_id', 'cnic_hash'] }] });
+  /* one-time codes e-mailed to a customer: joining, adding a stamp, redeeming a reward */
+  const StampOtp = sequelize.define('stamp_otp', {
+    program_id: { type: T.INTEGER, allowNull: false },
+    customer_id: T.INTEGER,
+    purpose: { type: T.STRING(10), allowNull: false }, // join | stamp | redeem
+    email: { type: T.STRING(190), allowNull: false },
+    code_hash: { type: T.STRING(120), allowNull: false },
+    attempts: { type: T.INTEGER, defaultValue: 0 },
+    expires_at: { type: T.DATE, allowNull: false },
+    used: { type: T.BOOLEAN, defaultValue: false },
+    payload: T.TEXT, // join: the details to create the card with once the code is confirmed
+  }, { indexes: [{ fields: ['program_id', 'email'] }] });
   const StampEvent = sequelize.define('stamp_event', {
     program_id: { type: T.INTEGER, allowNull: false },
     customer_id: { type: T.INTEGER, allowNull: false },
@@ -372,7 +388,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent,
+    StampProgram, StampCustomer, StampEvent, StampOtp,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,

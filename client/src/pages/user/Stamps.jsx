@@ -18,7 +18,7 @@ function ProgramForm({ program, onSaved }) {
   const editing = !!program;
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -45,6 +45,12 @@ function ProgramForm({ program, onSaved }) {
         <Card>
           <CardHeader icon={LockKeyhole} title="Counter and staff" description="Staff add stamps on the counter page with a PIN" />
           <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="Identify customers by" error={form.errors.id_mode} className="sm:col-span-2" hint={v.id_mode === 'cnic'
+              ? 'Customers give their CNIC and e-mail. Staff check the original CNIC, and every stamp and reward is confirmed with a code e-mailed to the customer. Only the last 4 digits of a CNIC are kept visible.'
+              : 'Customers join with a mobile number. The quickest option.'}>
+              <div className={editing && program?.locked_mode ? 'pointer-events-none opacity-60' : ''}><Segmented id="idmode" value={v.id_mode} onChange={(x) => form.set('id_mode', x)} options={[{ value: 'phone', label: 'Mobile number' }, { value: 'cnic', label: 'CNIC + e-mail code' }]} /></div>
+              {editing && program?.locked_mode && <p className="mt-1 text-xs text-muted-foreground">Locked: customers have already joined this way.</p>}
+            </Field>
             <Field label={editing ? 'New staff PIN' : 'Staff PIN'} required={!editing} error={form.errors.pin} hint={editing ? 'Leave empty to keep the current PIN. Changing it signs every counter out.' : '4 to 8 digits. Share it only with your staff.'}>
               <Input {...form.input('pin')} type="password" inputMode="numeric" maxLength={8} autoComplete="new-password" placeholder="••••" onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, ''))} />
             </Field>
@@ -95,8 +101,8 @@ function Preview({ v }) {
 function Overview({ d, goCustomers }) {
   const p = d.program; const s = d.stats;
   const steps = [
-    [QrCode, 'Put the QR on your counter or table', 'Customers scan it, enter their mobile number and get their card. No app to install.'],
-    [Smartphone, 'Staff add stamps at the counter', 'Open the counter link on a phone or tablet, enter the PIN once, then type the customer\'s number.'],
+    [QrCode, 'Put the QR on your counter or table', (p.id_mode === 'cnic' ? 'Customers scan it, enter their name, CNIC and e-mail, confirm the e-mailed code and get their card. No app to install.' : 'Customers scan it, enter their mobile number and get their card. No app to install.')],
+    [Smartphone, 'Staff add stamps at the counter', p.id_mode === 'cnic' ? 'Open the counter link, enter the PIN once, check the original CNIC and type its number. A code is e-mailed to the customer: they read it out and staff confirm.' : 'Open the counter link on a phone or tablet, enter the PIN once, then type the customer\'s number.'],
     [Gift, 'Customers claim their reward', 'When the card is full the customer shows it, staff tap "Give reward".'],
   ];
   return (
@@ -163,23 +169,25 @@ function Customers({ program, onChanged }) {
   const list = useList('/user/stamps/customers');
   const [adding, setAdding] = useState(false);
   const [adjust, setAdjust] = useState(null);
-  const form = useForm({ name: '', phone: '' });
+  const cnic = program.id_mode === 'cnic';
+  const blank = { name: '', phone: '', cnic: '', email: '' };
+  const form = useForm(blank);
   const act = async (promise) => { await run(promise).catch(() => {}); list.reload(); onChanged(); };
   const add = async () => {
-    if (!form.validate({ phone: 'required' }, { phone: 'Mobile number' })) return;
-    try { await run(api.post('/user/stamps/customers', form.values)); setAdding(false); form.setValues({ name: '', phone: '' }); list.reload(); onChanged(); } catch (e) { form.setErrors(e.errors); }
+    if (!(cnic ? form.validate({ name: 'required', cnic: 'required', email: 'required' }, { name: 'Name', cnic: 'CNIC', email: 'E-mail' }) : form.validate({ phone: 'required' }, { phone: 'Mobile number' }))) return;
+    try { await run(api.post('/user/stamps/customers', form.values)); setAdding(false); form.setValues(blank); list.reload(); onChanged(); } catch (e) { form.setErrors(e.errors); }
   };
-  const remove = async (c) => { if (await confirm({ title: `Remove ${c.name || phoneShow(c.phone)}?`, description: 'Their card and stamps are deleted. This cannot be undone.' })) act(api.del(`/user/stamps/customers/${c.id}`)); };
+  const remove = async (c) => { if (await confirm({ title: `Remove ${c.name || c.ident || phoneShow(c.phone)}?`, description: 'Their card and stamps are deleted. This cannot be undone.' })) act(api.del(`/user/stamps/customers/${c.id}`)); };
   return (
     <>
       <TableCard title="Customers" list={list} toolbar={<>
         <FilterSelect value={list.params.filter} onChange={(f) => list.set({ filter: f })} placeholder="All customers" options={[{ value: 'ready', label: 'Reward ready' }]} />
-        <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Name or number" />
+        <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder={cnic ? 'Name, e-mail or last 4 of CNIC' : 'Name or number'} />
         <a href="/api/user/stamps/export" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" />Export</a>
         <Button size="sm" onClick={() => setAdding(true)}><Plus />Add customer</Button>
       </>}>
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Users} title="No customers yet" description="Customers appear when they scan your QR code and join, or when staff stamp a new number." />} columns={[
-          { key: 'c', label: 'Customer', render: (c) => <div><p className="font-medium">{c.name || 'No name'}</p><p className="text-xs text-muted-foreground">{phoneShow(c.phone)}</p></div> },
+          { key: 'c', label: 'Customer', render: (c) => <div><p className="font-medium">{c.name || 'No name'}</p><p className="text-xs text-muted-foreground">{cnic ? c.ident : phoneShow(c.phone)}{cnic && c.email ? ` · ${c.email}` : ''}</p></div> },
           { key: 's', label: 'Stamps', render: (c) => <span className="tabular-nums"><b>{c.rewards_ready ? program.stamps_required : c.stamps}</b> / {program.stamps_required}</span> },
           { key: 'r', label: 'Rewards', render: (c) => <div className="flex items-center gap-2">{c.rewards_ready > 0 && <Badge tone="success">{c.rewards_ready} ready</Badge>}<span className="text-xs text-muted-foreground">{c.rewards_redeemed} used</span></div> },
           { key: 'l', label: 'Last stamp', render: (c) => <span className="text-muted-foreground">{c.last_stamp_at ? fmtDateTime(c.last_stamp_at) : '-'}</span> },
@@ -187,7 +195,7 @@ function Customers({ program, onChanged }) {
             <Actions>
               <Action icon={Plus} label="Add a stamp" tone="success" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/stamp`, { qty: 1 }))} />
               {c.rewards_ready > 0 && <Action icon={Gift} label="Give the reward" tone="warning" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/redeem`, {}))} />}
-              <Action icon={Pencil} label="Correct the stamps" tone="info" onClick={() => setAdjust({ id: c.id, name: c.name || phoneShow(c.phone), stamps: c.stamps })} />
+              <Action icon={Pencil} label="Correct the stamps" tone="info" onClick={() => setAdjust({ id: c.id, name: c.name || c.ident || phoneShow(c.phone), stamps: c.stamps })} />
               <Action icon={Trash2} label="Remove" tone="danger" onClick={() => remove(c)} />
             </Actions>
           ) },
@@ -196,8 +204,12 @@ function Customers({ program, onChanged }) {
       <Dialog open={adding} onOpenChange={(o) => !o && setAdding(false)} icon={Users} title="Add a customer" description="They get a card straight away; they can open it from the link you share."
         footer={<><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button onClick={add}>Add customer</Button></>}>
         <div className="space-y-4">
-          <Field label="Name" error={form.errors.name}><Input {...form.input('name')} maxLength={100} /></Field>
-          <Field label="Mobile number" required error={form.errors.phone}><Input {...form.input('phone')} type="tel" placeholder="0300 1234567" /></Field>
+          <Field label={cnic ? 'Name (as on the CNIC)' : 'Name'} required={cnic} error={form.errors.name}><Input {...form.input('name')} maxLength={100} /></Field>
+          {cnic ? <>
+            <Field label="CNIC number" required error={form.errors.cnic} hint="Check the original CNIC. Only the last 4 digits are kept visible."><Input {...form.input('cnic')} inputMode="numeric" maxLength={15} placeholder="35202-1234567-1" /></Field>
+            <Field label="E-mail" required error={form.errors.email} hint="Codes for every stamp and reward go here."><Input {...form.input('email')} type="email" placeholder="name@example.com" /></Field>
+            <Field label="Mobile number" error={form.errors.phone}><Input {...form.input('phone')} type="tel" placeholder="0300 1234567 (optional)" /></Field>
+          </> : <Field label="Mobile number" required error={form.errors.phone}><Input {...form.input('phone')} type="tel" placeholder="0300 1234567" /></Field>}
         </div>
       </Dialog>
       <Dialog open={!!adjust} onOpenChange={(o) => !o && setAdjust(null)} icon={Pencil} title="Correct the stamps" description={adjust?.name}

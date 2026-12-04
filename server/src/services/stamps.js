@@ -72,13 +72,16 @@ async function join(program, { name, phone }) {
   return { customer: c, created: true };
 }
 
-/** give stamps; a customer who has just been stamped has to wait the cool-down (it stops double stamping on one bill) */
-async function addStamps(program, customer, qty, { by = 'staff', note } = {}) {
-  const n = Math.min(Math.max(parseInt(qty, 10) || 1, 1), by === 'owner' ? 50 : program.max_per_visit || 1);
-  if (by === 'staff' && program.cooldown_minutes > 0 && customer.last_stamp_at) {
+async function checkCooldown(program, customer) {
+  if (program.cooldown_minutes > 0 && customer.last_stamp_at) {
     const wait = dayjs(customer.last_stamp_at).add(program.cooldown_minutes, 'minute').diff(dayjs(), 'minute', true);
     if (wait > 0) throw new HttpError(422, `This customer was stamped a moment ago. Please wait ${Math.ceil(wait)} more minute${Math.ceil(wait) === 1 ? '' : 's'}.`);
   }
+}
+/** give stamps; a customer who has just been stamped has to wait the cool-down (it stops double stamping on one bill) */
+async function addStamps(program, customer, qty, { by = 'staff', note } = {}) {
+  const n = Math.min(Math.max(parseInt(qty, 10) || 1, 1), by === 'owner' ? 50 : program.max_per_visit || 1);
+  if (by === 'staff') await checkCooldown(program, customer);
   const total = customer.stamps + n;
   await customer.update({ stamps: total, total_stamps: customer.total_stamps + n, rewards_earned: customer.rewards_redeemed + Math.floor(total / program.stamps_required), last_stamp_at: new Date() });
   await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'stamp', qty: n, by, note: note ? String(note).slice(0, 200) : null });
@@ -98,14 +101,97 @@ async function adjust(program, customer, stamps, note) {
   await customer.update({ stamps: to, rewards_earned: Math.max(customer.rewards_earned, customer.rewards_redeemed + Math.floor(to / program.stamps_required)) });
 }
 
+
+/* ------------------------------------------------------------ CNIC + e-mail identity (id_mode = cnic) */
+const OTP_MINUTES = 10, OTP_TRIES = 5, OTP_SENDS = 5;
+const hmac = (s) => crypto.createHmac('sha256', config.jwtSecret).update(s).digest('hex');
+const cnicDigits = (raw) => String(raw || '').replace(/\D/g, '');
+function cnicOrFail(raw) {
+  const d = cnicDigits(raw);
+  if (d.length !== 13) throw new HttpError(422, 'Enter the 13-digit CNIC number, like 35202-1234567-1', { cnic: 'Enter the 13-digit CNIC number, like 35202-1234567-1' });
+  return d;
+}
+const cnicHash = (program, digits) => hmac(`cnic:${program.id}:${digits}`);
+function emailOrFail(raw) {
+  const e = String(raw || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 190) throw new HttpError(422, 'Enter a valid e-mail address', { email: 'Enter a valid e-mail address' });
+  return e;
+}
+const isCnicMode = (program) => program.id_mode === 'cnic';
+const findByCnic = (program, raw) => M().StampCustomer.findOne({ where: { program_id: program.id, cnic_hash: cnicHash(program, cnicOrFail(raw)) } });
+
+/** create (or return the existing) CNIC card. The e-mail is the one the codes go to */
+async function joinCnic(program, { name, cnic, email, phone }) {
+  const d = cnicOrFail(cnic); const e = emailOrFail(email); const h = cnicHash(program, d);
+  const n = String(name || '').trim().slice(0, 100);
+  if (!n) throw new HttpError(422, 'Enter the name on the CNIC', { name: 'Enter the name on the CNIC' });
+  let c = await M().StampCustomer.findOne({ where: { program_id: program.id, cnic_hash: h } });
+  if (c) {
+    // someone who knows a CNIC must not be able to fetch its card with a different e-mail
+    if (c.email && c.email !== e) throw new HttpError(422, 'This CNIC already has a card with another e-mail. Please ask the staff for help.');
+    return { customer: c, created: false };
+  }
+  let p = null;
+  if (String(phone || '').trim()) {
+    p = phoneOrFail(phone);
+    if (await M().StampCustomer.findOne({ where: { program_id: program.id, phone: p }, attributes: ['id'] })) throw new HttpError(422, 'This mobile number is already used on another card', { phone: 'This mobile number is already used on another card' });
+  }
+  c = await M().StampCustomer.create({ program_id: program.id, phone: p || `x${h.slice(0, 18)}`, name: n, email: e, cnic_hash: h, cnic_last4: d.slice(-4), token: crypto.randomBytes(18).toString('hex') });
+  await M().StampEvent.create({ program_id: program.id, customer_id: c.id, type: 'join', qty: 0, by: 'system' });
+  return { customer: c, created: true };
+}
+
+/* one-time e-mail codes */
+const codeHash = (nonce, code) => `${nonce}:${hmac(`otp:${nonce}:${code}`)}`;
+const ACTIONS = { join: 'create your stamp card', stamp: 'get your stamp', redeem: 'claim your reward' };
+/** send a code. `customer` for stamp/redeem; `details` (name, cnic, email, phone) for join */
+async function sendOtp(program, { purpose, customer, details }) {
+  const email = customer ? customer.email : emailOrFail(details.email);
+  if (!email) throw new HttpError(422, 'This customer has no e-mail on file. Ask the owner to add it.');
+  const since = dayjs().subtract(OTP_MINUTES, 'minute').toDate();
+  const recent = await M().StampOtp.count({ where: { program_id: program.id, email, created_at: { [Op.gte]: since } } });
+  if (recent >= OTP_SENDS) throw new HttpError(429, 'Too many codes were sent to this e-mail. Please wait a few minutes.');
+  await M().StampOtp.update({ used: true }, { where: { program_id: program.id, email, purpose, used: false } }); // only the newest code works
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const nonce = crypto.randomBytes(6).toString('hex');
+  let payload = null;
+  if (purpose === 'join') payload = JSON.stringify({ name: String(details.name || '').trim().slice(0, 100), cnic: cnicOrFail(details.cnic), email, phone: details.phone || '' });
+  const row = await M().StampOtp.create({ program_id: program.id, customer_id: customer ? customer.id : null, purpose, email, code_hash: codeHash(nonce, code), expires_at: dayjs().add(OTP_MINUTES, 'minute').toDate(), payload });
+  try {
+    await require('./mail').sendTemplate('stamp_code', email, { code, minutes: OTP_MINUTES, name: (customer ? customer.name : details.name) || 'there', program: program.name, action: ACTIONS[purpose] }, { ownerId: program.user_id });
+  } catch (err) { await row.update({ used: true }); throw new HttpError(502, 'We could not send the e-mail. Please try again.'); }
+  return { otp_id: row.id, email: maskEmail(email), minutes: OTP_MINUTES };
+}
+/** check a code once; a wrong code counts a try, five wrong tries kill it */
+async function checkOtp(program, { otp_id, code, purpose, customer_id }) {
+  const row = otp_id ? await M().StampOtp.findOne({ where: { id: otp_id, program_id: program.id, purpose } }) : null;
+  const bad = () => new HttpError(422, 'That code is not right. Check the e-mail and try again.', { code: 'That code is not right. Check the e-mail and try again.' });
+  if (!row || row.used || new Date(row.expires_at) < new Date()) throw new HttpError(422, 'This code has expired. Ask for a new one.', { code: 'This code has expired. Ask for a new one.' });
+  if (customer_id && row.customer_id !== Number(customer_id)) throw bad();
+  if (row.attempts >= OTP_TRIES) { await row.update({ used: true }); throw new HttpError(422, 'Too many wrong tries. Ask for a new code.', { code: 'Too many wrong tries. Ask for a new code.' }); }
+  const [nonce, hash] = String(row.code_hash).split(':');
+  const want = Buffer.from(codeHash(nonce, String(code || '').trim()).split(':')[1], 'hex'); const have = Buffer.from(hash, 'hex');
+  if (!/^\d{6}$/.test(String(code || '').trim()) || want.length !== have.length || !crypto.timingSafeEqual(want, have)) { await row.increment('attempts'); throw bad(); }
+  await row.update({ used: true });
+  return row;
+}
+/** join step two: the code is right, so the card is created */
+async function joinWithCode(program, { otp_id, code }) {
+  const row = await checkOtp(program, { otp_id, code, purpose: 'join' });
+  return joinCnic(program, JSON.parse(row.payload));
+}
+
 /* ------------------------------------------------------------ views */
-const maskPhone = (p) => (p ? `${'•'.repeat(Math.max(0, String(p).length - 4))}${String(p).slice(-4)}` : '');
+const maskPhone = (p) => (p && /^\d+$/.test(String(p)) ? `${'•'.repeat(Math.max(0, String(p).length - 4))}${String(p).slice(-4)}` : '');
+const maskEmail = (e) => { const [u, d] = String(e || '').split('@'); return d ? `${u.slice(0, 2)}${'•'.repeat(Math.max(2, u.length - 2))}@${d}` : ''; };
+/** what identifies a customer on screen: the masked CNIC in CNIC mode, the masked mobile number otherwise */
+const ident = (program, c) => (program.id_mode === 'cnic' ? `CNIC •••••••••${c.cnic_last4 || '••••'}` : maskPhone(c.phone));
 /** what the customer's own card page may show */
 const cardView = (program, c) => ({
-  name: c.name, phone: maskPhone(c.phone), stamps: available(program, c) ? program.stamps_required : c.stamps,
+  name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
   rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps,
 });
-const programView = (p) => ({ name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {
@@ -116,4 +202,4 @@ async function liveProgram(slug) {
   return f.stamp_cards ? program : null;
 }
 
-module.exports = { slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
