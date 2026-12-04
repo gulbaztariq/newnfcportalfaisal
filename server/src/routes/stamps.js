@@ -2,7 +2,7 @@
  * Public stamp card pages and their small JSON API.
  *   /stamps/{slug}              join (name + mobile number), then the customer's own card
  *   /stamps/{slug}/c/{token}    the customer's card (stamps fill in live)
- *   /stamps/{slug}/staff        the counter page: staff PIN, then add stamps / redeem by mobile number
+ *   /stamps/{slug}/staff        the counter page: staff PIN, then add stamps / redeem by mobile number, or by CNIC with an e-mailed code
  */
 const express = require('express');
 const rateLimit = require('express-rate-limit');
@@ -50,7 +50,21 @@ r.get('/stamps/:slug/c/:token', wrap(async (req, res) => {
 r.post('/stamps/:slug/join', joinLimiter, json(async (req, res) => {
   const program = await programOr404(req);
   if (req.body.website) return res.json({ url: `/stamps/${program.slug}` }); // honeypot
+  if (stamps.isCnicMode(program)) { // step one: check the details and e-mail a code; the card is made when the code is confirmed
+    const b = req.body;
+    stamps.cnicOrFail(b.cnic); stamps.emailOrFail(b.email);
+    if (!String(b.name || '').trim()) fail(422, 'Enter the name on the CNIC', { name: 'Enter the name on the CNIC' });
+    const existing = await stamps.findByCnic(program, b.cnic);
+    if (existing && existing.email !== stamps.emailOrFail(b.email)) fail(422, 'This CNIC already has a card with another e-mail. Please ask the staff for help.');
+    return res.json({ verify: true, ...(await stamps.sendOtp(program, { purpose: 'join', details: b })) });
+  }
   const { customer, created } = await stamps.join(program, { name: req.body.name, phone: req.body.phone });
+  res.json({ url: `/stamps/${program.slug}/c/${customer.token}`, token: customer.token, created });
+}));
+r.post('/stamps/:slug/join/verify', joinLimiter, json(async (req, res) => {
+  const program = await programOr404(req);
+  if (!stamps.isCnicMode(program)) fail(404, 'Not found');
+  const { customer, created } = await stamps.joinWithCode(program, req.body);
   res.json({ url: `/stamps/${program.slug}/c/${customer.token}`, token: customer.token, created });
 }));
 
@@ -68,25 +82,53 @@ const staff = (fn) => [staffLimiter, json(async (req, res) => {
   if (!stamps.staffOk(program, req.get('x-stamp-token'))) fail(401, 'Please enter the staff PIN again');
   await fn(req, res, program);
 })];
-const staffCard = (program, c) => ({ id: c.id, name: c.name, phone: stamps.maskPhone(c.phone), ...stamps.cardView(program, c) });
+const staffCard = (program, c) => ({ id: c.id, name: c.name, phone: stamps.ident(program, c), email: c.email ? stamps.maskEmail(c.email) : null, ...stamps.cardView(program, c) });
+const customerOf = (program, id) => M.StampCustomer.findOne({ where: { id, program_id: program.id } });
 
 r.post('/stamps/:slug/staff/lookup', ...staff(async (req, res, program) => {
-  const c = await stamps.findByPhone(program, req.body.phone);
+  const c = stamps.isCnicMode(program) ? await stamps.findByCnic(program, req.body.cnic) : await stamps.findByPhone(program, req.body.phone);
   res.json({ customer: c ? staffCard(program, c) : null });
 }));
+/* CNIC mode: a code goes to the customer's e-mail first; stamping and redeeming need it. For a customer without a card, the details are checked and the code confirms the new card */
+r.post('/stamps/:slug/staff/otp', ...staff(async (req, res, program) => {
+  if (!stamps.isCnicMode(program)) fail(404, 'Not found');
+  const purpose = String(req.body.purpose);
+  if (purpose === 'join') {
+    const b = req.body;
+    if (await stamps.findByCnic(program, b.cnic)) fail(422, 'This customer already has a card. Search the CNIC again.');
+    return res.json(await stamps.sendOtp(program, { purpose: 'join', details: b }));
+  }
+  if (!['stamp', 'redeem'].includes(purpose)) fail(422, 'Unknown request');
+  const c = await customerOf(program, req.body.customer_id);
+  if (!c) fail(404, 'Customer not found');
+  if (purpose === 'redeem' && !stamps.available(program, c)) fail(422, `This customer needs ${program.stamps_required - c.stamps} more stamp(s) for the reward.`);
+  if (purpose === 'stamp') await stamps.checkCooldown(program, c); // do not e-mail a code that cannot be used yet
+  res.json(await stamps.sendOtp(program, { purpose, customer: c }));
+}));
 r.post('/stamps/:slug/staff/stamp', ...staff(async (req, res, program) => {
-  let c = req.body.customer_id ? await M.StampCustomer.findOne({ where: { id: req.body.customer_id, program_id: program.id } }) : await stamps.findByPhone(program, req.body.phone);
-  let created = false;
-  if (!c) { // a customer who has not joined yet: the counter creates the card on the spot (needs the full number)
-    ({ customer: c, created } = await stamps.join(program, { name: req.body.name, phone: req.body.phone }));
+  let c; let created = false;
+  if (stamps.isCnicMode(program)) {
+    if (req.body.customer_id) {
+      c = await customerOf(program, req.body.customer_id);
+      if (!c) fail(404, 'Customer not found');
+      await stamps.checkOtp(program, { otp_id: req.body.otp_id, code: req.body.code, purpose: 'stamp', customer_id: c.id });
+    } else { // new customer: the join code confirms the e-mail and creates the card, then the first stamp is added
+      ({ customer: c, created } = await stamps.joinWithCode(program, req.body));
+    }
+  } else {
+    c = req.body.customer_id ? await customerOf(program, req.body.customer_id) : await stamps.findByPhone(program, req.body.phone);
+    if (!c) { // a customer who has not joined yet: the counter creates the card on the spot (needs the full number)
+      ({ customer: c, created } = await stamps.join(program, { name: req.body.name, phone: req.body.phone }));
+    }
   }
   const out = await stamps.addStamps(program, c, req.body.qty, { by: 'staff' });
   await c.reload();
   res.json({ message: out.reward_ready ? 'Stamp added. A reward is ready to redeem.' : `${out.added > 1 ? `${out.added} stamps` : 'Stamp'} added`, created, customer: staffCard(program, c), card_url: created ? `${appUrl}/stamps/${program.slug}/c/${c.token}` : undefined });
 }));
 r.post('/stamps/:slug/staff/redeem', ...staff(async (req, res, program) => {
-  const c = await M.StampCustomer.findOne({ where: { id: req.body.customer_id, program_id: program.id } });
+  const c = await customerOf(program, req.body.customer_id);
   if (!c) fail(404, 'Customer not found');
+  if (stamps.isCnicMode(program)) await stamps.checkOtp(program, { otp_id: req.body.otp_id, code: req.body.code, purpose: 'redeem', customer_id: c.id });
   await stamps.redeem(program, c, { by: 'staff' });
   await c.reload();
   res.json({ message: `Reward given: ${program.reward}`, customer: staffCard(program, c) });
