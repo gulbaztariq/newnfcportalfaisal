@@ -266,6 +266,24 @@ async function transfer(link, toEmail, { wipe }) {
 }
 
 /* ------------------------------------------------------------------ plan per link */
+/**
+ * The plan to show for a person: their own subscription, otherwise the best plan among the card links they activated
+ * (a user whose cards come from activated links has no subscription of their own, yet they are on a plan).
+ */
+async function userPlan(userId) {
+  const own = await subscription.current(userId);
+  if (own) return own;
+  const rows = await M.ShortLink.findAll({ where: { user_id: userId, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, status: true } });
+  let best = null;
+  for (const l of rows) {
+    if (l.expires_at && new Date(l.expires_at) < new Date()) continue;
+    const plan = await M.Plan.findByPk(l.plan_id, { include: [M.Template] });
+    if (plan && (!best || Number(plan.price) > Number(best.plan.price))) best = { plan, link: l };
+  }
+  if (!best) return null;
+  return { plan: best.plan, plan_id: best.plan.id, status: 'active', starts_at: best.link.claimed_at, ends_at: best.link.expires_at || null, linked: true, link_id: best.link.id, user_id: userId };
+}
+
 /** The plan that applies to a card: the plan of the link it is attached to, otherwise its owner's subscription. */
 async function subFor(v, userId) {
   if (v?.id) {
@@ -284,4 +302,4 @@ const publicInfo = async (link) => ({
   needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null, vcard_id: link.claimed_at ? link.vcard_id || null : null,
 });
 
-module.exports = { adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };
+module.exports = { userPlan, adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };

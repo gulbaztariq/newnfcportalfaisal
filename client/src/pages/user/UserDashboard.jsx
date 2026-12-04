@@ -20,7 +20,7 @@ export default function UserDashboard() {
   useEffect(() => { api.get('/user/dashboard').then((r) => setD(r.data)); }, []);
   if (!d) return <div className="space-y-6"><Skeleton className="h-44 rounded-3xl" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div></div>;
   const sub = d.subscription;
-  const days = sub ? Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 864e5)) : 0;
+  const days = sub ? (sub.ends_at ? Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 864e5)) : 36500) : 0;
     return (
     <>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="relative mb-8 overflow-hidden rounded-3xl bg-zinc-950 p-6 text-white md:p-8">
@@ -81,7 +81,7 @@ export default function UserDashboard() {
             <p className="mt-3 font-display text-xl font-bold">{sub?.plan?.name || 'No active'} plan</p>
             {sub ? (
               <>
-                <p className="text-sm text-muted-foreground">Renews on {fmtDate(sub.ends_at)}</p>
+                <p className="text-sm text-muted-foreground">{sub.ends_at ? `${sub.linked ? 'Valid until' : 'Renews on'} ${fmtDate(sub.ends_at)}` : 'Never expires'}</p>
                 <div className="mt-5 space-y-2 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Profiles used</span><span className="font-medium">{d.stats.vcards} / {sub.plan.no_of_vcards}</span></div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (d.stats.vcards / sub.plan.no_of_vcards) * 100)}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-500" /></div>

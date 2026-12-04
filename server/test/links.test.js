@@ -422,3 +422,12 @@ test('a user whose card comes from an activated link sees that link plan\'s temp
   const other = await M.Template.create({ name: 'Not in plan', slug: `nip-${Date.now()}`, status: true, defaults: {} });
   assert.equal((await v.get('/api/user/vcards/templates')).body.data.find((t) => t.id === other.id).allowed, false, 'a template outside the plan is not');
 });
+
+test('the plan of an activated link shows as the user\'s plan (sidebar, dashboard and plans page), until they have a plan of their own', async () => {
+  await clearCooldown();
+  const [l] = await gen([{ kind: 'vcard', plan_id: planRich.id, template_id: tpl.id }]);
+  const { v } = await claimAs(l.code, {});
+  const plans = await v.get('/api/user/plans'); assert.equal(plans.status, 200);
+  assert.equal(plans.body.current?.plan?.name, 'Link Rich', 'the plan chosen for the link is the user\'s plan'); assert.equal(plans.body.current.linked, true);
+  const dash = await v.get('/api/user/dashboard'); assert.equal(dash.body.subscription?.plan?.name, 'Link Rich');
+});
