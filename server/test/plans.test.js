@@ -107,3 +107,11 @@ test('invoices: numbering starts cleanly when the counter row does not exist yet
   assert.equal(new Set(made.map((x) => x.number)).size, 3, made.map((x) => x.number).join(','));
   assert.ok(await M.Setting.findOne({ where: { key: 'invoice_next_number' } }), 'counter row created');
 });
+
+test('the plan PDF is one or two pages, never a pile of blank ones', async () => {
+  const docs = require('../src/services/documents'); const labels = require('../src/utils/labels');
+  const plan = await M.Plan.create({ name: 'Pdf plan', price: 1500, frequency: 'yearly', no_of_vcards: 3, features: Object.fromEntries(M.PLAN_FEATURES.map((k, i) => [k, i % 2 === 0])) });
+  const pdf = await docs.planPdf(plan, labels.FEATURE_LABELS);
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
+  assert.ok(pages >= 1 && pages <= 2, `${pages} pages`);
+});
