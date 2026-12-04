@@ -109,7 +109,7 @@ export default function Users({ role = 'user' }) {
     },
     isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
     isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' ? 'Everything' : `${(Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []).filter((k) => k.endsWith('.view')).length} modules`}</span> },
-    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan ? <Badge tone="primary">{u.plan.name}</Badge> : <span className="text-muted-foreground">-</span>) },
+    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan ? <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (link)' : ''}</Badge> : <span className="text-muted-foreground">-</span>) },
     !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
     { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
@@ -252,7 +252,13 @@ export function UserDetail() {
                 <div className="mt-5 h-2 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (days / 365) * 100)}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-500" /></div>
                 <p className="mt-2 text-xs text-muted-foreground">{days} days remaining</p>
               </>
-            ) : <EmptyState icon={Package} title="No active plan" />}
+            ) : <EmptyState icon={Package} title="No plan of their own" description={u.link_plans?.length ? undefined : 'No active subscription'} />}
+            {u.link_plans?.length > 0 && (
+              <div className={sub ? 'mt-5 border-t border-border pt-4' : 'mt-2'}>
+                <p className="mb-2 text-[13px] font-medium">Plans from activated links</p>
+                {u.link_plans.map((l) => <p key={l.code} className="flex items-center justify-between text-sm"><span><b>{l.plan}</b> <span className="text-muted-foreground">/{l.code}</span></span><span className={l.expired ? 'text-danger' : 'text-muted-foreground'}>{l.expires_at ? `${l.expired ? 'Expired' : 'Until'} ${fmtDate(l.expires_at)}` : 'No expiry'}</span></p>)}
+              </div>
+            )}
           </CardBody>
         </Card>
         <Card className="overflow-hidden lg:col-span-2">

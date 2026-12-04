@@ -43,8 +43,9 @@ export default function Plans() {
                   </div>
                   <p className="mt-5 font-display text-4xl font-extrabold tracking-tight">{money(p.price, p.currency)}</p>
                   {(Number(p.tax_rate) > 0 || p.custom_duration_days) && <p className="mt-1 text-xs text-muted-foreground">{[Number(p.tax_rate) > 0 && `+ ${p.tax_name || 'tax'} ${Number(p.tax_rate)}%`, p.custom_duration_days && `valid ${formatDays(p.custom_duration_days)}`].filter(Boolean).join(' · ')}</p>}
+                  {kind !== 'loyalty' && Number(p.no_of_vcards) === 0 && p.features?.stamp_cards && <p className="mt-3 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs">This plan only has stamp cards. Open Edit and set Plan type to Loyalty so it appears under Loyalty plans.</p>}
                   <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
-                    {(kind === 'loyalty' ? [[Stamp, Number(p.max_customers) > 0 ? `${Number(p.max_customers).toLocaleString()} customers` : 'Unlimited customers'], [Clock, `${p.trial_days || 0}d trial`], [Users, `${p.subscribers} active`]] : [[IdCard, `${p.no_of_vcards} profiles`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]]).map(([I, t]) => (
+                    {(kind === 'loyalty' ? [[Stamp, Number(p.max_customers) > 0 ? `${Number(p.max_customers).toLocaleString()} customers` : 'Unlimited customers'], [Clock, `${p.trial_days || 0}d trial`], [Users, `${p.subscribers} active`]] : [[IdCard, `${p.no_of_vcards} ${Number(p.no_of_vcards) === 1 ? 'profile' : 'profiles'}`], [Clock, `${p.trial_days || 0}d trial`], [HardDrive, `${p.storage_limit} MB`], [Users, `${p.subscribers} active`]]).map(([I, t]) => (
                       <span key={t} className="flex items-center gap-1.5 rounded-xl bg-muted px-2.5 py-2 text-muted-foreground"><I className="size-3.5" />{t}</span>
                     ))}
                   </div>

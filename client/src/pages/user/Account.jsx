@@ -46,7 +46,7 @@ function Preferences({ st }) {
     <Card>
       <CardHeader icon={SlidersHorizontal} title="Preferences" description="Used for prices on your cards and times in your panel" />
       <CardBody className="grid gap-4 sm:grid-cols-2">
-        <Field label="Currency" hint="3-letter code, for example USD, PKR, AED. Used for paid appointments and for products without their own currency." error={st.errors.currency_code}><Input value={st.s.currency_code || ''} onChange={(e) => st.set('currency_code', e.target.value.toUpperCase())} maxLength={3} placeholder="USD" /></Field>
+        <Field label="Currency" hint="3-letter code, for example USD, PKR, AED. Used for paid appointments and for products without their own currency." error={st.errors.currency_code}><Input value={st.s.currency_code || ''} onChange={(e) => st.set('currency_code', e.target.value.toUpperCase())} maxLength={3} placeholder={st.s.platform_currency || 'PKR'} /></Field>
         <Field label="Time format" error={st.errors.time_format}><Select value={st.s.time_format || '24'} onChange={(v) => st.set('time_format', v)} options={[{ value: '24', label: '24-hour (14:30)' }, { value: '12', label: '12-hour (2:30 PM)' }]} /></Field>
         <div className="sm:col-span-2"><SwitchRow id="oe" title="E-mail me about new orders" description="An e-mail for every product order and paid appointment on your cards" checked={st.s.order_emails !== '0' && st.s.order_emails !== false} onChange={(v) => st.set('order_emails', v)} /></div>
         <div className="sm:col-span-2 flex justify-end"><Button onClick={() => st.save(['currency_code', 'time_format', 'order_emails'])} loading={st.saving} disabled={!st.dirty(['currency_code', 'time_format', 'order_emails'])}>Save preferences</Button></div>

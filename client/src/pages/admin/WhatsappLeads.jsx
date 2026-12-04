@@ -12,11 +12,13 @@ import { QrNumbers, WaInbox } from './WhatsappQr';
 const when = (d) => (d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'No messages yet');
 const EMPTY = { label: '', phone_number_id: '', access_token: '', vcard_id: '', status: true };
 
-function CopyRow({ label, value }) {
+function CopyRow({ label, value, secret = false }) {
+  const [shown, setShown] = useState(false);
   const copy = () => navigator.clipboard?.writeText(value).then(() => toast.success(`${label} copied`)).catch(() => toast.error('Copy failed'));
   return (
     <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2">
-      <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{label}</p><p className="truncate font-mono text-sm">{value}</p></div>
+      <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{label}</p><p className="truncate font-mono text-sm">{secret && !shown ? '\u2022'.repeat(16) : value}</p></div>
+      {secret && <Button size="sm" variant="ghost" onClick={() => setShown((x) => !x)}>{shown ? 'Hide' : 'Show'}</Button>}
       <Button size="icon-sm" variant="ghost" onClick={copy} aria-label={`Copy ${label}`}><Copy /></Button>
     </div>
   );
@@ -66,7 +68,7 @@ export function WhatsappLeads() {
                 <div className="min-w-0 flex-1"><p className="font-display font-semibold">Step 1: connect Meta to this app (once for all numbers)</p><p className="text-sm text-muted-foreground">In Meta for Developers open your app &gt; WhatsApp &gt; Configuration, paste these two values into Webhook, then subscribe to <b>messages</b>.</p></div>
                 {w.has_app_secret ? <Badge tone="success"><CheckCircle2 className="size-3.5" />App secret saved</Badge> : <Badge tone="warning">App secret needed</Badge>}
               </div>
-              <div className="grid gap-2 md:grid-cols-2"><CopyRow label="Callback URL" value={w.url} /><CopyRow label="Verify token" value={w.verify_token} /></div>
+              <div className="grid gap-2 md:grid-cols-2"><CopyRow label="Callback URL" value={w.url} /><CopyRow label="Verify token" value={w.verify_token} secret /></div>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-64 flex-1"><Field label="Meta app secret" hint="Meta app > App settings > Basic > App secret. Used to confirm that messages really come from Meta. It is never shown again."><Input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={w.has_app_secret ? 'Saved. Paste a new one to replace it' : 'Paste the app secret'} /></Field></div>
                 <Button onClick={saveSecret} loading={busy === 'secret'} disabled={!secret.trim()}><KeyRound />Save secret</Button>

@@ -385,7 +385,8 @@ r.use('/languages', crud(M.Language, { fields: ['name', 'iso_code', 'status'], b
   beforeSave: (data, _req, row) => {
     if (data.iso_code !== undefined) {
       data.iso_code = String(data.iso_code || '').trim().toLowerCase();
-      if (!/^[a-z]{2,3}(-[a-z]{2,4})?$/.test(data.iso_code)) fail(422, 'Validation failed', { iso_code: 'Language code must be 2 or 3 letters, like en or ur (optionally with a region, like pt-br)' });
+      // two-letter ISO 639-1 codes (en, ur), optionally with a region (pt-br); a code already stored is left alone
+      if (!/^[a-z]{2}(-[a-z]{2,4})?$/.test(data.iso_code) && !(row && row.iso_code === data.iso_code)) fail(422, 'Validation failed', { iso_code: 'Language code must be 2 letters, like en or ur (optionally with a region, like pt-br)' });
     }
     return data;
   },
@@ -507,7 +508,14 @@ function validateFormats(values) {
   if (has('banner_url') && !v('banner_url').startsWith('/')) url('banner_url', 'Banner link'); url('leopards_base_url', 'Courier API address', { httpsOnly: true }); url('sms_http_url', 'SMS gateway address'); url('whatsapp_http_url', 'WhatsApp gateway address');
   range('mail_port', 'SMTP port', 1, 65535, true); range('recaptcha_min_score', 'reCAPTCHA minimum score', 0, 1); range('leopards_default_weight', 'Default parcel weight', 0, 100000);
   if (has('mail_encryption') && !['', 'none', 'tls', 'ssl', 'starttls'].includes(v('mail_encryption').toLowerCase())) errors.mail_encryption = 'Choose an encryption type from the list';
-  if (has('mail_host') && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v('mail_host'))) errors.mail_host = 'SMTP host must be a host name such as smtp.example.com';
+  if (has('mail_host') && !(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(v('mail_host')) || v('mail_host').toLowerCase() === 'localhost')) errors.mail_host = 'SMTP host must be a host name such as smtp.example.com';
+  if (has('leopards_api_key') && !/^[A-Za-z0-9_.:-]{8,120}$/.test(v('leopards_api_key'))) errors.leopards_api_key = 'Courier API key must be 8 or more letters and digits, with no spaces';
+  if (has('leopards_origin_city') && !/^(self|[0-9]{1,6})$/i.test(v('leopards_origin_city'))) errors.leopards_origin_city = 'Origin city ID must be a number, or "self"';
+  if (has('whatsapp_phone_number_id') && !/^[0-9]{5,20}$/.test(v('whatsapp_phone_number_id'))) errors.whatsapp_phone_number_id = 'Phone number ID must be 5 to 20 digits (copy it from Meta WhatsApp Manager)';
+  if (has('whatsapp_api_version') && !/^v[0-9]{1,2}\.[0-9]{1,2}$/.test(v('whatsapp_api_version'))) errors.whatsapp_api_version = 'Graph API version must look like v21.0';
+  if (has('whatsapp_template_language') && !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(v('whatsapp_template_language'))) errors.whatsapp_template_language = 'Template language must be a code such as en or en_US';
+  if (has('notify_admin_numbers') && !v('notify_admin_numbers').split(/[\s,;]+/).filter(Boolean).every((n) => /^\+?[0-9]{6,15}$/.test(n))) errors.notify_admin_numbers = 'Admin numbers must be phone numbers with country code, separated by commas';
+  for (const k of Object.keys(values)) if (/^mail_tpl_\w+_subject$/.test(k) && String(values[k]).trim() === '') errors[k] = 'The e-mail subject cannot be empty';
   if (has('site_title') && v('site_title').length > 70) errors.site_title = 'Page title: 70 characters at most (search engines cut longer titles)';
   if (has('invoice_accent') && !/^#[0-9a-f]{6}$/i.test(v('invoice_accent'))) errors.invoice_accent = 'Invoice accent colour must look like #2563eb';
   if (has('shop_currency_code') && !/^[A-Za-z]{3}$/.test(v('shop_currency_code'))) errors.shop_currency_code = 'Currency code must be 3 letters, e.g. PKR';

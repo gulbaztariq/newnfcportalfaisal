@@ -17,10 +17,15 @@ async function forCards(cards) {
   const owners = [...new Set(cards.map((c) => c.user_id))];
   const subs = owners.length ? await M.Subscription.findAll({ where: { user_id: owners, status: 'active', kind: 'cards' }, attributes: ['user_id', 'ends_at'], raw: true }) : [];
   const valid = new Set(subs.filter((s) => new Date(s.ends_at) >= new Date()).map((s) => s.user_id));
+  // a card attached to an activated link follows that link's plan, not its owner's subscription (same rule as links.subFor)
+  const ids = cards.map((c) => c.id);
+  const links = ids.length ? await M.ShortLink.findAll({ where: { vcard_id: ids, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, attributes: ['vcard_id', 'expires_at'], order: [['id', 'ASC']], raw: true }) : [];
+  const linkOf = {}; for (const l of links) if (!(l.vcard_id in linkOf)) linkOf[l.vcard_id] = l;
   const out = {};
   for (const c of cards) {
-    const u = c.user;
-    out[c.id] = !c.status ? 'hidden' : !u || !u.is_active || u.org_status === 'blocked' ? 'owner_inactive' : !valid.has(c.user_id) ? 'plan_expired' : 'live';
+    const u = c.user; const l = linkOf[c.id];
+    const paid = l ? !l.expires_at || new Date(l.expires_at) >= new Date() : valid.has(c.user_id);
+    out[c.id] = !c.status ? 'hidden' : !u || !u.is_active || u.org_status === 'blocked' ? 'owner_inactive' : !paid ? 'plan_expired' : 'live';
   }
   return out;
 }

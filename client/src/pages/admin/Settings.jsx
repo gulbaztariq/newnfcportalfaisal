@@ -214,7 +214,7 @@ function Payment({ st }) {
           <div className="flex-1"><p className="font-semibold">Manual / cash payment</p><p className="text-xs text-muted-foreground">Users upload a receipt and you approve it in Cash Payments</p></div>
           <SwitchRow className="border-0 p-0 hover:bg-transparent" title="" {...st.flag('manual_payment_enable')} />
         </div>
-        {st.s.manual_payment_enable === '1' && <div className="border-t border-border p-5"><Field label="Payment instructions shown to users"><Editor value={st.s.manual_payment_guide} onChange={(v) => st.set('manual_payment_guide', v)} height={140} /></Field></div>}
+        {st.s.manual_payment_enable === '1' && <div className="border-t border-border p-5"><Field label="Payment instructions shown to users" hint="Put the bank name, account title and number or IBAN here. If you leave them out, the bank details from Settings > Invoices are added automatically."><Editor value={st.s.manual_payment_guide} onChange={(v) => st.set('manual_payment_guide', v)} height={140} /></Field></div>}
       </Card>
       <SaveBar onSave={() => st.save(keys)} saving={st.saving} />
     </div>

@@ -140,12 +140,19 @@ module.exports = function usersRouter(role) {
     const membersOf = Object.fromEntries(memberCounts.map((c) => [c.organisation_id, c.count]));
     const orgIds = [...new Set(rows.map((u) => u.organisation_id).filter(Boolean))];
     const orgNames = orgIds.length ? Object.fromEntries((await Organisation.findAll({ where: { owner_id: orgIds }, attributes: ['owner_id', 'name'] })).map((o) => [o.owner_id, o.name])) : {};
+    // an owner whose cards run on activated link plans has no subscription of their own: show the plan their link gives them
+    const noOwn = role === 'user' ? rows.filter((u) => !u.subscriptions?.[0]).map((u) => u.id) : [];
+    const viaLink = {};
+    if (noOwn.length) {
+      const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
+      for (const l of ls) if (!viaLink[l.user_id] && l.plan && (!l.expires_at || new Date(l.expires_at) >= new Date())) viaLink[l.user_id] = l.plan;
+    }
     const planLimits = {};
     for (const u of rows.filter((x) => x.is_organisation)) planLimits[u.id] = await org.seatLimit(u);
     const roleIds = role === 'admin' ? [...new Set(rows.map((u) => u.staff_role_id).filter(Boolean))] : [];
     const roleNames = roleIds.length ? Object.fromEntries((await StaffRole.findAll({ where: { id: roleIds }, attributes: ['id', 'name'] })).map((x) => [x.id, x.name])) : {};
     res.json(paged(rows.map((u) => ({
-      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: u.subscriptions?.[0]?.plan || null }),
+      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: u.subscriptions?.[0]?.plan || viaLink[u.id] || null, plan_via_link: !u.subscriptions?.[0] && !!viaLink[u.id] }),
       members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined, seats: u.is_organisation ? planLimits[u.id] : undefined,
       organisation_name: u.organisation_id ? orgNames[u.organisation_id] || null : undefined,
     })), count, p));
@@ -158,6 +165,8 @@ module.exports = function usersRouter(role) {
       Vcard.findAll({ where: { user_id: user.id }, attributes: ['id', 'name', 'url_alias', 'occupation', 'status', 'views', 'created_at'] }),
       subs.current(user.id),
     ]);
+    const link_plans = (await require('../../models').ShortLink.findAll({ where: { user_id: user.id, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] }))
+      .map((l) => ({ code: l.code, plan: l.plan?.name || null, expires_at: l.expires_at, expired: !!l.expires_at && new Date(l.expires_at) < new Date() }));
     let organisation = null;
     if (user.is_organisation) {
       const members = await User.findAll({ where: { organisation_id: user.id }, order: [['id', 'DESC']] });
@@ -167,7 +176,7 @@ module.exports = function usersRouter(role) {
       const owner = await User.findByPk(user.organisation_id, { attributes: ['id', 'first_name', 'last_name', 'email'] });
       organisation = { member_of: owner, name: (await Organisation.findOne({ where: { owner_id: user.organisation_id }, attributes: ['name'] }))?.name || owner?.fullName() };
     }
-    res.json({ data: { ...user.toJSON(), vcards, subscription, organisation_profile: organisation } });
+    res.json({ data: { ...user.toJSON(), vcards, subscription, link_plans, organisation_profile: organisation } });
   }));
 
   r.post('/', upload, wrap(async (req, res) => {

@@ -32,6 +32,7 @@ r.put('/translations', wrap(async (req, res) => {
   const next = {};
   for (const [k, val] of Object.entries(req.body.values && typeof req.body.values === 'object' ? req.body.values : {})) {
     const text = i18n.clean(val); // no markup: these texts go straight into the card page
+    if (text && String(val).trim().length > 200) fail(422, 'Each wording can be 200 characters at most', { [k]: 'Each wording can be 200 characters at most' });
     if (i18n.KEYS.includes(k) && text) next[k] = text; // empty = use the standard wording again
   }
   if (Object.keys(next).length) all[lang] = next; else delete all[lang];

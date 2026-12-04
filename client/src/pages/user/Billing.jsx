@@ -107,12 +107,13 @@ export function UserPlans() {
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Digital stamp card on the customer's phone</li>
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Staff counter page with PIN</li>
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Rewards, customer list and export</li>
+                  {p.features?.google_reviews && <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Google reviews page with QR code</li>}
                 </ul>
                 ) : (
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>
-                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>
-                  {Object.entries(FEATURE_LABELS).slice(0, 12).map(([k, l]) => (
+                  {Number(p.no_of_vcards) > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>}
+                  {p.templates.length > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>}
+                  {Object.entries(FEATURE_LABELS).filter(([k], i) => i < 12 || p.features[k]).map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
                   ))}
                 </ul>

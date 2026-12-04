@@ -978,7 +978,7 @@ r.get('/finance/report/export', wrap(async (req, res) => {
   await sendExport(res, req.query.format, 'profit-and-loss', `Profit & loss ${rep.range.from} to ${rep.range.to}`, [['month', 'Month'], ['orders', 'Orders'], ['revenue', 'Revenue'], ['cogs', 'Cost of goods'], ['courier', 'Courier'], ['expenses', 'Expenses'], ['profit', 'Net profit']],
     [...rep.series, { month: 'TOTAL', orders: rep.summary.orders, revenue: rep.summary.revenue, cogs: rep.summary.cogs, courier: rep.summary.courier, expenses: rep.summary.expenses, profit: rep.summary.net_profit }]);
 }));
-r.use('/finance/accounts', crud(M.FinanceAccount, { fields: ['name', 'type', 'opening_balance', 'note', 'status'], booleans: ['status'], rules: { name: 'required|max:120', opening_balance: 'numeric' }, order: [['id', 'ASC']],
+r.use('/finance/accounts', crud(M.FinanceAccount, { fields: ['name', 'type', 'opening_balance', 'note', 'status'], booleans: ['status'], rules: { name: 'required|max:120', opening_balance: 'numeric|minv:0' }, labels: { opening_balance: 'Opening balance' }, order: [['id', 'ASC']],
   canDelete: async (row) => {
     const n = (await Promise.all([M.FinanceEntry, M.VendorPayment, M.Purchase, M.CourierSettlement].map((X) => X.count({ where: { account_id: row.id } })))).reduce((a, b) => a + b, 0);
     return n ? `This account has ${n} transaction${n > 1 ? 's' : ''} recorded against it, so it cannot be deleted. Switch it off instead.` : null;
@@ -1015,7 +1015,7 @@ r.use('/finance/entries', crud(M.FinanceEntry, {
 }));
 r.use('/finance/settlements', crud(M.CourierSettlement, {
   fields: ['courier', 'date', 'reference', 'cod_amount', 'charges', 'net_amount', 'tracking_numbers', 'note', 'account_id'], files: ['attachment'], folder: 'finance', types: DOC_TYPES,
-  rules: { date: 'required|date', cod_amount: 'required|numeric|minv:0.01', charges: 'numeric|minv:0' }, order: [['date', 'DESC']],
+  rules: { date: 'required|date', cod_amount: 'required|numeric|minv:0.01', charges: 'numeric|minv:0' }, labels: { cod_amount: 'COD amount' }, order: [['date', 'DESC']],
   include: [{ model: M.FinanceAccount, as: 'account', attributes: ['id', 'name'] }],
   beforeSave: async (data, req, row) => {
     const cod = Number(data.cod_amount ?? row?.cod_amount ?? 0); const ch = Number(data.charges ?? row?.charges ?? 0);

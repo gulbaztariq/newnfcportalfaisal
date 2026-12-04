@@ -336,13 +336,15 @@ export function ProductsTab({ vcardId, locked, Upgrade, onChanged }) {
   const [files, setFiles] = useState([]);
   const [keep, setKeep] = useState([]);
   const [busy, setBusy] = useState(false);
-  const form = useForm({ name: '', description: '', price: '', currency_code: 'USD', product_url: '', in_stock: true, sort: 0 });
+  const form = useForm({ name: '', description: '', price: '', currency_code: 'PKR', product_url: '', in_stock: true, sort: 0 });
+  const [defCur, setDefCur] = useState('PKR');
+  useEffect(() => { api.get('/user/settings').then(({ data }) => { setDefCur(data.data.currency_code || 'PKR'); form.set('currency_code', data.data.currency_code || 'PKR'); }).catch(() => {}); }, []); // eslint-disable-line
   const load = () => api.get(`/user/vcards/${vcardId}/products`).then(({ data }) => setRows(data.data));
   useEffect(() => { load(); }, [vcardId]); // eslint-disable-line
   if (locked('products')) return <Upgrade what="Products" />;
   const openForm = (p) => {
     setEditing(p || null); setFiles([]); setKeep(p?.images || []); form.setErrors({});
-    form.setValues(p ? { name: p.name, description: p.description || '', price: p.price ?? '', currency_code: p.currency_code || 'USD', product_url: p.product_url || '', in_stock: p.in_stock, sort: p.sort } : { name: '', description: '', price: '', currency_code: 'USD', product_url: '', in_stock: true, sort: (rows?.length || 0) });
+    form.setValues(p ? { name: p.name, description: p.description || '', price: p.price ?? '', currency_code: p.currency_code || defCur, product_url: p.product_url || '', in_stock: p.in_stock, sort: p.sort } : { name: '', description: '', price: '', currency_code: defCur, product_url: '', in_stock: true, sort: (rows?.length || 0) });
     setOpen(true);
   };
   const save = async () => {
@@ -380,7 +382,7 @@ export function ProductsTab({ vcardId, locked, Upgrade, onChanged }) {
           <Field label="Name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} /></Field>
           <Field label={<span className="flex w-full items-center justify-between">Description <AiButton kind="product" title={form.values.name} details={form.values.description} onResult={(t) => form.set('description', t)} /></span>} className="sm:col-span-2"><Textarea {...form.input('description')} rows={3} /></Field>
           <Field label="Price" error={form.errors.price}><Input {...form.input('price')} type="number" min="0" step="0.01" /></Field>
-          <Field label="Currency"><Input {...form.input('currency_code')} maxLength={10} placeholder="USD" /></Field>
+          <Field label="Currency"><Input {...form.input('currency_code')} maxLength={10} placeholder={defCur} /></Field>
           <Field label="Buy link (optional)" className="sm:col-span-2"><Input {...form.input('product_url')} placeholder="https://your-shop.com/product" /></Field>
           <Field label="Sort order"><Input {...form.input('sort')} type="number" /></Field>
           <Field label="In stock"><div className="flex h-10 items-center"><Switch checked={form.values.in_stock} onChange={(x) => form.set('in_stock', x)} /></div></Field>
