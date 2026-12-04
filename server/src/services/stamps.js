@@ -104,17 +104,27 @@ async function customersOf(userId) {
   const ids = (await M().StampProgram.findAll({ where: { user_id: userId }, attributes: ['id'] })).map((p) => p.id);
   return ids.length ? M().StampCustomer.count({ where: { program_id: { [Op.in]: ids } } }) : 0;
 }
-/** how many campaigns the owner's plans allow: the roomiest plan wins, 0 on a plan means no limit; with no plan data (link plans) one campaign */
-async function campaignLimit(userId) {
+/** a limit from the owner's plans: the roomiest plan wins, 0 on a plan means no limit; with no plan data (link plans) the fallback */
+async function planLimit(userId, field, fallback) {
   const subs = require('./subscription');
   const limits = [];
   const loy = await subs.loyalty(userId);
-  if (loy && loy.plan) limits.push(Number(loy.plan.max_campaigns));
+  if (loy && loy.plan) limits.push(Number(loy.plan[field]));
   const cards = await subs.current(userId);
-  if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan.max_campaigns));
-  const known = limits.map((l) => (Number.isNaN(l) ? 1 : l));
-  if (!known.length) return 1;
+  if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan[field]));
+  const known = limits.map((l) => (Number.isNaN(l) ? fallback : l));
+  if (!known.length) return fallback;
   return known.some((l) => l === 0) ? Infinity : Math.max(...known);
+}
+const campaignLimit = (userId) => planLimit(userId, 'max_campaigns', 1);
+const BRANCH_CAP = 10; const STAFF_CAP = 20; // hard ceilings whatever the plan says
+const branchLimit = async (userId) => Math.min(BRANCH_CAP, await planLimit(userId, 'max_branches', Infinity));
+const staffLimit = async (userId) => Math.min(STAFF_CAP, await planLimit(userId, 'max_staff', Infinity));
+/** custom stamp and reward pictures: the stamp_branding feature, which every loyalty plan includes */
+async function brandingOn(userId) {
+  const { featuresOf } = require('../routes/user/helpers');
+  if ((await featuresOf({ user: { id: userId } })).stamp_branding) return true;
+  return !!(await require('./subscription').loyalty(userId));
 }
 /** remove a campaign with everything that belongs to it */
 async function destroyCampaign(program) {
@@ -352,7 +362,7 @@ const cardView = (program, c) => ({
   name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
   rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, birthday: c.birthday || null, consent: !!c.consent,
 });
-const programView = (p) => ({ contact_phone: p.contact_phone || null, whatsapp: p.whatsapp || null, address: p.address || null, hours: p.hours || null, offers: p.offers || null, birthday_bonus: p.birthday_bonus || 0, product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ stamp_image: p.branding && p.stamp_image ? p.stamp_image : null, reward_image: p.branding && p.reward_image ? p.reward_image : null, celebrate: !!p.branding, nearby: p.nearby_on && p.latitude != null && p.longitude != null ? { lat: Number(p.latitude), lng: Number(p.longitude), meters: p.nearby_meters || 300 } : null, contact_phone: p.contact_phone || null, whatsapp: p.whatsapp || null, address: p.address || null, hours: p.hours || null, offers: p.offers || null, birthday_bonus: p.birthday_bonus || 0, product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {
@@ -360,7 +370,9 @@ async function liveProgram(slug) {
   if (!program || !program.status) return null;
   const { featuresOf } = require('../routes/user/helpers');
   const f = await featuresOf({ user: { id: program.user_id } });
-  return f.stamp_cards ? program : null;
+  if (!f.stamp_cards) return null;
+  program.branding = await brandingOn(program.user_id); // not stored: decided by the plan each time the page loads
+  return program;
 }
 
-module.exports = { findExisting, customerLimit, customersOf, campaignLimit, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { findExisting, customerLimit, customersOf, campaignLimit, branchLimit, staffLimit, brandingOn, BRANCH_CAP, STAFF_CAP, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };

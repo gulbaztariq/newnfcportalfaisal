@@ -8,6 +8,7 @@ const { wrap, fail, validate, paginate, paged } = require('../../utils/http');
 const { requireFeature, featuresOf } = require('./helpers');
 const stamps = require('../../services/stamps');
 const { appUrl } = require('../../config');
+const { makeUpload, fileUrl, removeFile } = require('../../middleware/upload');
 
 const r = express.Router();
 /* an account can run several campaigns: the one meant is named by the X-Campaign header or ?campaign=, else the oldest */
@@ -23,7 +24,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', stamp_image: p.stamp_image || '', reward_image: p.reward_image || '', latitude: p.latitude == null ? '' : Number(p.latitude), longitude: p.longitude == null ? '' : Number(p.longitude), nearby_on: !!p.nearby_on, nearby_meters: p.nearby_meters || 300, birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -43,7 +44,8 @@ r.get('/stamps', wrap(async (req, res) => {
   res.json({
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
-    campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit,
+    campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit, branding: await stamps.brandingOn(req.user.id),
+    branch_limit: await (async () => { const l = await stamps.branchLimit(req.user.id); return l === Infinity ? null : l; })(), staff_limit: await (async () => { const l = await stamps.staffLimit(req.user.id); return l === Infinity ? null : l; })(),
     room: await (async () => { const l = await stamps.customerLimit(req.user.id); const used = await stamps.customersOf(req.user.id); return { limit: l === Infinity ? null : l, used, full: used >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
     recent: recent.map((e) => ({ id: e.id, type: e.type, qty: e.qty, by: e.by, note: e.note, staff: e.staff_name, branch: e.branch, reversed: !!e.reversed, at: e.created_at, name: e.customer?.name || null, phone: e.customer ? stamps.ident(p, e.customer) : null })),
@@ -77,13 +79,22 @@ async function saveProgram(req, res, { create = false } = {}) {
   const win = b.winback_days === undefined || b.winback_days === '' ? (p?.winback_days || 0) : parseInt(b.winback_days, 10);
   if (!(win === 0 || (win >= 7 && win <= 365))) errors.winback_days = 'Days without a visit must be 0 (off) or between 7 and 365';
   for (const k of ['contact_phone', 'whatsapp']) if (b[k] && !/^\+?[0-9][0-9\s()-]{5,18}$/.test(String(b[k]))) errors[k] = 'Enter a valid phone number (digits, optional +)';
+  const lat = b.latitude === undefined || b.latitude === '' || b.latitude === null ? (b.latitude === undefined ? (p && p.latitude != null ? Number(p.latitude) : null) : null) : Number(b.latitude);
+  const lng = b.longitude === undefined || b.longitude === '' || b.longitude === null ? (b.longitude === undefined ? (p && p.longitude != null ? Number(p.longitude) : null) : null) : Number(b.longitude);
+  if (lat !== null && !(lat >= -90 && lat <= 90)) errors.latitude = 'Latitude must be between -90 and 90';
+  if (lng !== null && !(lng >= -180 && lng <= 180)) errors.longitude = 'Longitude must be between -180 and 180';
+  if ((lat === null) !== (lng === null)) errors.latitude = errors.latitude || 'Give both the latitude and the longitude, or neither';
+  const meters = b.nearby_meters === undefined || b.nearby_meters === '' ? (p?.nearby_meters || 300) : parseInt(b.nearby_meters, 10);
+  if (!(meters >= 50 && meters <= 5000)) errors.nearby_meters = 'The distance must be between 50 and 5000 metres';
+  const nearbyOn = b.nearby_on === undefined ? !!p?.nearby_on : (b.nearby_on === true || b.nearby_on === 'true' || b.nearby_on === 1);
+  if (nearbyOn && lat === null) errors.latitude = 'Set the shop location to turn the nearby reminder on';
   let branches;
   if (b.branches !== undefined) {
     const list = (Array.isArray(b.branches) ? b.branches : String(b.branches).split('\n')).map((x) => String(x).trim()).filter(Boolean);
     if (list.length > 10) errors.branches = 'Add at most 10 branches';
     else if (list.some((x) => x.length > 60)) errors.branches = 'A branch name can be up to 60 characters';
     else if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) errors.branches = 'Branch names must be different';
-    else branches = list;
+    else { const cap = await stamps.branchLimit(req.user.id); if (list.length > cap) errors.branches = `Your plan allows ${cap} branch${cap === 1 ? '' : 'es'}. Upgrade your loyalty plan for more.`; else branches = list; }
   }
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
@@ -94,6 +105,7 @@ async function saveProgram(req, res, { create = false } = {}) {
   for (const k of ['product', 'reward_note', 'expiry_note', 'refund_note']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
   for (const k of ['contact_phone', 'whatsapp', 'address', 'hours', 'offers', 'winback_text']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
   data.birthday_bonus = bonus; data.winback_days = win;
+  data.latitude = lat; data.longitude = lng; data.nearby_meters = meters; data.nearby_on = nearbyOn;
   if (b.notify_reward !== undefined) data.notify_reward = b.notify_reward === true || b.notify_reward === 'true' || b.notify_reward === 1;
   if (branches) data.branches = JSON.stringify(branches);
   if (b.status !== undefined) data.status = b.status === true || b.status === 'true' || b.status === 1 || b.status === '1';
@@ -208,7 +220,8 @@ async function staffInput(req, p, existing) {
 r.post('/stamps/staff', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const p = await mustHave(req);
-  if (await M.StampStaff.count({ where: { program_id: p.id } }) >= 20) fail(422, 'You can add up to 20 staff accounts');
+  const staffCap = await stamps.staffLimit(req.user.id);
+  if (await M.StampStaff.count({ where: { program_id: p.id } }) >= staffCap) fail(422, `Your plan allows ${staffCap} staff account${staffCap === 1 ? '' : 's'} per campaign. Upgrade your loyalty plan for more.`);
   const a = await M.StampStaff.create({ ...(await staffInput(req, p)), program_id: p.id });
   res.json({ message: 'Staff member added', data: staffShape(a) });
 }));
@@ -228,6 +241,28 @@ r.delete('/stamps/staff/:id', wrap(async (req, res) => {
   if (!a) fail(404, 'Staff member not found');
   await a.destroy(); // past stamps keep the name they were given under
   res.json({ message: 'Staff member removed' });
+}));
+
+/* the owner's own stamp and reward pictures (plan feature stamp_branding) */
+const imageUpload = makeUpload('stamps', { maxMb: 2 }).single('image');
+r.post('/stamps/image/:kind', imageUpload, wrap(async (req, res) => {
+  const kind = req.params.kind;
+  if (!['stamp', 'reward'].includes(kind)) fail(404, 'Not found');
+  if (!(await stamps.brandingOn(req.user.id))) { if (req.file) removeFile(fileUrl('stamps', req.file)); fail(422, 'Custom stamp designs are not in your plan. Upgrade your loyalty plan to use your own pictures.'); }
+  const p = await mustHave(req);
+  if (!req.file) fail(422, 'Choose a picture', { image: 'Choose a picture' });
+  const field = `${kind}_image`;
+  removeFile(p[field]);
+  await p.update({ [field]: fileUrl('stamps', req.file) });
+  res.json({ message: 'Picture saved', program: shape(p) });
+}));
+r.delete('/stamps/image/:kind', wrap(async (req, res) => {
+  const kind = req.params.kind;
+  if (!['stamp', 'reward'].includes(kind)) fail(404, 'Not found');
+  const p = await mustHave(req); const field = `${kind}_image`;
+  removeFile(p[field]);
+  await p.update({ [field]: null });
+  res.json({ message: 'Picture removed', program: shape(p) });
 }));
 
 r.get('/stamps/export', wrap(async (req, res) => {

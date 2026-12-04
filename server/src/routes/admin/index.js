@@ -174,7 +174,7 @@ r.delete('/vcards/:id', wrap(async (req, res) => {
 
 /* ==================================================================== plans */
 const planBody = (b) => {
-  const d = pick(b, ['name', 'kind', 'max_customers', 'max_campaigns', 'currency_id', 'price', 'frequency', 'trial_days', 'no_of_vcards', 'storage_limit', 'tax_name', 'tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links', 'custom_duration_days']);
+  const d = pick(b, ['name', 'kind', 'max_customers', 'max_campaigns', 'max_branches', 'max_staff', 'currency_id', 'price', 'frequency', 'trial_days', 'no_of_vcards', 'storage_limit', 'tax_name', 'tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links', 'custom_duration_days']);
   for (const k of ['tax_rate', 'no_of_visitors', 'no_of_organization_users', 'no_of_whatsapp_stores', 'no_of_short_links']) d[k] = Number(d[k] || 0);
   d.custom_duration_days = d.custom_duration_days ? Number(d.custom_duration_days) : null;
   d.tax_name = d.tax_name || null;
@@ -184,13 +184,14 @@ const planBody = (b) => {
   d.kind = d.kind === 'loyalty' ? 'loyalty' : 'cards';
   d.max_customers = Math.max(0, parseInt(d.max_customers, 10) || 0);
   { const mc = parseInt(d.max_campaigns, 10); d.max_campaigns = Number.isNaN(mc) ? 1 : Math.max(0, mc); }
+  for (const k of ['max_branches', 'max_staff']) d[k] = Math.max(0, parseInt(d[k], 10) || 0);
   if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
-    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || f === 'google_reviews']));
+    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || f === 'google_reviews' || f === 'stamp_branding']));
     d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
   }
   return d;
 };
-const planRules = { name: 'required|max:100', kind: 'in:cards,loyalty', max_customers: 'integer|minv:0', max_campaigns: 'integer|minv:0', currency_id: 'required', price: 'required|numeric|minv:0', frequency: 'required|in:monthly,yearly,unlimited', no_of_vcards: 'integer|minv:0', trial_days: 'integer|minv:0', storage_limit: 'numeric|minv:0' };
+const planRules = { name: 'required|max:100', kind: 'in:cards,loyalty', max_customers: 'integer|minv:0', max_campaigns: 'integer|minv:0', max_branches: 'integer|minv:0', max_staff: 'integer|minv:0', currency_id: 'required', price: 'required|numeric|minv:0', frequency: 'required|in:monthly,yearly,unlimited', no_of_vcards: 'integer|minv:0', trial_days: 'integer|minv:0', storage_limit: 'numeric|minv:0' };
 r.get('/plans', wrap(async (_req, res) => {
   const rows = await M.Plan.findAll({ include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
   const active = await M.Subscription.findAll({ attributes: ['plan_id', [fn('COUNT', col('id')), 'total']], where: { status: 'active' }, group: ['plan_id'], raw: true });
@@ -225,6 +226,7 @@ r.put('/plans/:id', wrap(async (req, res) => {
   if (req.body.kind === undefined) req.body.kind = plan.kind; // callers that do not know about kinds keep the plan as it is
   if (req.body.max_customers === undefined) req.body.max_customers = plan.max_customers;
   if (req.body.max_campaigns === undefined) req.body.max_campaigns = plan.max_campaigns;
+  for (const k of ['max_branches', 'max_staff']) if (req.body[k] === undefined) req.body[k] = plan[k];
   validate(req.body, planRules);
   if (req.body.kind !== plan.kind && await M.Subscription.count({ where: { plan_id: plan.id, status: 'active' } })) fail(422, 'Validation failed', { kind: 'This plan has active subscribers, so its type cannot be changed' });
   needTemplates(req.body);

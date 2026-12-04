@@ -28,6 +28,9 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background
 .ready{margin-top:16px;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:700;text-align:center}
 .who{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px}.who b{color:var(--tx)}
 .terms{margin-top:14px;color:var(--muted);font-size:12px}
+.dot img{width:72%;height:72%;object-fit:contain;border-radius:50%}.rimg{width:48px;height:48px;object-fit:cover;border-radius:14px}
+.cf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}.cf i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:cf 2s linear forwards}@keyframes cf{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
+.near{margin-top:12px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--p) 12%,transparent);font-size:14px}
 form,.stack{display:grid;gap:12px}label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
 input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;font-size:17px}input:focus,select:focus{outline:0;border-color:var(--p)}
 .btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:54px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
@@ -56,9 +59,10 @@ const cols = (n) => (n <= 5 ? n : n <= 10 ? 5 : n <= 12 ? 6 : 6);
 const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}</head><body class="d-${esc(DESIGNS[p.design] ? p.design : 'classic')}" style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 
 /** one dot per stamp, the last one is the gift */
-const dots = (card, d) => Array.from({ length: card.required }, (_, i) => {
+const dots = (card, d, p = {}) => Array.from({ length: card.required }, (_, i) => {
   const last = i === card.required - 1; const on = i < card.stamps;
-  return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? `<i class="${d.gift}"></i>` : `<i class="${d.icon}"></i>`}</div>`;
+  const url = last ? (p.reward_image || (on ? p.stamp_image : '')) : (on ? p.stamp_image : '');
+  return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${url ? `<img src="${esc(url)}" alt="">` : last ? `<i class="${d.gift}"></i>` : `<i class="${d.icon}"></i>`}</div>`;
 }).join('');
 
 function rules(p) {
@@ -112,18 +116,30 @@ function infoPanel(p, c) {
 
 function card({ program: p, card: c, token, app, nonce }) {
   const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
-<div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
-<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c, dz(p))}</div>
+<div class="panel"><div class="reward">${p.reward_image ? `<img src="${esc(p.reward_image)}" alt="" class="rimg">` : '<i class="ri-gift-2-line"></i>'}<div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
+<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c, dz(p), p)}</div>
 <div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
 <div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
+${p.nearby ? `<div class="near" id="near"><button type="button" id="nearBtn" class="btn">Remind me when I'm near</button><div id="nearMsg" hidden></div><small style="display:block;margin-top:6px;color:var(--muted)">Works while this page is open. Your location stays on your phone and is never sent to us.</small></div>` : ''}
 <div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
 ${rules(p)}<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>${infoPanel(p, c)}`;
   const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
-var D=${JSON.stringify(dz(p))},grid=document.getElementById('grid');
-function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?D.gift:D.icon)+'"></i></div>'}grid.innerHTML=h;
-document.getElementById('n').textContent=c.stamps;document.getElementById('used').textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;
+var D=${JSON.stringify(dz(p))},IMG={s:${JSON.stringify(p.stamp_image || '')},r:${JSON.stringify(p.reward_image || '')}},PARTY=${p.celebrate ? 'true' : 'false'},grid=document.getElementById('grid'),wasReady=${c.rewards_ready ? 'true' : 'false'};
+function inner(on,last){var u=last?(IMG.r||(on?IMG.s:'')):(on?IMG.s:'');return u?'<img src="'+u+'" alt="">':'<i class="'+(last?D.gift:D.icon)+'"></i>'}
+function party(){if(!PARTY||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var w=document.createElement('div');w.className='cf';var cs=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7'];for(var i=0;i<30;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cs[i%5];e.style.animationDelay=Math.random()*.5+'s';e.style.animationDuration=1.6+Math.random()*1.2+'s';w.appendChild(e)}document.body.appendChild(w);setTimeout(function(){w.remove()},3500)}
+function draw(c){cur=c;var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'">'+inner(on,last)+'</div>'}grid.innerHTML=h;
+document.getElementById('n').textContent=c.stamps;document.getElementById('used').textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;if(c.rewards_ready&&!wasReady)party();wasReady=!!c.rewards_ready;
 var left=c.required-c.stamps;document.getElementById('left').textContent=c.rewards_ready?'':left+' to go'}
-draw(${JSON.stringify(c)});
+draw(${JSON.stringify(c)});if(wasReady)party();
+var NAME=${JSON.stringify(String(p.name)).replace(/</g, '\\u003c')},NEAR=${JSON.stringify(p.nearby || null)},cur=${JSON.stringify(c)};
+if(NEAR){(function(){var key='nearby:'+slug,btn=document.getElementById('nearBtn'),msg=document.getElementById('nearMsg'),wid=null;
+function hav(a,b,c,d){var R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,q=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(q))}
+function show(t){msg.textContent=t;msg.hidden=!t}
+function start(){if(!navigator.geolocation){show('Your browser cannot share location.');return}
+wid=navigator.geolocation.watchPosition(function(pos){var m=hav(pos.coords.latitude,pos.coords.longitude,NEAR.lat,NEAR.lng);btn.hidden=true;show(m<=NEAR.meters?'You are close to '+NAME+'! You have '+cur.stamps+' of '+cur.required+' stamps.':'Reminder is on. We will tell you here when you are near.')},function(){show('Location is blocked, so we cannot remind you.');btn.hidden=false;try{localStorage.removeItem(key)}catch(e){}},{maximumAge:60000,timeout:20000})}
+btn.addEventListener('click',function(){try{localStorage.setItem(key,'1')}catch(e){}start()});
+try{if(localStorage.getItem(key)==='1')start()}catch(e){}})()}
+
 function poll(){if(document.hidden)return;fetch('/stamps/'+slug+'/c/'+token+'?json=1',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.card)draw(j.card)}).catch(function(){})}
 setInterval(poll,6000);document.addEventListener('visibilitychange',poll);
 function post(path,body,out){var o=document.getElementById(out);o.hidden=true;return fetch('/stamps/'+slug+'/c/'+token+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){o.className='msg '+(r.ok?'ok':'bad');o.textContent=r.ok?j.message:((j.errors&&Object.values(j.errors)[0])||j.message||'Something went wrong');o.hidden=false;return r.ok})}).catch(function(){o.className='msg bad';o.textContent='No connection. Please try again.';o.hidden=false})}

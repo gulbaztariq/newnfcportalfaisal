@@ -131,12 +131,14 @@ const PLAN_FEATURES = [
   'affiliation', 'custom_qrcode', 'iframes', 'allow_custom_domain', 'nfc_cards',
   'products', 'appointments', 'instagram_embed', 'linkedin_embed', 'payment_links', 'pwa', 'virtual_background',
   'custom_pages', 'newsletter', 'business_directory', 'whatsapp_store', 'ai_tools', 'organisation',
-  'url_shortener', 'custom_code', 'wifi', 'stamp_cards', 'google_reviews',
+  'url_shortener', 'custom_code', 'wifi', 'stamp_cards', 'google_reviews', 'stamp_branding',
 ];
 const Plan = sequelize.define('plan', {
   name: { type: T.STRING(100), allowNull: false },
   kind: { type: T.STRING(10), defaultValue: 'cards' }, // cards = business card plans; loyalty = stamp-card plans for restaurants (held alongside a card plan)
   max_customers: { type: T.INTEGER, defaultValue: 0 }, // loyalty: customers who can register across all the owner's campaigns (0 = no limit)
+  max_branches: { type: T.INTEGER, defaultValue: 0 }, // loyalty: branches per campaign (0 = no limit)
+  max_staff: { type: T.INTEGER, defaultValue: 0 }, // loyalty: counter staff accounts per campaign (0 = no limit)
   max_campaigns: { type: T.INTEGER, defaultValue: 1 }, // loyalty: stamp card campaigns the owner can run at once (0 = no limit)
   price: { type: T.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   frequency: { type: T.ENUM('monthly', 'yearly', 'unlimited'), defaultValue: 'monthly' },
