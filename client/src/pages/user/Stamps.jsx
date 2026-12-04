@@ -139,10 +139,17 @@ function Overview({ d, goCustomers }) {
     [Smartphone, 'Staff add stamps at the counter', p.id_mode === 'cnic' ? 'Open the counter link, enter the PIN once, check the original CNIC and type its number. A code is e-mailed to the customer: they read it out and staff confirm.' : 'Open the counter link on a phone or tablet, enter the PIN once, then type the customer\'s number.'],
     [Gift, 'Customers claim their reward', 'When the card is full the customer shows it, staff tap "Give reward".'],
   ];
+  const room = d.room;
+  const banner = room?.full
+    ? <div className="mb-4 rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm">Your plan's customer limit ({room.limit.toLocaleString()}) is reached, so new customers cannot register. Existing customers can still collect stamps and claim rewards. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade your loyalty plan</Link> to add more.</div>
+    : room?.limit && s.customers >= room.limit * 0.9
+      ? <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">You have used {s.customers} of {room.limit.toLocaleString()} customer places. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade your loyalty plan</Link> before it fills up.</div>
+      : null;
   return (
     <div className="space-y-6">
+      {banner}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard index={0} icon={Users} color="violet" label="Customers" value={s.customers} hint={`${s.new_this_week} new this week`} />
+        <StatCard index={0} icon={Users} color="violet" label="Customers" value={d.room?.limit ? `${s.customers} / ${d.room.limit.toLocaleString()}` : s.customers} hint={d.room?.limit ? `${Math.max(0, d.room.limit - s.customers).toLocaleString()} places left in your plan` : `${s.new_this_week} new this week`} />
         <StatCard index={1} icon={Stamp} color="sky" label="Stamps given" value={s.stamps} />
         <StatCard index={2} icon={Gift} color="emerald" label="Rewards given" value={s.redeemed} />
         <StatCard index={3} icon={Sparkles} color="amber" label="Rewards waiting" value={s.rewards_waiting} hint="Customers with a full card" />
@@ -265,7 +272,7 @@ export default function UserStamps() {
   if (!d.program && !d.enabled) {
     return (
       <>{header}
-        <Card><CardBody><EmptyState icon={Stamp} title="Stamp cards are not in your plan" description="Upgrade to a plan that includes stamp cards to start a loyalty programme for your customers." action={<ButtonLink as={Link} to="/user/plans">See plans</ButtonLink>} /></CardBody></Card>
+        <Card><CardBody><EmptyState icon={Stamp} title="Stamp cards are not in your plan" description="Upgrade to a plan that includes stamp cards to start a loyalty programme for your customers." action={<ButtonLink as={Link} to="/user/plans?kind=loyalty">See loyalty plans</ButtonLink>} /></CardBody></Card>
       </>
     );
   }
@@ -273,7 +280,7 @@ export default function UserStamps() {
   return (
     <>
       {header}
-      {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans" className="font-semibold text-primary hover:underline">Upgrade</Link> to turn it back on.</div>}
+      {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
       <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
       {tab === 'overview' && <Overview d={d} goCustomers={() => setTab('customers')} />}
       {tab === 'customers' && <Customers program={d.program} onChanged={load} />}

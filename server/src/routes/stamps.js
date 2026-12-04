@@ -50,6 +50,7 @@ r.get('/stamps/:slug/c/:token', wrap(async (req, res) => {
 r.post('/stamps/:slug/join', joinLimiter, json(async (req, res) => {
   const program = await programOr404(req);
   if (req.body.website) return res.json({ url: `/stamps/${program.slug}` }); // honeypot
+  if (!(await stamps.findExisting(program, req.body))) await stamps.assertRoom(program); // a full programme says so before any code is e-mailed
   if (stamps.isCnicMode(program)) { // step one: check the details and e-mail a code; the card is made when the code is confirmed
     const b = req.body;
     stamps.cnicOrFail(b.cnic); stamps.emailOrFail(b.email);
@@ -96,6 +97,7 @@ r.post('/stamps/:slug/staff/otp', ...staff(async (req, res, program) => {
   if (purpose === 'join') {
     const b = req.body;
     if (await stamps.findByCnic(program, b.cnic)) fail(422, 'This customer already has a card. Search the CNIC again.');
+    await stamps.assertRoom(program);
     return res.json(await stamps.sendOtp(program, { purpose: 'join', details: b }));
   }
   if (!['stamp', 'redeem'].includes(purpose)) fail(422, 'Unknown request');

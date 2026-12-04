@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { Check, X, Crown, TicketPercent, CreditCard, Banknote, Receipt, Nfc, Plus, Copy, Wallet, Users, ArrowRight, CheckCircle2, XCircle, Minus, Package, Download } from 'lucide-react';
+import { Check, X, Crown, TicketPercent, CreditCard, Banknote, Receipt, Nfc, Plus, Copy, Wallet, Users, ArrowRight, CheckCircle2, XCircle, Minus, Package, Download, Stamp } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
@@ -37,6 +37,7 @@ export function UserPlans() {
   const [d, setD] = useState(null);
   const [freq, setFreq] = useState('monthly');
   const [params] = useSearchParams();
+  const [kind, setKind] = useState(params.get('kind') === 'loyalty' ? 'loyalty' : 'cards');
   const [plan, setPlan] = useState(null);
   const [coupon, setCoupon] = useState({ code: '', quote: null, error: '' });
   const [pay, setPay] = useState({ payment_type: '', notes: '', attachment: null });
@@ -44,15 +45,21 @@ export function UserPlans() {
   const load = () => api.get('/user/plans').then(({ data }) => {
     setD(data);
     // start on the tab that has plans: the current plan's, else monthly, else the first one that exists (all-yearly plans must not show an empty page)
-    const have = ['monthly', 'yearly', 'unlimited'].filter((f) => data.data.some((p) => p.frequency === f));
-    const want = data.current?.plan?.frequency;
+    const kindPlans = data.data.filter((p) => (p.kind || 'cards') === (params.get('kind') === 'loyalty' ? 'loyalty' : 'cards'));
+    const have = ['monthly', 'yearly', 'unlimited'].filter((f) => kindPlans.some((p) => p.frequency === f));
+    const want = (params.get('kind') === 'loyalty' ? data.current_loyalty : data.current)?.plan?.frequency;
     setFreq(want && have.includes(want) ? want : have.includes('monthly') ? 'monthly' : have[0] || 'monthly');
   });
   useEffect(() => { load(); if (params.get('cancelled')) toast.warning('Payment was cancelled'); }, []); // eslint-disable-line
   if (!d) return <div className="grid gap-5 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[520px] rounded-3xl" />)}</div>;
-  const freqs = ['monthly', 'yearly', 'unlimited'].filter((f) => d.data.some((p) => p.frequency === f));
-  const shown = d.data.filter((p) => p.frequency === freq);
-  const cur = d.current;
+  const ofKind = d.data.filter((p) => (p.kind || 'cards') === kind);
+  const hasLoyalty = d.data.some((p) => p.kind === 'loyalty') || !!d.current_loyalty;
+  const loyalty = kind === 'loyalty';
+  const freqs = ['monthly', 'yearly', 'unlimited'].filter((f) => ofKind.some((p) => p.frequency === f));
+  const freqNow = freqs.includes(freq) ? freq : freqs[0] || freq;
+  const shown = ofKind.filter((p) => p.frequency === freqNow);
+  const cur = loyalty ? d.current_loyalty : d.current;
+  const switchKind = (k) => { setKind(k); const fs = ['monthly', 'yearly', 'unlimited'].filter((f) => d.data.some((p) => (p.kind || 'cards') === k && p.frequency === f)); const w = (k === 'loyalty' ? d.current_loyalty : d.current)?.plan?.frequency; setFreq(w && fs.includes(w) ? w : fs.includes('monthly') ? 'monthly' : fs[0] || 'monthly'); };
   const choose = (p) => { setPlan(p); setCoupon({ code: '', quote: null, error: '' }); setPay({ payment_type: d.gateways[0] || '', notes: '', attachment: null }); };
   const applyCoupon = async () => {
     try { const { data } = await api.post('/user/coupon/check', { plan_id: plan.id, code: coupon.code }); setCoupon({ ...coupon, quote: data, error: '' }); toast.success('Coupon applied'); } catch (e) { setCoupon({ ...coupon, quote: null, error: e.message }); }
@@ -70,7 +77,8 @@ export function UserPlans() {
   };
   return (
     <>
-      <PageHeader title="Plans & billing" description="Pick the plan that fits you. Upgrade or renew anytime." />
+      <PageHeader title="Plans & billing" description={loyalty ? 'Loyalty plans for stamp cards. They run alongside your business card plan.' : 'Pick the plan that fits you. Upgrade or renew anytime.'} />
+      {hasLoyalty && <div className="mb-6 flex justify-center"><Segmented id="pk" value={kind} onChange={switchKind} options={[{ value: 'cards', label: 'Business card plans' }, { value: 'loyalty', label: 'Loyalty plans' }]} /></div>}
       {cur && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="relative mb-8 flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-violet-600 to-fuchsia-600 p-6 text-white">
           <div className="bg-grid absolute inset-0 opacity-20" />
@@ -79,9 +87,9 @@ export function UserPlans() {
           <div className="relative text-right"><p className="text-sm text-white/70">{cur.trial_ends_at ? 'Trial ends' : cur.linked ? 'Valid until' : 'Renews'}</p><p className="font-semibold">{cur.ends_at ? fmtDate(cur.ends_at) : 'Never expires'}</p></div>
         </motion.div>
       )}
-      {freqs.length > 1 && <div className="mb-8 flex justify-center"><Segmented id="uf" value={freq} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : label(f) }))} /></div>}
+      {freqs.length > 1 && <div className="mb-8 flex justify-center"><Segmented id="uf" value={freqNow} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : label(f) }))} /></div>}
       <AnimatePresence mode="wait">
-        <motion.div key={freq} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} className={cn('mx-auto grid gap-6', shown.length === 1 ? 'max-w-md' : 'md:grid-cols-2 xl:grid-cols-3')}>
+        <motion.div key={`${kind}-${freqNow}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} className={cn('mx-auto grid gap-6', shown.length === 1 ? 'max-w-md' : 'md:grid-cols-2 xl:grid-cols-3')}>
           {shown.map((p, i) => {
             const isCur = cur?.plan_id === p.id;
             const featured = shown.length > 2 && i === 1;
@@ -93,13 +101,22 @@ export function UserPlans() {
                 <p className="mt-3 flex items-baseline gap-1"><span className="font-display text-4xl font-extrabold">{money(p.price, p.currency)}</span><span className="text-sm text-muted-foreground">{p.custom_duration_days ? `for ${formatDays(p.custom_duration_days)}` : `/${p.frequency === 'unlimited' ? 'lifetime' : p.frequency === 'yearly' ? 'year' : 'month'}`}</span></p>
                 {p.trial_days > 0 && <p className="mt-1 text-sm text-primary">{p.trial_days}-day free trial</p>}
                 {Number(p.tax_rate) > 0 && <p className="mt-1 text-xs text-muted-foreground">+ {p.tax_name || 'tax'} {Number(p.tax_rate)}%</p>}
-                                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                {loyalty ? (
+                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />{Number(p.max_customers) > 0 ? <><b>{Number(p.max_customers).toLocaleString()}</b> customers can register</> : <b>Unlimited customers</b>}</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Digital stamp card on the customer's phone</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Staff counter page with PIN</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Rewards, customer list and export</li>
+                </ul>
+                ) : (
+                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>
                   {Object.entries(FEATURE_LABELS).slice(0, 12).map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
                   ))}
                 </ul>
+                )}
                 <Button className="mt-7 w-full" size="lg" variant={isCur ? 'outline' : 'primary'} onClick={() => choose(p)}>{isCur ? 'Renew plan' : 'Choose plan'}</Button>
               </Card>
             );

@@ -692,7 +692,7 @@ r.get('/plans', wrap(async (req, res) => {
   const plans = await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] });
   const s = await settings.publicSettings();
   const gateways = [...payments.NAMES, 'manual_payment'].filter((g) => s[`${g}_enable`] === '1').map((g) => g.replace('_payment', ''));
-  res.json({ data: plans, current: await links.userPlan(req.user.id), gateways, manual_payment_guide: s.manual_payment_guide, features: M.PLAN_FEATURES });
+  res.json({ data: plans, current: await links.userPlan(req.user.id), current_loyalty: await subs.loyalty(req.user.id), gateways, manual_payment_guide: s.manual_payment_guide, features: M.PLAN_FEATURES });
 }));
 
 r.post('/coupon/check', wrap(async (req, res) => {
@@ -719,7 +719,7 @@ r.post('/subscribe', receiptUpload, wrap(async (req, res) => {
     if ((await settings.get('manual_payment_enable')) !== '1') fail(422, 'Manual payment is disabled');
     if (await M.Transaction.findOne({ where: { user_id: req.user.id, type: 'manual', status: 'pending', purpose: 'subscription' } })) fail(422, 'You already have a manual payment waiting for approval');
     const t = await M.Transaction.create({ user_id: req.user.id, amount: quote.payable, tax_amount: quote.tax, type: 'manual', status: 'pending', purpose: 'subscription', notes: String(req.body.notes || '').slice(0, 1000), attachment: fileUrl('receipts', req.file), meta: { plan_id: plan.id, tax: quote.tax, discount: quote.discount } });
-    await M.Subscription.create({ user_id: req.user.id, plan_id: plan.id, transaction_id: t.id, plan_amount: plan.price, discount: quote.discount, payable_amount: quote.payable, plan_frequency: plan.frequency, status: 'pending', payment_type: 'manual', coupon_code_meta: quote.coupon, tax_amount: quote.tax });
+    await M.Subscription.create({ user_id: req.user.id, kind: subs.kindOf(plan), plan_id: plan.id, transaction_id: t.id, plan_amount: plan.price, discount: quote.discount, payable_amount: quote.payable, plan_frequency: plan.frequency, status: 'pending', payment_type: 'manual', coupon_code_meta: quote.coupon, tax_amount: quote.tax });
     return res.json({ message: 'Your payment request was sent. The plan will be activated after approval.' });
   }
   const session = await payments.createCheckout(req.body.payment_type, { user: req.user, plan, quote, purpose: 'subscription' });
