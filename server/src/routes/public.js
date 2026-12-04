@@ -346,7 +346,12 @@ const DEMO_PEOPLE = [
   { first: 'Jasmine', last: 'Farooq', job: 'Boutique Owner', company: 'Jasmine’s Boutique', city: 'D Ground, Faisalabad', phone: '3211239876', site: 'jasmineboutique.pk', about: 'Ready-to-wear and unstitched collections, delivered across Pakistan. Visit us or order on WhatsApp.', services: [['Ready-to-Wear', 'New arrivals every week.'], ['Unstitched Fabric', 'Lawn, cotton and festive collections.']], by: ['Noor Fatima', 'Lovely quality and quick delivery to Karachi.'] },
 ];
 /** the same template always shows the same demo person */
-const demoFor = (slug) => DEMO_PEOPLE[[...String(slug)].reduce((a, c) => a + c.charCodeAt(0), 0) % DEMO_PEOPLE.length];
+const BY_PROFESSION = [[/doctor|dental|dentist|medic|clinic|health|nurse|pharma/i, 'Dentist'], [/law|legal|advoc/i, 'Corporate Lawyer'], [/account|finance|tax|audit|bank/i, 'Chartered Accountant'], [/real estate|property|realtor/i, 'Real Estate Consultant'], [/photo/i, 'Wedding Photographer'], [/fashion|tailor|couture/i, 'Fashion Designer'], [/boutique|retail|shop|store/i, 'Boutique Owner'], [/software|developer|engineer|tech|it\b/i, 'Software Engineer'], [/market|agency|social media|influenc/i, 'Digital Marketing Lead'], [/interior|architect|design/i, 'Interior Designer']];
+const demoFor = (slug, profession) => {
+  const hit = BY_PROFESSION.find(([re]) => re.test(String(profession || '')));
+  const match = hit && DEMO_PEOPLE.find((d) => d.job === hit[1]);
+  return match || DEMO_PEOPLE[[...String(slug)].reduce((a, c) => a + c.charCodeAt(0), 0) % DEMO_PEOPLE.length];
+};
 const sampleFor = (d) => ({
   url_alias: 'preview', profile_image: '/brand/sample-portrait.svg', name: `${d.first} ${d.last}`, first_name: d.first, last_name: d.last, occupation: d.job, company: d.company,
   description: d.about, email: `${d.first.toLowerCase()}@${d.site}`, phone: d.phone, region_code: '92', location: d.city, is_verified: true, show_qr_code: false, enable_enquiry_form: true, sticky_bar: false,
@@ -361,7 +366,7 @@ pages.get('/t/preview/:slug', wrap(async (req, res) => {
   const tpl = await M.Template.findOne({ where: { slug: req.params.slug } }) || TEMPLATES.find((t) => t.slug === req.params.slug);
   if (!tpl) fail(404, 'Not found');
   const s = await settings.all();
-  const demo = demoFor(req.params.slug); const SAMPLE = sampleFor(demo);
+  const demo = demoFor(req.params.slug, tpl.profession); const SAMPLE = sampleFor(demo);
   const services = demo.services.map(([name, description]) => ({ name, description }));
   const testimonials = [{ name: demo.by[0], description: demo.by[1] }];
   res.set('X-Robots-Tag', 'noindex');

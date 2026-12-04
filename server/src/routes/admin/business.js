@@ -128,7 +128,7 @@ r.get('/nfc-cards', (req, res, next) => (req.query.all === '1' ? next() : wrap(a
 })(req, res, next)));
 r.use('/nfc-cards', crud(M.NfcCard, {
   fields: PRODUCT_FIELDS, booleans: ['status', 'featured', 'show_in_shop', 'track_stock', 'no_wholesale_tiers', 'manage_stock', 'allow_backorder'], files: ['front_image', 'back_image'], folder: 'nfc',
-  rules: { name: 'required|max:120', price: 'required|numeric|minv:0', compare_price: 'numeric|minv:0', customization_price: 'numeric|minv:0', sku: 'max:80' }, search: ['name', 'sku', 'category'], order: [['id', 'DESC']],
+  rules: { name: 'required|max:120', sort: 'integer|minv:0', price: 'required|numeric|minv:0', compare_price: 'numeric|minv:0', customization_price: 'numeric|minv:0', sku: 'max:80' }, search: ['name', 'sku', 'category'], order: [['id', 'DESC']],
   include: [{ model: M.Plan, as: 'plan', attributes: ['id', 'name', 'frequency'] }],
   afterSave: async (row, req) => {
     if (!row.manage_stock) return;
@@ -895,6 +895,7 @@ r.get('/invoices/:id', wrap(async (req, res) => {
 const INVOICE_FIELDS = ['customer_name', 'customer_email', 'customer_phone', 'customer_address', 'customer_company', 'discount', 'tax_name', 'tax_rate', 'delivery_charges', 'issue_date', 'due_date', 'template', 'notes', 'terms', 'currency_code', 'currency_icon'];
 const invoiceBody = (b) => {
   validate(b, { customer_name: 'required|max:150', customer_email: 'email|max:191', customer_phone: 'phone', discount: 'numeric|minv:0', tax_rate: 'numeric|minv:0|maxv:100', delivery_charges: 'numeric|minv:0', issue_date: 'date', due_date: 'date' }, { issue_date: 'Issue date', due_date: 'Due date', tax_rate: 'Tax rate' });
+  if (b.currency_code && !/^[A-Za-z]{3}$/.test(String(b.currency_code).trim())) fail(422, 'Validation failed', { currency_code: 'Currency code must be 3 letters, like PKR' });
   const d = pick(b, INVOICE_FIELDS);
   if (d.template && !invoices.TEMPLATES[d.template]) d.template = 'modern';
   d.items = jsonList(b.items);
@@ -1195,6 +1196,7 @@ r.use('/announcements', crud(M.Announcement, {
   beforeSave: (data, req, row) => {
     if (data.body !== undefined) data.body = richText(data.body);
     for (const k of ['starts_at', 'ends_at', 'plan_id']) if (data[k] === '') data[k] = null;
+    if (data.starts_at && data.ends_at && new Date(data.ends_at) < new Date(data.starts_at)) fail(422, 'Validation failed', { ends_at: 'Show until must be after Show from' });
     if (!row) data.created_by = req.user.id;
     return data;
   },

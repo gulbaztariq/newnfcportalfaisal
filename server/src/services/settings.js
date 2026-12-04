@@ -88,7 +88,7 @@ const PUBLIC_KEYS = [
   'banner_button', 'home_title', 'home_sub_text', 'home_image', 'mobile_app_play_store_url', 'mobile_app_app_store_url',
   'facebook_url', 'twitter_url', 'instagram_url', 'linkedin_url', 'site_title', 'meta_keyword', 'meta_description',
   'stripe_enable', 'paypal_enable', 'razorpay_enable', 'flutterwave_enable', 'paystack_enable', 'phonepe_enable',
-  'manual_payment_enable', 'manual_payment_guide', 'hide_decimal_values', 'currency_after_amount', 'shop_currency_icon', 'min_withdrawal_amount',
+  'manual_payment_enable', 'manual_payment_guide', 'hide_decimal_values', 'currency_after_amount', 'shop_currency_icon', 'default_currency_id', 'min_withdrawal_amount',
   'mercadopago_enable', 'cashfree_enable', 'sslcommerz_enable', 'payfast_enable', 'iyzico_enable',
   'recaptcha_enable', 'recaptcha_site_key', 'google_login_enable', 'google_client_id', 'facebook_login_enable', 'facebook_app_id', 'panel_color', 'auth_theme', 'cookie_consent_enable', 'cookie_consent_text',
   'front_sec_templates', 'front_sec_features', 'front_sec_about', 'front_sec_pricing', 'front_sec_testimonials', 'front_sec_faqs', 'front_sec_contact', 'ai_enable', 'date_format', 'time_format', 'timezone',

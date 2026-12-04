@@ -51,6 +51,8 @@ const TREND_SERIES = [
   { key: 'profit', name: 'Net profit', color: 'var(--success)', type: 'line' },
 ];
 
+const TileSkeleton = ({ n }) => <div className={`mb-6 grid gap-3 sm:grid-cols-2 ${n === 4 ? 'xl:grid-cols-4' : 'sm:grid-cols-3'}`}>{Array.from({ length: n }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>;
+
 export function FinanceOverview() {
   const range = useDateRange('12m');
   const { data: d, loading, reload } = useFetch('/admin/finance/report', { from: range.from, to: range.to });
@@ -227,12 +229,14 @@ export function Ledger() {
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><Download />Export CSV</Button>
         <ExportMenu what={`ledger/export?from=${range.from}&to=${range.to}`} base="/api/admin/finance" label="Excel / PDF" />
       </PageHeader>
+      {loading && !data ? <TileSkeleton n={4} /> : (
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <FadeIn><Tile label="Money in" value={pkr(tIn)} tone="in" sub={`${counted.filter((r) => r.kind === 'income').length} entries`} hint="Income rows, excluding COD settlements (the order is already counted as income)." /></FadeIn>
         <FadeIn delay={0.05}><Tile label="Money out" value={pkr(tOut)} tone="out" sub="Expenses, courier, vendor payments, stock" /></FadeIn>
         <FadeIn delay={0.1}><Tile label="Net cash flow" value={pkr(tIn - tOut)} tone={tIn - tOut < 0 ? 'out' : 'in'} sub="Money in - money out" /></FadeIn>
         <FadeIn delay={0.15}><Tile label="Vendor bills" value={pkr(tBills)} tone="warn" sub="Payables raised (not cash)" hint="Bills are what vendors charged you; the matching vendor payments are the cash out." /></FadeIn>
       </div>
+      )}
       <TableCard title="Transactions" description={`${fmtDate(range.from)} - ${fmtDate(range.to)}`} toolbar={<>
         <ScrollX><Segmented id="led-kind" size="sm" value={kind} onChange={setKind} options={[{ value: '', label: 'All' }, { value: 'income', label: 'In' }, { value: 'expense', label: 'Out' }, { value: 'bill', label: 'Bills' }, { value: 'purchase', label: 'Stock' }]} /></ScrollX>
         <FilterSelect value={source} onChange={setSource} placeholder="All sources" options={sources} />
@@ -340,11 +344,13 @@ export function Expenses() {
         <Button onClick={() => openForm()}><Plus />Add {noun}</Button>
       </PageHeader>
 
+      {loading && !data ? <TileSkeleton n={3} /> : (
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <FadeIn><Tile label={`Total ${noun}`} value={pkr(total)} tone={isExp ? 'out' : 'in'} sub={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${month ? ` in ${monthLabel(month)}` : ''}`} /></FadeIn>
         <FadeIn delay={0.05}><Tile label={isExp ? 'Paid' : 'Received'} value={pkr(paid)} sub="Deducted from / added to accounts" /></FadeIn>
         <FadeIn delay={0.1}><Tile label={isExp ? 'Unpaid (payable)' : 'Not received'} value={pkr(total - paid)} tone="warn" sub="Still to settle" /></FadeIn>
       </div>
+      )}
 
       <TableCard title={isExp ? 'Expense entries' : 'Income entries'} toolbar={<>
         {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
@@ -480,11 +486,13 @@ export function CourierSettlements() {
         <Button onClick={() => (picked.length ? prefill() : table.current?.open(null, { date: ymd() }))}><Plus />{picked.length ? `New settlement from ${picked.length} ticked` : 'New settlement'}</Button>
       </PageHeader>
 
+      {pending.loading && !pending.data ? <TileSkeleton n={3} /> : (
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <FadeIn><Tile label="COD outstanding" value={pkr(sum(pend, 'amount'))} tone="warn" sub={`${pend.length} shipment(s) not settled`} hint="COD orders shipped or delivered that are not marked as settled yet." /></FadeIn>
         <FadeIn delay={0.05}><Tile label="Delivered, awaiting payment" value={pkr(sum(pend.filter((o) => o.order_status === 'delivered'), 'amount'))} sub={`${pend.filter((o) => o.order_status === 'delivered').length} delivered`} /></FadeIn>
         <FadeIn delay={0.1}><Tile label="Courier charges on these" value={pkr(sum(pend, 'courier_charges'))} tone="out" sub="Usually deducted by Leopards" /></FadeIn>
       </div>
+      )}
 
       <div className="space-y-6">
         <FadeIn delay={0.1}>

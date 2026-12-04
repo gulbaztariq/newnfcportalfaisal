@@ -164,7 +164,7 @@ const all = (keys, v = true) => Object.fromEntries(keys.map((k) => [k, v]));
     await M.Feature.bulkCreate([
       { title: 'NFC Business Cards', description: 'Tap an NFC card on any phone to open your digital profile instantly.' },
       { title: 'QR Code Sharing', description: 'Every Profile gets a downloadable QR code in your brand colour.' },
-      { title: '90+ Templates', description: 'Beautiful templates for every profession, fully customisable.' },
+      { title: '120+ Templates', description: 'Beautiful templates for every profession, fully customisable.' },
       { title: 'Analytics', description: 'See how many people view your card and from which devices.' },
       { title: 'Lead Capture', description: 'Visitors can send you enquiries straight from your card.' },
       { title: 'Save to Contacts', description: 'One tap adds your details to the visitor address book.' },

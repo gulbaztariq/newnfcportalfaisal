@@ -58,9 +58,9 @@ export function AdminStores() {
   const remove = async (s) => { if (await confirm({ title: `Delete store "${s.name}"?`, description: 'Its products, categories and orders are removed too.' })) { await run(api.delete(`/admin/whatsapp-stores/${s.id}`)).catch(() => {}); list.reload(); } };
   return (
     <>
-      <PageHeader title="WhatsApp Stores" description="Product catalogues where customers order straight through WhatsApp." />
+      <PageHeader title="WhatsApp Stores" description="Product catalogues where customers order straight through WhatsApp. Stores are created by users from their own profile (WhatsApp store feature); here you review, switch off or delete them." />
       <TableCard title="All stores" list={list} toolbar={<SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search stores..." />}>
-        <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Store} title="No stores yet" />}
+        <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Store} title="No stores yet" description="A store appears here when a user creates one from their profile." />}
           columns={[
             { key: 'name', label: 'Store', render: (s) => (
               <div className="flex items-center gap-3">

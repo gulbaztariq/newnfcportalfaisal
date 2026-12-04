@@ -224,7 +224,8 @@ const fmtDay = (s, o = { day: 'numeric', month: 'short' }) => new Date(`${s}T12:
 function download(name, rows) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast.success(`Downloaded ${name} (${Math.max(0, rows.length - 1)} rows)`);
 }
 const exporters = {
   daily: (d) => ['Traffic', [['Date', 'Views', 'Visitors', 'Actions', 'Leads', 'Previous views', 'Previous visitors', 'Previous actions'], ...d.series.map((p) => [p.date, p.views, p.visitors, p.actions, p.leads, p.previous, p.previousVisitors, p.previousActions])]],

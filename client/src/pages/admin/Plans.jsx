@@ -17,7 +17,7 @@ export default function Plans() {
   useEffect(() => { load(); }, []);
   const makeDefault = async (p) => { await run(api.patch(`/admin/plans/${p.id}/default`)).catch(() => {}); load(); };
   const status = async (p, v) => { setRows((r) => r.map((x) => (x.id === p.id ? { ...x, status: v } : x))); await run(api.patch(`/admin/plans/${p.id}/status`, { status: v })).catch(load); };
-  const remove = async (p) => { if (await confirm({ title: `Delete the ${p.name} plan?` })) { await run(api.delete(`/admin/plans/${p.id}`)).catch(() => {}); load(); } };
+  const remove = async (p) => { if (await confirm({ title: `Delete the plan "${p.name}"?` })) { await run(api.delete(`/admin/plans/${p.id}`)).catch(() => {}); load(); } };
   return (
     <>
       <PageHeader title="Plans" description="Subscription plans, pricing and the features each plan unlocks.">

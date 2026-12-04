@@ -93,3 +93,13 @@ test('super admin QA 49/53: custom e-mail lists name the bad address; a translat
   assert.equal((await a.put('/api/admin/translations', { lang: 'ur', values: {} })).status, 200);
   assert.ok(!(await a.get('/api/admin/translations?lang=ur')).body.data.find((r) => r.key === key).value);
 });
+
+test('super admin QA 31/48/50/51/63/64/67: short codes, FAQ limits, sort and announcement dates are validated', async () => {
+  const cur = await a.post('/api/admin/currencies', { currency_name: 'Test', currency_icon: 'T', currency_code: 'PKRR' }); assert.equal(cur.status, 422); assert.ok(cur.body.errors.currency_code);
+  const cty = await a.post('/api/admin/countries', { name: 'Testland', short_code: 'QATX', phone_code: '+abc' }); assert.equal(cty.status, 422); assert.ok(cty.body.errors.short_code);
+  const faq = await a.post('/api/admin/front-faqs', { title: 'x'.repeat(200), description: 'y' }); assert.equal(faq.status, 422); assert.match(faq.body.errors.title, /Question/);
+  const faq2 = await a.post('/api/admin/front-faqs', { title: '', description: '' }); assert.match(faq2.body.errors.title, /Question/); assert.match(faq2.body.errors.description, /Answer/);
+  const cp = await a.post('/api/admin/coupon-codes', {}); assert.match(cp.body.errors.coupon_name, /Coupon code/);
+  const an = await a.post('/api/admin/announcements', { title: 'T', body: 'b', starts_at: '2026-12-10', ends_at: '2026-12-01' }); assert.equal(an.status, 422); assert.match(an.body.errors.ends_at, /after/);
+  const inv = await a.post('/api/admin/invoices', { customer_name: 'A', currency_code: 'PKRR', items: JSON.stringify([{ description: 'x', quantity: 1, unit_price: 5 }]) }); assert.equal(inv.status, 422); assert.ok(inv.body.errors.currency_code);
+});

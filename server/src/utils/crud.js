@@ -50,7 +50,7 @@ function crud(Model, opts) {
   }));
 
   r.post('/', upload, wrap(async (req, res) => {
-    if (opts.rules) validate(req.body, opts.rules);
+    if (opts.rules) validate(req.body, opts.rules, opts.labels);
     let data = body(req);
     if (opts.beforeSave) data = (await opts.beforeSave(data, req, null)) || data;
     const row = await Model.create(data);
@@ -61,7 +61,7 @@ function crud(Model, opts) {
   r.put('/:id', upload, wrap(async (req, res) => {
     const row = await Model.findByPk(req.params.id);
     if (!row) fail(404, 'Not found');
-    if (opts.rules) validate({ ...row.toJSON(), ...req.body }, opts.rules);
+    if (opts.rules) validate({ ...row.toJSON(), ...req.body }, opts.rules, opts.labels);
     let data = body(req);
     if (opts.beforeSave) data = (await opts.beforeSave(data, req, row)) || data;
     for (const f of files) if (data[f] && row[f] !== data[f]) removeFile(row[f]);

@@ -13,6 +13,7 @@ export default function StaffRoles({ roles, modules, reload }) {
   const save = async (e) => {
     e?.preventDefault();
     if (!form.validate({ name: 'required|max:60', description: 'max:255' }, { name: 'Role name', description: 'Description' })) return;
+    if (!(form.values.permissions || []).length) { form.setErrors({ permissions: 'Choose at least one module this role can use' }); return; }
     if (!form.values.permissions.length) { form.setErrors({ permissions: 'Give the role access to at least one module' }); return; }
     setSaving(true);
     try { await run(editing.id ? api.put(`/admin/admins/roles/${editing.id}`, form.values) : api.post('/admin/admins/roles', form.values)); setEditing(null); reload(); } catch (ex) { form.setErrors(ex.errors || {}); } finally { setSaving(false); }
