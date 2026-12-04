@@ -332,7 +332,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
 
   /* ------------------------------------------------ stamp cards (loyalty for restaurants and shops) */
   const StampProgram = sequelize.define('stamp_program', {
-    user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one programme per account
+    user_id: { type: T.INTEGER, allowNull: false, index: true }, // an account can run several campaigns (limited by its plan)
     name: { type: T.STRING(120), allowNull: false },
     slug: { type: T.STRING(60), allowNull: false, unique: true }, // public: /stamps/{slug}
     reward: { type: T.STRING(160), allowNull: false, defaultValue: 'A free reward' },

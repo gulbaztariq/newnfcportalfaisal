@@ -96,8 +96,31 @@ async function customerLimit(userId) {
 }
 async function customerRoom(program) {
   const limit = await customerLimit(program.user_id);
-  const used = await M().StampCustomer.count({ where: { program_id: program.id } });
+  const used = await customersOf(program.user_id); // one limit for the whole account, across its campaigns
   return { limit, used, full: used >= limit, left: limit === Infinity ? Infinity : Math.max(0, limit - used) };
+}
+/** customers across all of an owner's campaigns */
+async function customersOf(userId) {
+  const ids = (await M().StampProgram.findAll({ where: { user_id: userId }, attributes: ['id'] })).map((p) => p.id);
+  return ids.length ? M().StampCustomer.count({ where: { program_id: { [Op.in]: ids } } }) : 0;
+}
+/** how many campaigns the owner's plans allow: the roomiest plan wins, 0 on a plan means no limit; with no plan data (link plans) one campaign */
+async function campaignLimit(userId) {
+  const subs = require('./subscription');
+  const limits = [];
+  const loy = await subs.loyalty(userId);
+  if (loy && loy.plan) limits.push(Number(loy.plan.max_campaigns));
+  const cards = await subs.current(userId);
+  if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan.max_campaigns));
+  const known = limits.map((l) => (Number.isNaN(l) ? 1 : l));
+  if (!known.length) return 1;
+  return known.some((l) => l === 0) ? Infinity : Math.max(...known);
+}
+/** remove a campaign with everything that belongs to it */
+async function destroyCampaign(program) {
+  const m = M(); const where = { program_id: program.id };
+  await m.StampEvent.destroy({ where }); await m.StampOtp.destroy({ where }); await m.StampStaff.destroy({ where }); await m.StampFeedback.destroy({ where });
+  await m.StampCustomer.destroy({ where }); await program.destroy();
 }
 const FULL_MESSAGE = 'This stamp card is not taking new customers right now. Please ask the staff.';
 async function assertRoom(program) {
@@ -340,4 +363,4 @@ async function liveProgram(slug) {
   return f.stamp_cards ? program : null;
 }
 
-module.exports = { findExisting, customerLimit, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { findExisting, customerLimit, customersOf, campaignLimit, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };

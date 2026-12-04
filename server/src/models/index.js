@@ -136,7 +136,8 @@ const PLAN_FEATURES = [
 const Plan = sequelize.define('plan', {
   name: { type: T.STRING(100), allowNull: false },
   kind: { type: T.STRING(10), defaultValue: 'cards' }, // cards = business card plans; loyalty = stamp-card plans for restaurants (held alongside a card plan)
-  max_customers: { type: T.INTEGER, defaultValue: 0 }, // loyalty: customers who can register in the programme (0 = no limit)
+  max_customers: { type: T.INTEGER, defaultValue: 0 }, // loyalty: customers who can register across all the owner's campaigns (0 = no limit)
+  max_campaigns: { type: T.INTEGER, defaultValue: 1 }, // loyalty: stamp card campaigns the owner can run at once (0 = no limit)
   price: { type: T.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   frequency: { type: T.ENUM('monthly', 'yearly', 'unlimited'), defaultValue: 'monthly' },
   trial_days: { type: T.INTEGER, defaultValue: 0 },

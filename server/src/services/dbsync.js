@@ -40,9 +40,26 @@ async function safeSync(log = () => {}) {
     if (sequelize.getDialect() === 'sqlite') continue; // sqlite cannot alter column types; dev databases are re-created instead
     await qi.changeColumn(table, field, { type: attr.type, allowNull: attr.allowNull !== false, defaultValue: attr.defaultValue });
   }
+  if (await dropOldStampUnique(log)) added.push('stamp_programs: one-campaign limit removed');
   const tpl = await syncTemplates(log);
   if (tpl) added.push(`${tpl} new template(s)`);
   return added;
+}
+
+/** stamp_programs.user_id used to be unique (one programme per account); campaigns need several. Drops only that old index, once. */
+async function dropOldStampUnique(log = () => {}) {
+  if (sequelize.getDialect() !== 'mysql') return false;
+  const [rows] = await sequelize.query("SHOW INDEX FROM `stamp_programs` WHERE Column_name = 'user_id' AND Non_unique = 0");
+  let dropped = false;
+  for (const r of rows) {
+    if (r.Key_name === 'PRIMARY') continue;
+    const [cols] = await sequelize.query(`SHOW INDEX FROM \`stamp_programs\` WHERE Key_name = '${String(r.Key_name).replace(/[^\w$-]/g, '')}'`);
+    if (cols.length !== 1) continue; // a composite index is not the old one-per-account rule
+    await sequelize.query(`ALTER TABLE \`stamp_programs\` DROP INDEX \`${String(r.Key_name).replace(/[^\w$-]/g, '')}\``);
+    await sequelize.query('CREATE INDEX `stamp_programs_user_id` ON `stamp_programs` (`user_id`)').catch(() => {});
+    log('- stamp_programs: unique user_id removed'); dropped = true;
+  }
+  return dropped;
 }
 
 /** Every template of the catalogue gets its database row (the one cards, plans and the picker use). Existing rows are left alone. Returns how many were added. */
