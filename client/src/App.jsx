@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { MODULES } from '@/lib/modules';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth, homeFor } from '@/lib/auth';
 import { CartProvider } from '@/lib/cart';
@@ -125,6 +125,8 @@ function NotFound() {
 /** the old /vcards addresses (bookmarks, e-mails) open the same page under /profiles */
 function OldProfilesPath() { const l = useLocation(); return <Navigate to={`${l.pathname.replace('/vcards', '/profiles')}${l.search}`} replace />; }
 
+function PricingRedirect() { const nav = useNavigate(); useEffect(() => { nav('/#pricing', { replace: true }); let n = 0; const t = setInterval(() => { const el = document.getElementById('pricing'); if (el || ++n > 20) { clearInterval(t); el?.scrollIntoView({ behavior: 'smooth' }); } }, 300); return () => clearInterval(t); }, []); /* eslint-disable-line */ return null; }
+
 export default function App() {
   return (
     <AuthProvider>
@@ -134,6 +136,7 @@ export default function App() {
           <Suspense fallback={<Splash />}>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/pricing" element={<PricingRedirect />} />
               <Route path="/terms-conditions" element={<Legal slug="terms-conditions" />} />
               <Route path="/privacy-policy" element={<Legal slug="privacy-policy" />} />
               <Route path="/login" element={<Login />} />
@@ -262,7 +265,7 @@ export default function App() {
           </Suspense>
           </CartProvider>
           <DialogHost />
-          <Toaster position="top-right" richColors closeButton toastOptions={{ className: '!rounded-2xl !font-sans' }} />
+          <Toaster position="top-right" visibleToasts={1} offset={{ top: 72, right: 16 }} richColors closeButton toastOptions={{ className: '!rounded-2xl !font-sans' }} />
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>

@@ -81,7 +81,7 @@ function HookDialog({ hook, events, onClose, onSaved }) {
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button></>}>
       <div className="space-y-4">
         <Field label="Name" required error={err.name}><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Zapier – new leads" maxLength={80} /></Field>
-        <Field label="Webhook URL" required error={err.url} hint="Must start with https://. Paste the URL from Zapier (Catch Hook), Make, n8n or your CRM."><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://hooks.zapier.com/hooks/catch/…" /></Field>
+        <Field label="Webhook URL" required error={err.url} hint="Must start with https://. Paste the URL from Zapier (Catch Hook), Make, n8n or your CRM."><Input value={f.url} onChange={(e) => { setF({ ...f, url: e.target.value }); if (err.url) setErr({ ...err, url: undefined }); }} placeholder="https://hooks.zapier.com/hooks/catch/…" /></Field>
         <Field label="Send me" error={err.events}>
           <div className="space-y-2">{Object.entries(events).map(([k, l]) => <label key={k} className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={f.events.includes(k)} onChange={() => toggle(k)} className="size-4 accent-[var(--color-primary)]" />{l} <code className="text-xs text-muted-foreground">{k}</code></label>)}</div>
         </Field>
@@ -122,7 +122,7 @@ function GoogleContacts() {
     <Card className="mb-6">
       <CardHeader icon={Users} title={<span className="flex items-center gap-2">Google Contacts{st.connected && <Badge tone="success">Connected</Badge>}</span>} description="Every new lead is added to your Google Contacts, so it is on your phone straight away." />
       <CardBody className="space-y-3">
-        {!st.configured ? <p className="text-sm text-muted-foreground">The administrator has not set up Google access yet (Admin, Settings, Integrations: Google client ID and secret).</p> : !st.connected ? (
+        {!st.configured ? <p className="text-sm text-muted-foreground">Google Contacts sync is not available yet. Please contact support to have it switched on.</p> : !st.connected ? (
           <><p className="text-sm text-muted-foreground">You choose the Google account and can disconnect any time. Only contacts are written; your existing contacts are not read.</p><Button onClick={connect} loading={busy}>Connect Google</Button></>
         ) : (
           <>
@@ -141,7 +141,7 @@ function GoogleContacts() {
 
 export function Webhooks() {
   const [state, setState] = useState({ rows: null, events: {} });
-  const [edit, setEdit] = useState(null); const [log, setLog] = useState(null);
+  const [edit, setEdit] = useState(null); const [log, setLog] = useState(null); const [shown, setShown] = useState({});
   const load = () => api.get('/user/webhooks').then(({ data }) => setState({ rows: data.data, events: data.events }));
   useEffect(() => { load(); }, []);
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast.success('Copied'); } catch { toast.info(t); } };
@@ -162,7 +162,7 @@ export function Webhooks() {
               actions={<div className="flex items-center gap-2"><Switch checked={h.active} onChange={(v) => toggle(h, v)} label="Active" /></div>} />
             <CardBody className="space-y-3">
               <div className="flex flex-wrap gap-1.5">{h.events.map((e) => <Badge key={e} tone="outline">{state.events[e] || e}</Badge>)}</div>
-              <div className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs"><span className="text-muted-foreground">Signing secret</span><code className="min-w-0 flex-1 truncate">{h.secret}</code><button type="button" aria-label="Copy secret" onClick={() => copy(h.secret)} className="text-muted-foreground hover:text-foreground"><Copy className="size-4" /></button></div>
+              <div className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs"><span className="text-muted-foreground">Signing secret</span><code className="min-w-0 flex-1 truncate">{shown[h.id] ? h.secret : '•'.repeat(24)}</code><button type="button" aria-label={shown[h.id] ? 'Hide secret' : 'Show secret'} onClick={() => setShown({ ...shown, [h.id]: !shown[h.id] })} className="text-xs font-medium text-primary hover:underline">{shown[h.id] ? 'Hide' : 'Show'}</button><button type="button" aria-label="Copy secret" onClick={() => copy(h.secret)} className="text-muted-foreground hover:text-foreground"><Copy className="size-4" /></button></div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => test(h)}><Send />Send test</Button>
                 <Button size="sm" variant="outline" onClick={() => setLog(h)}>Deliveries</Button>

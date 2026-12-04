@@ -1,5 +1,5 @@
 import { GalleryMedia } from './EditorExtras2';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'motion/react';
 import { Wifi, AtSign, ArrowLeft, ExternalLink, QrCode, Save, IdCard, Palette, Share2, Link2, Briefcase, Images, MessageSquareQuote, Clock, Settings2, Lock, Plus, Pencil, Trash2, ArrowUp, ArrowDown, RotateCcw, Smartphone, RefreshCw, Globe, MessageCircle, Music2, Send, Sparkles } from 'lucide-react';
@@ -89,6 +89,7 @@ export default function VcardEditor() {
     setData(d.data); setFeatures(d.features); setTemplates(t.data); setSchema(t.schema || null); form.setValues(v); setSnapshot(JSON.stringify(v));
   };
   useEffect(() => { load(); }, [id]); // eslint-disable-line
+  const valuesRef = useRef(null); valuesRef.current = form.values;
   const dirty = useMemo(() => snapshot && (JSON.stringify(form.values) !== snapshot || !!bgFile), [form.values, snapshot, bgFile]);
 
   if (!data) return <div className="grid gap-6 xl:grid-cols-[220px_1fr_340px]"><Skeleton className="h-96 rounded-2xl" /><Skeleton className="h-[600px] rounded-2xl" /><Skeleton className="h-[640px] rounded-[3rem]" /></div>;
@@ -125,6 +126,8 @@ export default function VcardEditor() {
       const d = await run(api.put(`/user/vcards/${id}`, toFormData(payload)), 'Card saved');
       const nv = { ...v, ...d.data, password: '', remove_password: false };
       setData((x) => ({ ...x, ...d.data })); form.setValues(nv); setSnapshot(JSON.stringify(nv)); setBgFile(null); setRev((r) => r + 1);
+      // tabs may fill in their own defaults right after a save: the saved state is what is on screen a moment later, so the bar must not offer to discard it
+      setTimeout(() => setSnapshot(JSON.stringify(valuesRef.current)), 400);
     } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
   };
   const template = templates.find((t) => t.id === v.template_id);
@@ -164,7 +167,7 @@ export default function VcardEditor() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[200px_minmax(0,1fr)_350px]">
         {/* section nav */}
         <Card className="h-fit min-w-0 p-2 xl:col-span-2 2xl:sticky 2xl:top-24 2xl:col-span-1">
-          <div className="flex gap-1 overflow-x-auto 2xl:flex-col">
+          <div className="flex flex-wrap gap-1 2xl:flex-col 2xl:flex-nowrap">
             {TABS.map(([k, I, l]) => (
               <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition', tab === k ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                 {tab === k && <motion.span layoutId="ed-tab" className="absolute inset-0 rounded-xl bg-primary-soft" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
@@ -200,6 +203,7 @@ export default function VcardEditor() {
                     {lk('alternative_phone', <Field label={ll('Alternative phone', 'alternative_phone')}><Input {...form.input('alternative_phone')} /></Field>)}
                     {lk('location', <Field label={ll('Location', 'location')}><Input {...form.input('location')} /></Field>)}
                     {lk('location_url', <Field label={ll('Google Maps link', 'location_url')} error={form.errors.location_url}><Input {...form.input('location_url')} type="url" placeholder="https://maps.google.com/..." /></Field>)}
+                    <div className="sm:col-span-2"><SwitchRow id="hide_email" title="Hide my e-mail on the public card" description="Visitors will not see or save your e-mail addresses. Use this if the e-mail is a personal inbox." checked={!!v.extras?.hide_email} onChange={(x) => form.set('extras', { ...v.extras, hide_email: x })} /></div>
                     <Field label="Birthday"><Input {...form.input('dob')} type="date" /></Field>
                   </CardBody>
                 </Card>

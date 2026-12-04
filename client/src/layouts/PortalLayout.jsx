@@ -111,7 +111,7 @@ function SidebarContent({ menu, collapsed, pathname, user, sub, home, onNavigate
             <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-violet-600 to-fuchsia-600 p-4 text-white">
               <div className="absolute -top-6 -right-6 size-24 rounded-full bg-white/15 blur-xl" />
               <Sparkles className="mb-2 size-5" />
-              <p className="text-sm font-semibold">{sub?.plan?.name || 'No plan'} plan</p>
+              <p className="text-sm font-semibold">{sub?.plan?.name ? `${sub.plan.name} plan` : 'No plan'}</p>
               <p className="mt-0.5 text-xs text-white/75">{sub ? (sub.ends_at ? `${sub.linked ? 'Valid until' : 'Renews'} ${new Date(sub.ends_at).toLocaleDateString()}` : 'Never expires') : 'Choose a plan to get started'}</p>
               <Link to="/user/plans" onClick={onNavigate} className="mt-3 inline-flex h-8 items-center rounded-lg bg-white px-3 text-xs font-semibold text-violet-700 transition hover:bg-white/90">Upgrade</Link>
             </div>

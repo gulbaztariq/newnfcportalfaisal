@@ -24,7 +24,8 @@ function useSettings() {
   const [s, setS] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  useEffect(() => { api.get('/user/settings').then(({ data }) => setS(data.data)); }, []);
+  const [base, setBase] = useState(null); // what is saved: the Save button is off until something differs
+  useEffect(() => { api.get('/user/settings').then(({ data }) => { setS(data.data); setBase(data.data); }); }, []);
   const set = (k, v) => { setS((x) => ({ ...x, [k]: v })); setErrors((e) => ({ ...e, [k]: undefined })); };
   const on = (k) => s?.[k] === '1' || s?.[k] === true;
   const save = async (keys) => {
@@ -32,11 +33,12 @@ function useSettings() {
     try {
       const body = Object.fromEntries(keys.filter((k) => s[k] !== undefined).map((k) => [k, s[k]]));
       const d = await run(api.put('/user/settings', body));
-      setS(d.data); // secrets typed in the form are dropped: the server only says whether one is saved
+      setS(d.data); setBase(d.data); // secrets typed in the form are dropped: the server only says whether one is saved
       setErrors({});
     } catch (e) { setErrors(e.errors || {}); } finally { setSaving(false); }
   };
-  return { s, set, on, save, saving, errors };
+  const dirty = (keys) => !!s && !!base && keys.some((k) => (s[k] ?? '') !== (base[k] ?? ''));
+  return { s, set, on, save, saving, errors, dirty };
 }
 
 function Preferences({ st }) {
@@ -47,7 +49,7 @@ function Preferences({ st }) {
         <Field label="Currency" hint="3-letter code, for example USD, PKR, AED. Used for paid appointments and for products without their own currency." error={st.errors.currency_code}><Input value={st.s.currency_code || ''} onChange={(e) => st.set('currency_code', e.target.value.toUpperCase())} maxLength={3} placeholder="USD" /></Field>
         <Field label="Time format" error={st.errors.time_format}><Select value={st.s.time_format || '24'} onChange={(v) => st.set('time_format', v)} options={[{ value: '24', label: '24-hour (14:30)' }, { value: '12', label: '12-hour (2:30 PM)' }]} /></Field>
         <div className="sm:col-span-2"><SwitchRow id="oe" title="E-mail me about new orders" description="An e-mail for every product order and paid appointment on your cards" checked={st.s.order_emails !== '0' && st.s.order_emails !== false} onChange={(v) => st.set('order_emails', v)} /></div>
-        <div className="sm:col-span-2 flex justify-end"><Button onClick={() => st.save(['currency_code', 'time_format', 'order_emails'])} loading={st.saving}>Save preferences</Button></div>
+        <div className="sm:col-span-2 flex justify-end"><Button onClick={() => st.save(['currency_code', 'time_format', 'order_emails'])} loading={st.saving} disabled={!st.dirty(['currency_code', 'time_format', 'order_emails'])}>Save preferences</Button></div>
       </CardBody>
     </Card>
   );
@@ -80,7 +82,7 @@ function Payments({ st }) {
               )}
             </div>
           ))}
-          <div className="flex justify-end"><Button onClick={() => st.save(keys)} loading={st.saving}>Save payment settings</Button></div>
+          <div className="flex justify-end"><Button onClick={() => st.save(keys)} loading={st.saving} disabled={!st.dirty(keys)}>Save payment settings</Button></div>
         </CardBody>
       </Card>
     </div>
@@ -107,7 +109,7 @@ function OwnMail({ st }) {
         )}
         <div className="sm:col-span-2 flex justify-end gap-2">
           {st.on('smtp_enable') && <Button variant="outline" onClick={test} loading={testing}><Send />Send test e-mail</Button>}
-          <Button onClick={() => st.save(['smtp_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from_name', 'smtp_from_email'])} loading={st.saving}>Save e-mail settings</Button>
+          <Button onClick={() => st.save(['smtp_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from_name', 'smtp_from_email'])} loading={st.saving} disabled={!st.dirty(['smtp_enable', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from_name', 'smtp_from_email'])}>Save e-mail settings</Button>
         </div>
       </CardBody>
     </Card>

@@ -36,6 +36,7 @@ function restrictCard(card, f) {
   if (!f.custom_qrcode) { const q = { ...(c.qr_settings || {}) }; delete q.fg; delete q.bg; q.style = 'square'; q.eye = 'square'; c.qr_settings = q; }
   if (!f.appointments) c.appointment_settings = { ...(c.appointment_settings || {}), enabled: false };
   if (!f.whatsapp_store && c.extras) c.extras = { ...c.extras, store_id: null };
+  if (c.extras?.hide_email) { c.email = null; c.alternative_email = null; } // the owner chose not to publish their e-mail address
   if (!f.wifi && c.extras) c.extras = { ...c.extras, wifi: null };
   return c;
 }

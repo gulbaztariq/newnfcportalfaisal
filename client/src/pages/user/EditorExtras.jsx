@@ -215,7 +215,7 @@ async function downloadQrPng(vcardId, alias, size) {
       const c = document.createElement('canvas'); c.width = size; c.height = size; c.getContext('2d').drawImage(img, 0, 0, size, size); URL.revokeObjectURL(u);
       out = await new Promise((ok) => c.toBlob(ok, 'image/png'));
     }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = `${alias || 'card'}-qr.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = `${alias || 'card'}-qr.png`; a.click(); toast.success('QR code downloaded'); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   } catch { toast.error('Could not make the PNG. Save the card first, then try again.'); }
 }
 

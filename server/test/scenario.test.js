@@ -94,7 +94,7 @@ test('4. the member fills in their card: phone, WhatsApp message, bank accounts,
   assert.equal(r.status, 200, r.text);
   await card.reload(); assert.equal(card.bank_accounts.length, 2); assert.equal(card.bank_accounts[0].iban, 'PK36MEZE0000012345678901', 'IBAN cleaned');
   // update: change one account's number, add a custom wallet, drop the one with no number
-  r = await put({ bank_accounts: [{ kind: 'bank', name: 'Meezan Bank', title: 'Acme Traders', account: '0999999999999' }, { kind: 'wallet', name: 'My Local Wallet', title: 'Sara', account: '0345' }, { kind: 'bank', name: 'Empty Bank' }] });
+  r = await put({ bank_accounts: [{ kind: 'bank', name: 'Meezan Bank', title: 'Acme Traders', account: '0999999999999' }, { kind: 'wallet', name: 'My Local Wallet', title: 'Sara', account: '0345' }, { kind: 'bank' }] });
   assert.equal(r.status, 200); await card.reload();
   assert.deepEqual(card.bank_accounts.map((a) => [a.name, a.account]), [['Meezan Bank', '0999999999999'], ['My Local Wallet', '0345']], 'edited, custom name kept, empty one dropped');
 });

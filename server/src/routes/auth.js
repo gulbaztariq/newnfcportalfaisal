@@ -331,7 +331,7 @@ r.post('/reset-password', authLimiter, wrap(async (req, res) => {
 /* ---------------------------------------------------------------- profile */
 const avatarUpload = makeUpload('avatars', { maxMb: 5 });
 r.put('/profile', requireAuth, avatarUpload.single('avatar'), wrap(async (req, res) => {
-  validate(req.body, { first_name: 'required|max:100', last_name: 'required|max:100', email: 'required|email' });
+  validate(req.body, { first_name: 'required|max:100', last_name: 'required|max:100', email: 'required|email', contact: 'phone' });
   const data = pick(req.body, ['first_name', 'last_name', 'contact', 'region_code', 'language', 'theme_mode', 'timezone']);
   const email = String(req.body.email).toLowerCase().trim();
   if (email !== req.user.email && (await User.findOne({ where: { email } }))) fail(422, 'Validation failed', { email: 'This e-mail is already registered' });
