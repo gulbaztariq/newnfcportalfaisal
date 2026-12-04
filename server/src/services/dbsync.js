@@ -55,8 +55,9 @@ async function dropOldStampUnique(log = () => {}) {
     if (r.Key_name === 'PRIMARY') continue;
     const [cols] = await sequelize.query(`SHOW INDEX FROM \`stamp_programs\` WHERE Key_name = '${String(r.Key_name).replace(/[^\w$-]/g, '')}'`);
     if (cols.length !== 1) continue; // a composite index is not the old one-per-account rule
+    // the foreign key on user_id leans on this index: a plain index must exist before the unique one can go
+    await sequelize.query('CREATE INDEX `stamp_programs_user_id` ON `stamp_programs` (`user_id`)').catch((e) => { if (!/Duplicate key name/i.test(String(e.original?.message || e.message))) throw e; });
     await sequelize.query(`ALTER TABLE \`stamp_programs\` DROP INDEX \`${String(r.Key_name).replace(/[^\w$-]/g, '')}\``);
-    await sequelize.query('CREATE INDEX `stamp_programs_user_id` ON `stamp_programs` (`user_id`)').catch(() => {});
     log('- stamp_programs: unique user_id removed'); dropped = true;
   }
   return dropped;
