@@ -52,4 +52,11 @@ test('API: signed-in forms (card, invoice lines, coupon) give field-specific mes
   r = await c.post('/api/admin/plans', {}); assert.equal(r.body.errors.name, 'Name is required'); assert.equal(r.body.errors.currency_id, 'Please choose a currency'); assert.equal(r.body.errors.price, 'Price is required');
   r = await c.post('/api/admin/plans', { name: 'P', currency_id: 1, price: '-3', frequency: 'weekly', no_of_vcards: '1.5' });
   assert.equal(r.body.errors.price, 'Price must be 0 or more'); assert.equal(r.body.errors.frequency, 'Choose a valid frequency'); assert.equal(r.body.errors.no_of_vcards, 'Number of profiles must be a whole number');
+  // templates: required when the plan gives profiles, not for a plan with none (loyalty stamp cards only)
+  const cur = await M.Currency.findOne() || await M.Currency.create({ currency_name: 'Rupee', currency_icon: 'Rs', currency_code: 'PKR' });
+  const base = { name: 'Stamps only', currency_id: cur.id, price: 10, frequency: 'monthly', features: { stamp_cards: true } };
+  r = await c.post('/api/admin/plans', { ...base, no_of_vcards: 1 }); assert.equal(r.status, 422); assert.equal(r.body.errors.template_ids, 'Select at least one template');
+  r = await c.post('/api/admin/plans', { ...base, no_of_vcards: 0 }); assert.equal(r.status, 201);
+  const id = r.body.data.id;
+  r = await c.put(`/api/admin/plans/${id}`, { ...base, no_of_vcards: 0, price: 12 }); assert.equal(r.status, 200);
 });

@@ -195,20 +195,25 @@ r.get('/plans/:id', wrap(async (req, res) => {
   if (!p) fail(404, 'Not found');
   res.json({ data: p, features: M.PLAN_FEATURES });
 }));
+/* a plan that gives profiles needs templates to build them from; a plan with no profiles (for example loyalty stamp cards only) does not */
+const needTemplates = (b) => {
+  const ids = Array.isArray(b.template_ids) ? b.template_ids : [];
+  if (!ids.length && Number(b.no_of_vcards) > 0) fail(422, 'Validation failed', { template_ids: 'Select at least one template' });
+};
 r.post('/plans', wrap(async (req, res) => {
   validate(req.body, planRules);
-  if (!Array.isArray(req.body.template_ids) || !req.body.template_ids.length) fail(422, 'Validation failed', { template_ids: 'Select at least one template' });
+  needTemplates(req.body);
   const plan = await M.Plan.create(planBody(req.body));
-  await plan.setTemplates(req.body.template_ids);
+  await plan.setTemplates(Array.isArray(req.body.template_ids) ? req.body.template_ids : []);
   res.status(201).json({ data: plan, message: 'Plan created successfully' });
 }));
 r.put('/plans/:id', wrap(async (req, res) => {
   const plan = await M.Plan.findByPk(req.params.id);
   if (!plan) fail(404, 'Not found');
   validate(req.body, planRules);
-  if (!Array.isArray(req.body.template_ids) || !req.body.template_ids.length) fail(422, 'Validation failed', { template_ids: 'Select at least one template' });
+  needTemplates(req.body);
   await plan.update(planBody(req.body));
-  await plan.setTemplates(req.body.template_ids);
+  await plan.setTemplates(Array.isArray(req.body.template_ids) ? req.body.template_ids : []);
   res.json({ data: plan, message: 'Plan updated successfully' });
 }));
 r.patch('/plans/:id/default', wrap(async (req, res) => {
