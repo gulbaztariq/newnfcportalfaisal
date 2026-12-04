@@ -33,7 +33,7 @@ export default function Plans() {
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2"><h3 className="font-display text-lg font-bold">{p.name}</h3>{p.is_default && <Badge tone="primary"><Star className="size-3 fill-current" />Default</Badge>}</div>
-                      <p className="text-xs text-muted-foreground">{label(p.frequency)}</p>
+                      <p className="text-xs text-muted-foreground">{p.frequency === 'unlimited' ? 'One-time, no expiry' : Number(p.custom_duration_days) > 0 ? `${label(p.frequency)} · valid ${formatDays(p.custom_duration_days)}` : label(p.frequency)}</p>
                     </div>
                     <Switch size="sm" checked={p.status} disabled={p.is_default} onChange={(v) => status(p, v)} />
                   </div>

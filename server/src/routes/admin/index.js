@@ -252,9 +252,14 @@ r.put('/subscriptions/:id', wrap(async (req, res) => {
   const s = await M.Subscription.findByPk(req.params.id);
   if (!s) fail(404, 'Not found');
   validate(req.body, { ends_at: 'required|date' });
-  const ends = dayjs(req.body.ends_at);
-  if (!ends.isValid()) fail(422, 'Validation failed', { ends_at: 'Invalid date' });
-  await s.update({ ends_at: ends.endOf('day').toDate(), notes: req.body.notes ?? s.notes });
+  const day = String(req.body.ends_at).slice(0, 10);
+  const ends = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayjs(`${day}T12:00:00.000Z`) : null;
+  if (!ends || !ends.isValid() || ends.format('YYYY-MM-DD') !== day) fail(422, 'Validation failed', { ends_at: 'Enter a valid date' });
+  const today = dayjs().format('YYYY-MM-DD');
+  if (day < today) fail(422, 'Validation failed', { ends_at: 'The end date cannot be in the past. To end a plan today, pick today\'s date.' });
+  if (dayjs(day).diff(dayjs(today), 'year', true) > 10) fail(422, 'Validation failed', { ends_at: 'The end date cannot be more than 10 years away' });
+  // noon UTC keeps the same calendar day in every time zone (end of day shifted it by one in the browser)
+  await s.update({ ends_at: ends.toDate(), notes: req.body.notes ?? s.notes });
   res.json({ message: 'Subscription end date updated' });
 }));
 
@@ -267,9 +272,16 @@ r.get('/transactions', wrap(async (req, res) => {
   if (req.query.purpose) where.purpose = req.query.purpose;
   const { rows, count } = await M.Transaction.findAndCountAll({
     where, order: [['id', 'DESC']], limit: p.limit, offset: p.offset,
-    include: [{ model: M.User, attributes: ['id', 'first_name', 'last_name', 'email', 'avatar'] }, { model: M.Subscription, include: [{ model: M.Plan, attributes: ['id', 'name'] }] }],
+    include: [{ model: M.User, attributes: ['id', 'first_name', 'last_name', 'email', 'avatar'] }, { model: M.Subscription, include: [{ model: M.Plan, attributes: ['id', 'name', 'currency_id'], include: [{ model: M.Currency, attributes: ['currency_icon', 'currency_code'] }] }] }],
   });
   res.json(paged(rows, count, p));
+}));
+// the invoice for a subscription payment, made on first view (also for pending payments, so the manual-payment paperwork exists)
+r.post('/transactions/:id/invoice-link', wrap(async (req, res) => {
+  const t = await M.Transaction.findByPk(req.params.id);
+  if (!t) fail(404, 'Not found');
+  const inv = await require('../../services/invoices').fromTransaction(t.id);
+  res.json({ url: `${require('../../config').appUrl}/invoice/${inv.token}`, number: inv.number });
 }));
 r.patch('/transactions/:id/status', wrap(async (req, res) => {
   validate(req.body, { status: 'required|in:paid,rejected' });
@@ -381,7 +393,12 @@ r.post('/send-email', wrap(async (req, res) => {
   if (req.body.audience === 'all_users') recipients = (await M.User.findAll({ where: { role: 'user', is_active: true }, attributes: ['email'] })).map((u) => u.email);
   if (req.body.audience === 'subscribers') recipients = (await M.EmailSubscription.findAll({ attributes: ['email'] })).map((u) => u.email);
   if (req.body.audience === 'enquiries') recipients = (await M.Enquiry.findAll({ attributes: ['email'] })).map((u) => u.email);
-  if (req.body.audience === 'custom') recipients = String(req.body.emails || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if (req.body.audience === 'custom') {
+    const typed = String(req.body.emails || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const bad = typed.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
+    if (bad.length) fail(422, 'Validation failed', { emails: `Not a valid e-mail address: ${bad.slice(0, 3).join(', ')}` });
+    recipients = typed;
+  }
   recipients = [...new Set(recipients)];
   if (!recipients.length) fail(422, 'Validation failed', { emails: 'No valid recipients found' });
   const html = richText(req.body.description);
@@ -437,6 +454,38 @@ async function validateNumbers(values) {
   }
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
 }
+/** format checks for the text settings: e-mail, phone, URL, colour, ranges (report items 54-62) */
+function validateFormats(values) {
+  const errors = {};
+  const has = (k) => values[k] !== undefined && String(values[k]).trim() !== '';
+  const v = (k) => String(values[k]).trim();
+  const email = (k, label) => { if (has(k) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v(k))) errors[k] = `${label} must be a valid e-mail address`; };
+  const phone = (k, label) => { if (has(k) && !/^\+?[0-9][0-9\s()-]{5,18}$/.test(v(k))) errors[k] = `${label} must be a valid phone number (digits, optional +)`; };
+  const url = (k, label, { httpsOnly = false } = {}) => { if (has(k) && !new RegExp(`^${httpsOnly ? 'https' : 'https?'}://[^\\s/]+\\.[^\\s/]+`, 'i').test(v(k))) errors[k] = `${label} must be a full web address starting with ${httpsOnly ? 'https://' : 'http:// or https://'}`; };
+  const range = (k, label, min, max, int) => {
+    if (!has(k)) return;
+    const n = Number(v(k));
+    if (Number.isNaN(n)) errors[k] = `${label} must be a number`;
+    else if (int && !Number.isInteger(n)) errors[k] = `${label} must be a whole number`;
+    else if (n < min || n > max) errors[k] = `${label} must be between ${min} and ${max}`;
+  };
+  const json = (k, label) => { if (has(k)) { try { const j = JSON.parse(v(k)); if (!j || typeof j !== 'object') throw new Error(); } catch { errors[k] = `${label} must be valid JSON`; } } };
+  email('email', 'Support e-mail'); email('invoice_company_email', 'Invoice e-mail'); email('mail_from_address', 'From address'); email('leopards_shipper_email', 'Shipper e-mail');
+  phone('phone', 'Support phone'); phone('invoice_company_phone', 'Invoice phone'); phone('leopards_shipper_phone', 'Shipper phone'); phone('home_whatsapp_number', 'WhatsApp chat number');
+  phone('twilio_sms_from', 'SMS sender number'); phone('twilio_whatsapp_from', 'WhatsApp sender number');
+  if (has('default_country_code') && !/^[a-z]{2}$/i.test(v('default_country_code'))) errors.default_country_code = 'Default country must be a 2-letter country code, e.g. pk';
+  if (has('phone_default_region') && !/^\+?[0-9]{1,4}$/.test(v('phone_default_region'))) errors.phone_default_region = 'Default calling code must be digits only, e.g. 92';
+  if (has('banner_url') && !v('banner_url').startsWith('/')) url('banner_url', 'Banner link'); url('leopards_base_url', 'Courier API address', { httpsOnly: true }); url('sms_http_url', 'SMS gateway address'); url('whatsapp_http_url', 'WhatsApp gateway address');
+  range('mail_port', 'SMTP port', 1, 65535, true); range('recaptcha_min_score', 'reCAPTCHA minimum score', 0, 1); range('leopards_default_weight', 'Default parcel weight', 0, 100000);
+  if (has('mail_encryption') && !['', 'none', 'tls', 'ssl', 'starttls'].includes(v('mail_encryption').toLowerCase())) errors.mail_encryption = 'Choose an encryption type from the list';
+  if (has('mail_host') && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v('mail_host'))) errors.mail_host = 'SMTP host must be a host name such as smtp.example.com';
+  if (has('site_title') && v('site_title').length > 70) errors.site_title = 'Page title: 70 characters at most (search engines cut longer titles)';
+  if (has('invoice_accent') && !/^#[0-9a-f]{6}$/i.test(v('invoice_accent'))) errors.invoice_accent = 'Invoice accent colour must look like #2563eb';
+  if (has('shop_currency_code') && !/^[A-Za-z]{3}$/.test(v('shop_currency_code'))) errors.shop_currency_code = 'Currency code must be 3 letters, e.g. PKR';
+  json('sms_http_headers', 'SMS headers'); json('whatsapp_http_headers', 'WhatsApp headers');
+  for (const k of ['sms_http_body', 'whatsapp_http_body']) if (has(k) && v(k).length > 5000) errors[k] = 'Request body is too long';
+  if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
+}
 r.put('/settings', settingsUpload, wrap(async (req, res) => {
   const values = { ...req.body };
   for (const k of settings.SECRET_KEYS) if (values[k] === '********') delete values[k]; // unchanged secret
@@ -444,6 +493,7 @@ r.put('/settings', settingsUpload, wrap(async (req, res) => {
   for (const k of Object.keys(values)) if (/^mail_tpl_\w+_body$/.test(k)) values[k] = richText(values[k]);
   if (values.home_custom_css !== undefined) values.home_custom_css = String(values.home_custom_css).replace(/<[^>]*>/g, '').slice(0, 20000);
   await validateNumbers(values);
+  validateFormats(values);
   if (values.panel_color !== undefined && values.panel_color !== '' && !/^#[0-9a-f]{6}$/i.test(values.panel_color)) fail(422, 'Validation failed', { panel_color: 'Panel colour must look like #2563eb' });
   if (values.auth_theme !== undefined && !['split', 'centered', 'minimal'].includes(values.auth_theme)) fail(422, 'Validation failed', { auth_theme: 'Choose a sign-in page design from the list' });
   if (values.front_extra_scripts !== undefined) {

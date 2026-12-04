@@ -18,7 +18,7 @@ export function Subscriptions() {
   const list = useList('/admin/subscriptions');
   const [edit, setEdit] = useState(null);
   const save = async () => { await run(api.put(`/admin/subscriptions/${edit.id}`, edit)).then(() => { setEdit(null); list.reload(); }).catch(() => {}); };
-  const add = (years) => setEdit((e) => { const d = new Date(e.ends_at || Date.now()); d.setFullYear(d.getFullYear() + years); return { ...e, ends_at: d.toISOString().slice(0, 10) }; });
+  const add = (years) => setEdit((e) => { const [y, m, dd] = (e.ends_at || new Date().toISOString().slice(0, 10)).split('-').map(Number); const d = new Date(Date.UTC(y + years, m - 1, dd)); return { ...e, ends_at: d.toISOString().slice(0, 10) }; });
   return (
     <>
       <PageHeader title="Subscriptions" description="Plans subscribed by users. You can extend or shorten any subscription." />
@@ -40,7 +40,7 @@ export function Subscriptions() {
         footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
         {edit && (
           <div className="space-y-4">
-            <Field label="End date"><Input type="date" value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
+            <Field label="End date"><Input type="date" min={new Date().toISOString().slice(0, 10)} value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
             <div className="flex flex-wrap gap-2">{[1, 2, 3, 5].map((y) => <Button key={y} size="sm" variant="soft" onClick={() => add(y)}>+{y} year{y > 1 ? 's' : ''}</Button>)}</div>
             <Field label="Notes"><Textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
           </div>
@@ -51,8 +51,21 @@ export function Subscriptions() {
 }
 
 /* ---------------------------------------------------------- cash payments */
+const txMoney = (t) => money(t.amount, t.subscription?.plan?.currency);
+/** opens the invoice of a subscription payment (made on first view) */
+const openInvoice = async (t) => { const r = await run(api.post(`/admin/transactions/${t.id}/invoice-link`)).catch(() => null); if (r?.data?.url) window.open(r.data.url, '_blank', 'noopener'); };
+function TransactionView({ t, onClose }) {
+  return (
+    <Dialog open={!!t} onOpenChange={(o) => !o && onClose()} icon={Receipt} title={t ? `Transaction #${String(t.id).padStart(6, '0')}` : ''} description={t && label(t.purpose)}
+      footer={<><Button variant="outline" onClick={onClose}>Close</Button>{t?.purpose === 'subscription' && <Button onClick={() => openInvoice(t)}><Receipt />View invoice</Button>}</>}>
+      {t && <Detail rows={[['User', `${t.user?.first_name || ''} ${t.user?.last_name || ''} (${t.user?.email || '-'})`], ['Plan', t.subscription?.plan?.name], ['Amount', txMoney(t)], ['Gateway', label(t.type)], ['Status', label(t.status)], ['Gateway reference', t.transaction_id], ['Notes', t.notes], ['Receipt', t.attachment && <a href={t.attachment} target="_blank" rel="noreferrer" className="text-primary hover:underline">Open receipt</a>], ['Created', fmtDateTime(t.created_at)]]} />}
+    </Dialog>
+  );
+}
+
 export function CashPayments() {
   const list = useList('/admin/transactions', { type: 'manual' });
+  const [view, setView] = useState(null);
   const decide = async (t, status) => {
     const ok = await confirm(status === 'paid'
       ? { title: 'Approve this payment?', description: 'The plan or NFC order will be activated and the user notified.', confirmText: 'Approve', tone: 'primary' }
@@ -67,18 +80,22 @@ export function CashPayments() {
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Banknote} title="No manual payments" description="Payments made with the manual method appear here." />} columns={[
           { key: 'user', label: 'User', render: (t) => <UserCell user={t.user} /> },
           { key: 'for', label: 'For', render: (t) => (t.purpose === 'subscription' ? <div><p className="font-medium">{t.subscription?.plan?.name || 'Plan'}</p><p className="text-xs text-muted-foreground">Subscription</p></div> : <Badge tone="info"><Nfc className="size-3" />NFC order</Badge>) },
-          { key: 'amount', label: 'Amount', render: (t) => <span className="font-semibold">{money(t.amount)}</span> },
+          { key: 'amount', label: 'Amount', render: (t) => <span className="font-semibold">{txMoney(t)}</span> },
           { key: 'notes', label: 'Notes', render: (t) => <span className="block max-w-56 truncate text-xs text-muted-foreground">{t.notes || '-'}</span> },
           { key: 'att', label: 'Receipt', render: (t) => (t.attachment ? <a href={t.attachment} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><Paperclip className="size-3.5" />View</a> : '-') },
           { key: 'date', label: 'Date', render: (t) => <span className="text-muted-foreground">{fmtDateTime(t.created_at)}</span> },
           { key: 'status', label: 'Status', render: (t) => <StatusBadge value={t.status}>{t.status === 'paid' ? 'Approved' : undefined}</StatusBadge> },
           {
-            key: '_a', label: '', className: 'text-right', render: (t) => (t.status === 'pending' ? (
-              <div className="flex justify-end gap-1.5"><Button size="xs" variant="success-soft" onClick={() => decide(t, 'paid')}><Check />Approve</Button><Button size="xs" variant="danger-soft" onClick={() => decide(t, 'rejected')}><X />Reject</Button></div>
-            ) : null),
+            key: '_a', label: '', className: 'text-right', render: (t) => (
+              <div className="flex justify-end gap-1.5">
+                <Button size="xs" variant="soft" onClick={() => setView(t)}><Eye />Details</Button>
+                {t.status === 'pending' && <><Button size="xs" variant="success-soft" onClick={() => decide(t, 'paid')}><Check />Approve</Button><Button size="xs" variant="danger-soft" onClick={() => decide(t, 'rejected')}><X />Reject</Button></>}
+              </div>
+            ),
           },
         ]} />
       </TableCard>
+      <TransactionView t={view} onClose={() => setView(null)} />
     </>
   );
 }
@@ -86,6 +103,7 @@ export function CashPayments() {
 /* ----------------------------------------------------------- transactions */
 export function Transactions() {
   const list = useList('/admin/transactions');
+  const [view, setView] = useState(null);
   return (
     <>
       <PageHeader title="Transactions" description="Every payment across all gateways." />
@@ -94,15 +112,16 @@ export function Transactions() {
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={statusOpts(['pending', 'paid', 'rejected'])} />
       </>}>
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={ArrowLeftRight} title="No transactions yet" />} columns={[
-          { key: 'ref', label: 'Reference', render: (t) => <div><p className="font-mono text-xs font-semibold text-primary">#{String(t.id).padStart(6, '0')}</p><p className="max-w-40 truncate text-xs text-muted-foreground">{t.transaction_id || '-'}</p></div> },
+          { key: 'ref', label: 'Reference', render: (t) => <div><button type="button" onClick={() => setView(t)} className="font-mono text-xs font-semibold text-primary hover:underline">#{String(t.id).padStart(6, '0')}</button><p className="max-w-40 truncate text-xs text-muted-foreground">{t.transaction_id || '-'}</p></div> },
           { key: 'user', label: 'User', render: (t) => <UserCell user={t.user} /> },
           { key: 'purpose', label: 'Purpose', render: (t) => label(t.purpose) },
           { key: 'type', label: 'Gateway', render: (t) => <Badge tone="outline">{label(t.type)}</Badge> },
-          { key: 'amount', label: 'Amount', render: (t) => <span className="font-semibold">{money(t.amount)}</span> },
+          { key: 'amount', label: 'Amount', render: (t) => <span className="font-semibold">{txMoney(t)}</span> },
           { key: 'date', label: 'Date', render: (t) => <span className="text-muted-foreground">{fmtDateTime(t.created_at)}</span> },
           { key: 'status', label: 'Status', render: (t) => <StatusBadge value={t.status} /> },
         ]} />
       </TableCard>
+      <TransactionView t={view} onClose={() => setView(null)} />
     </>
   );
 }

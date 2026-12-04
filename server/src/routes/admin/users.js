@@ -119,8 +119,9 @@ module.exports = function usersRouter(role) {
 
   r.get('/', wrap(async (req, res) => {
     const p = paginate(req);
-    const where = { role: roleWhere };
-    if (role === 'admin' && STAFF.includes(req.query.role)) where.role = req.query.role;
+    // the staff list also shows the super admin(s), read-only, so the list is never empty while one is signed in
+    const where = { role: role === 'admin' ? [...STAFF, 'super_admin'] : roleWhere };
+    if (role === 'admin' && [...STAFF, 'super_admin'].includes(req.query.role)) where.role = req.query.role;
     const q = (req.query.search || '').trim();
     if (q) where[Op.or] = ['first_name', 'last_name', 'email'].map((f) => ({ [f]: { [Op.like]: `%${q}%` } }));
     if (req.query.status === 'active') where.is_active = true;

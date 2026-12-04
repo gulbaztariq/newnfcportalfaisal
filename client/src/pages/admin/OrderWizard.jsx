@@ -179,7 +179,13 @@ export default function OrderWizard() {
     if (!next) { toast.error('Every option of this product is already on the order'); return; }
     setLines((ls) => { const at = ls.findIndex((x) => x.key === l.key); const nl = mkLine({ product_id: l.product_id, variant: next.name, quantity: 1, link: { on: l.link.on, users: [] } }); return [...ls.slice(0, at + 1), nl, ...ls.slice(at + 1)]; });
   };
-  const setQty = (l, raw) => { let n = Math.min(200, Math.max(1, parseInt(raw, 10) || 1)); const left = leftOf(products[l.product_id], l.variant); if (left !== null && left > 0 ) n = Math.min(n, left); if (type === 'sample') n = Math.min(sampleMax, n); setLine(l.key, { quantity: n }); };
+  const setQty = (l, raw) => {
+    const asked = parseInt(raw, 10) || 1; let n = Math.min(200, Math.max(1, asked)); let why = asked > 200 ? 'One order line takes 200 at most. Add another line for more.' : '';
+    const left = leftOf(products[l.product_id], l.variant); if (left !== null && left > 0 && n > left) { n = left; why = `Only ${left} in stock.`; }
+    if (type === 'sample' && n > sampleMax) { n = sampleMax; why = `Samples are limited to ${sampleMax} per line.`; }
+    if (why) toast.message(`Quantity set to ${n}. ${why}`);
+    setLine(l.key, { quantity: n });
+  };
   const srcName = (id) => meta.sources.find((x) => x.id === id)?.name;
   const searchProducts = (key) => (q) => {
     const t = q.trim().toLowerCase(); // the same product may be on several lines (a different option on each)

@@ -38,3 +38,58 @@ test('M28: bulk short links: limits are explained, not clamped; a batch can be d
   assert.equal((await a.del('/api/admin/short-links/batch/QA%20batch')).status, 422);
   assert.equal((await a.del('/api/admin/short-links/batch/Nope')).status, 404);
 });
+
+test('super admin QA 54-62: text settings are checked on the server (e-mail, phone, URL, ranges, colour, currency, JSON)', async () => {
+  const bad = [
+    [{ email: 'not-an-email' }, 'email'], [{ phone: 'abc' }, 'phone'], [{ home_whatsapp_number: '12' }, 'home_whatsapp_number'],
+    [{ banner_url: 'javascript:alert(1)' }, 'banner_url'], [{ mail_port: '70000' }, 'mail_port'], [{ mail_port: '25.5' }, 'mail_port'],
+    [{ recaptcha_min_score: '5' }, 'recaptcha_min_score'], [{ leopards_default_weight: '-1' }, 'leopards_default_weight'],
+    [{ site_title: 'x'.repeat(80) }, 'site_title'], [{ invoice_accent: 'red' }, 'invoice_accent'], [{ shop_currency_code: 'RUPEES' }, 'shop_currency_code'],
+    [{ default_country_code: '+92' }, 'default_country_code'], [{ phone_default_region: 'PK' }, 'phone_default_region'], [{ sms_http_headers: '{oops' }, 'sms_http_headers'], [{ leopards_base_url: 'http://x.pk' }, 'leopards_base_url'],
+  ];
+  for (const [body, field] of bad) {
+    const r = await a.put('/api/admin/settings', body); assert.equal(r.status, 422, field); assert.ok(r.body.errors[field], field);
+  }
+  const ok = await a.put('/api/admin/settings', { email: 'help@example.com', phone: '+92 300 1234567', mail_port: '587', recaptcha_min_score: '0.5', invoice_accent: '#2563eb', shop_currency_code: 'PKR', default_country_code: 'pk', phone_default_region: '92', banner_url: '/register', sms_http_headers: '{"Authorization":"x"}' });
+  assert.equal(ok.status, 200);
+  const s = await a.get('/api/admin/settings'); assert.equal(s.body.data.whatsapp_verify_token === '' || s.body.data.whatsapp_verify_token === '********', true);
+});
+
+test('super admin QA 46-47: a subscription end date cannot be in the past and keeps the calendar day chosen', async () => {
+  const u = await makeUser({});
+  const plan = await M.Plan.create({ name: 'Date plan', price: 10, frequency: 'yearly', no_of_vcards: 1, custom_duration_days: 365, features: {} });
+  await require('../src/services/subscription').activate(u.id, plan);
+  const sub = await M.Subscription.findOne({ where: { user_id: u.id } });
+  const past = await a.put(`/api/admin/subscriptions/${sub.id}`, { ends_at: '2020-01-01' });
+  assert.equal(past.status, 422); assert.match(past.body.errors.ends_at, /past/);
+  const far = await a.put(`/api/admin/subscriptions/${sub.id}`, { ends_at: '2099-01-01' });
+  assert.equal(far.status, 422); assert.match(far.body.errors.ends_at, /10 years/);
+  const day = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+  assert.equal((await a.put(`/api/admin/subscriptions/${sub.id}`, { ends_at: day })).status, 200);
+  assert.equal((await M.Subscription.findByPk(sub.id)).ends_at.toISOString().slice(0, 10), day);
+});
+
+test('super admin QA 2/27: an admin can open the invoice of a pending subscription payment', async () => {
+  const u = await makeUser({});
+  const plan = await M.Plan.create({ name: 'Inv plan', price: 1500, frequency: 'yearly', no_of_vcards: 1, custom_duration_days: 365, features: {} });
+  const sub = await M.Subscription.create({ user_id: u.id, plan_id: plan.id, status: 'pending', starts_at: new Date(), ends_at: new Date(Date.now() + 864e7), payable_amount: 1500 });
+  const t = await M.Transaction.create({ user_id: u.id, subscription_id: sub.id, type: 'manual', amount: 1500, status: 'pending', purpose: 'subscription' });
+  const list = await a.get('/api/admin/transactions?type=manual'); assert.equal(list.status, 200);
+  const r = await a.post(`/api/admin/transactions/${t.id}/invoice-link`, {}); assert.equal(r.status, 200); assert.match(r.body.url, /\/invoice\//);
+});
+
+test('super admin QA 6/28/38: the staff list shows the super admin and a reversed finance range is refused', async () => {
+  const list = await a.get('/api/admin/admins'); assert.equal(list.status, 200);
+  assert.ok(list.body.data.some((x) => x.role === 'super_admin'));
+  const bad = await a.get('/api/admin/finance/report?from=2026-12-10&to=2026-12-04'); assert.equal(bad.status, 422);
+});
+
+test('super admin QA 49/53: custom e-mail lists name the bad address; a translation reset persists', async () => {
+  const bad = await a.post('/api/admin/send-email', { audience: 'custom', emails: 'notanemail', subject: 'Hi', description: '<p>x</p>' });
+  assert.equal(bad.status, 422); assert.match(bad.body.errors.emails, /notanemail/);
+  const key = (await a.get('/api/admin/translations?lang=ur')).body.data[0].key;
+  assert.equal((await a.put('/api/admin/translations', { lang: 'ur', values: { [key]: 'Mera text' } })).status, 200);
+  assert.equal((await a.get('/api/admin/translations?lang=ur')).body.data.find((r) => r.key === key).value, 'Mera text');
+  assert.equal((await a.put('/api/admin/translations', { lang: 'ur', values: {} })).status, 200);
+  assert.ok(!(await a.get('/api/admin/translations?lang=ur')).body.data.find((r) => r.key === key).value);
+});

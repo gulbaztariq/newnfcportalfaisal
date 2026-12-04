@@ -89,6 +89,7 @@ function PriceList({ source, onClose }) {
 export function OrderSources() {
   const [rows, setRows] = useState(null);
   const [counts, setCounts] = useState({});
+  const [own, setOwn] = useState({ own: 0, total: 0 });
   const [editing, setEditing] = useState(null); // {} = new
   const [prices, setPrices] = useState(null);
   const [pasting, setPasting] = useState(null);
@@ -98,7 +99,7 @@ export function OrderSources() {
   const [saving, setSaving] = useState(false);
   const load = async () => {
     const [{ data: a }, { data: b }] = await Promise.all([api.get('/admin/order-sources', { params: { all: 1 } }), api.get('/admin/order-sources/summary')]);
-    setRows(a.data); setCounts(b.data);
+    setRows(a.data); setCounts(b.data); setOwn({ own: b.own || 0, total: b.total || 0 });
   };
   useEffect(() => { load(); }, []);
   const openForm = (row) => { setEditing(row || {}); form.setErrors({}); form.setValues(row ? { name: row.name, url: row.url || '', status: !!row.status } : { name: '', url: '', status: true }); };
@@ -123,6 +124,7 @@ export function OrderSources() {
         <Button variant="outline" onClick={syncAll} loading={busy === 'all'}><RefreshCw />Sync all now</Button>
         <Button onClick={() => openForm()}><Plus />Add source</Button>
       </PageHeader>
+      {rows?.length > 0 && <p className="-mt-2 mb-4 text-sm text-muted-foreground">{Object.values(counts).reduce((t, n) => t + n, 0)} synced from your websites + {own.own} added by hand = <b>{own.total}</b> products in total (the number on the Products page).</p>}
       {!rows ? <div className="grid gap-4 lg:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-3xl" />)}</div> : !rows.length ? (
         <Card><EmptyState icon={Globe} title="No order sources yet" description="Add each website you take orders from, then sync its products." action={<Button onClick={() => openForm()}><Plus />Add source</Button>} /></Card>
       ) : (
