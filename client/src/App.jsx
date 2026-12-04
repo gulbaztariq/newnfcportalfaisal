@@ -79,6 +79,7 @@ const BZ = {
   Logs: lazyNamed(() => import('@/pages/admin/AdminTools'), 'Logs'),
 };
 const UserStamps = lazy(() => import('@/pages/user/Stamps'));
+const UserReviews = lazy(() => import('@/pages/user/Reviews'));
 const UB = {
   Orders: lazyNamed(() => import('@/pages/user/UserBusiness'), 'UserOrders'),
   OrderDetail: lazyNamed(() => import('@/pages/user/UserBusiness'), 'UserOrderDetail'),
@@ -255,6 +256,7 @@ export default function App() {
                 <Route path="orders/:id" element={<UB.OrderDetail />} />
                 <Route path="short-links" element={<UB.ShortLinks />} />
                 <Route path="stamps" element={<UserStamps />} />
+                <Route path="reviews" element={<UserReviews />} />
                 <Route path="invoices" element={<UB.Invoices />} />
                 <Route path="plans" element={<U.Plans />} />
                 <Route path="payment/:gateway/success" element={<U.PaymentSuccess />} />

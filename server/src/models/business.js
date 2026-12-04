@@ -382,6 +382,36 @@ module.exports = function defineBusiness(sequelize, json, M) {
     by: { type: T.STRING(10), defaultValue: 'staff' }, // staff | owner | system
     note: T.STRING(200),
   });
+  /* Google Review pages: a rating page per account that sends every customer on to the owner's Google review form */
+  const ReviewPage = sequelize.define('review_page', {
+    user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one review page per account
+    name: { type: T.STRING(120), allowNull: false },
+    slug: { type: T.STRING(60), allowNull: false, unique: true }, // public: /review/{slug}
+    google_url: { type: T.STRING(500), allowNull: false },
+    headline: T.STRING(160),
+    thank_you: T.STRING(300),
+    color: { type: T.STRING(9), defaultValue: '#f59e0b' },
+    private_enabled: { type: T.BOOLEAN, defaultValue: true }, // low ratings may also leave a private note (Google is still offered to everyone)
+    status: { type: T.BOOLEAN, defaultValue: true },
+  });
+  const ReviewRating = sequelize.define('review_rating', {
+    page_id: { type: T.INTEGER, allowNull: false },
+    stars: { type: T.INTEGER, allowNull: false },
+    tag: T.STRING(40), // where the customer scanned: table-4, front-desk ...
+    went_to_google: { type: T.BOOLEAN, defaultValue: false },
+  }, { indexes: [{ fields: ['page_id', 'created_at'] }] });
+  const ReviewFeedback = sequelize.define('review_feedback', {
+    page_id: { type: T.INTEGER, allowNull: false },
+    rating_id: T.INTEGER,
+    stars: { type: T.INTEGER, defaultValue: 0 },
+    message: { type: T.TEXT, allowNull: false },
+    name: T.STRING(100),
+    contact: T.STRING(120),
+    status: { type: T.STRING(8), defaultValue: 'new' }, // new | done
+  }, { indexes: [{ fields: ['page_id', 'status'] }] });
+  ReviewPage.hasMany(ReviewRating, { as: 'ratings', foreignKey: 'page_id', onDelete: 'CASCADE' });
+  ReviewPage.hasMany(ReviewFeedback, { as: 'feedback', foreignKey: 'page_id', onDelete: 'CASCADE' });
+  ReviewPage.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
   StampProgram.hasMany(StampCustomer, { as: 'customers', foreignKey: 'program_id', onDelete: 'CASCADE' });
   StampCustomer.belongsTo(StampProgram, { as: 'program', foreignKey: 'program_id' });
   StampCustomer.hasMany(StampEvent, { as: 'events', foreignKey: 'customer_id', onDelete: 'CASCADE' });
@@ -389,7 +419,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent, StampOtp,
+    StampProgram, StampCustomer, StampEvent, StampOtp, ReviewPage, ReviewRating, ReviewFeedback,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,
