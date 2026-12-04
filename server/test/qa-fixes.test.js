@@ -48,3 +48,8 @@ test('the public enquiry names the field that failed', async () => {
   const r = await client(ctx.base).post(`/api/public/vcards/${card.url_alias}/enquiry`, { name: 'QA Test', email: 'not-an-email', phone: 'abc', message: 'hi' });
   assert.equal(r.status, 422); assert.ok(r.body.errors.email); assert.ok(r.body.errors.phone);
 });
+
+test('/pricing is served by the app (it redirects to the pricing section) instead of a 404 page', async () => {
+  const r = await fetch(`${ctx.base}/pricing`, { redirect: 'manual' });
+  assert.notEqual(r.status, 404);
+});
