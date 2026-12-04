@@ -727,7 +727,7 @@ export function FrontSettings() {
             <SwitchRow title="Show banner" {...st.flag('banner_enable')} />
             <Field label="Title"><Input {...st.input('banner_title')} /></Field>
             <Field label="Description"><Textarea {...st.input('banner_description')} rows={2} /></Field>
-            <div className="grid gap-4 sm:grid-cols-2"><Field label="Button URL"><Input {...st.input('banner_url')} /></Field><Field label="Button text"><Input {...st.input('banner_button')} /></Field></div>
+            <div className="grid gap-4 sm:grid-cols-2"><Field label="Button URL" hint="A full address (https://…) or a page on this site such as /register"><Input {...st.input('banner_url')} /></Field><Field label="Button text"><Input {...st.input('banner_button')} /></Field></div>
           </CardBody>
         </Card>
         <Card>

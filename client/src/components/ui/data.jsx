@@ -125,7 +125,7 @@ export function DataTable({ columns: cols, rows, loading, empty, onRowClick, row
         <tbody className={cn('divide-y divide-border transition-opacity', loading && 'opacity-60')}>
           <AnimatePresence initial={false}>
             {rows.map((row, i) => (
-              <motion.tr key={row[rowKey] ?? i} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.025, 0.25) } }} exit={{ opacity: 0 }}
+              <motion.tr key={row[rowKey] ?? i} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: Math.min(i * 0.025, 0.25) } }} exit={{ opacity: 0 }}
                 onClick={onRowClick ? () => onRowClick(row) : undefined} className={cn('group transition-colors hover:bg-muted/40', onRowClick && 'cursor-pointer')}>
                 {columns.map((c) => <td key={c.key || c.label} className={cn('px-3 py-3.5 2xl:px-5', c.key === '_a' ? 'whitespace-nowrap' : 'whitespace-normal break-words', c.className, c.key === '_a' && 'sticky right-0 z-10 bg-card/95 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.15)] backdrop-blur group-hover:bg-muted')}>{c.render ? c.render(row) : row[c.key]}</td>)}
               </motion.tr>
