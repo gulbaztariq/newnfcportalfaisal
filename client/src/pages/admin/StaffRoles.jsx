@@ -19,7 +19,7 @@ export default function StaffRoles({ roles, modules, reload }) {
     try { await run(editing.id ? api.put(`/admin/admins/roles/${editing.id}`, form.values) : api.post('/admin/admins/roles', form.values)); setEditing(null); reload(); } catch (ex) { form.setErrors(ex.errors || {}); } finally { setSaving(false); }
   };
   const remove = async (r) => { if (await confirm({ title: `Delete the role ${r.name}?`, description: 'Roles that staff are using cannot be deleted.' })) { await run(api.delete(`/admin/admins/roles/${r.id}`)).catch(() => {}); reload(); } };
-  const count = (r) => (r.permissions || []).filter((k) => k.endsWith('.view')).length;
+  const count = (r) => Object.keys(modules).filter((m) => (r.permissions || []).some((k) => k === `${m}.view` || k === `${m}.manage`)).length;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">

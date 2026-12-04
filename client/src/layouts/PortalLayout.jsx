@@ -187,7 +187,7 @@ export default function PortalLayout({ area }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const current = items.find((i) => isActive(pathname, i.to));
+  const current = items.filter((i) => isActive(pathname, i.to)).sort((a, b) => b.to.length - a.to.length)[0];
   const logout = async () => { await api.post('/auth/logout'); window.location.href = '/login'; };
   const leave = async () => { await api.post('/auth/leave-impersonation'); window.location.href = '/admin/users'; };
   const sidebarProps = { menu, pathname, user, sub, home, appName };
