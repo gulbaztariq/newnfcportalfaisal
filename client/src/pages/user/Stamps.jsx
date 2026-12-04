@@ -1,0 +1,237 @@
+/* User portal: stamp cards (loyalty) for restaurants and shops. Overview + share, customers, settings. */
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Stamp, Gift, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil } from 'lucide-react';
+import api from '@/lib/api';
+import { fmtDateTime } from '@/lib/format';
+import {
+  PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, SwitchRow, ColorInput, Dialog, EmptyState, Skeleton, Badge, StatCard,
+  TableCard, DataTable, Action, Actions, SearchInput, FilterSelect, Segmented, useList, useForm, run, confirm,
+} from '@/components/ui';
+
+const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
+const phoneShow = (p) => (p ? `+${p}` : '');
+
+/* ------------------------------------------------------------ settings / setup form */
+function ProgramForm({ program, onSaved }) {
+  const editing = !!program;
+  const form = useForm({
+    name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
+    color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', status: program?.status ?? true,
+  });
+  const [saving, setSaving] = useState(false);
+  const v = form.values;
+  const save = async () => {
+    if (!form.validate({ name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500' }, { name: 'Business name', reward: 'Reward' })) return;
+    setSaving(true);
+    try { const data = await run(api.put('/user/stamps', v)); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
+  };
+  const num = (k) => ({ ...form.input(k), type: 'number', inputMode: 'numeric', onChange: (e) => form.set(k, e.target.value) });
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-6">
+        <Card>
+          <CardHeader icon={Stamp} title="Your stamp card" description="What customers see on their phone" />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label="Business name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} maxLength={120} placeholder="e.g. Karachi Grill House" /></Field>
+            <Field label="Reward" required error={form.errors.reward} hint="What the customer gets when the card is full" className="sm:col-span-2"><Input {...form.input('reward')} maxLength={160} placeholder="e.g. Free dessert" /></Field>
+            <Field label="Stamps needed for the reward" error={form.errors.stamps_required}><Input {...num('stamps_required')} min={2} max={30} /></Field>
+            <ColorInput label="Card colour" value={v.color} onChange={(c) => form.set('color', c)} />
+            <Field label="Short message" error={form.errors.message} hint="Shown at the top of the card" className="sm:col-span-2"><Input {...form.input('message')} maxLength={300} placeholder="e.g. Every 8th visit is on us" /></Field>
+            <Field label="Terms" error={form.errors.terms} hint="Optional, shown under the card" className="sm:col-span-2"><Textarea {...form.input('terms')} rows={2} maxLength={500} placeholder="e.g. One stamp per bill of Rs 1,000 or more." /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={LockKeyhole} title="Counter and staff" description="Staff add stamps on the counter page with a PIN" />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Field label={editing ? 'New staff PIN' : 'Staff PIN'} required={!editing} error={form.errors.pin} hint={editing ? 'Leave empty to keep the current PIN. Changing it signs every counter out.' : '4 to 8 digits. Share it only with your staff.'}>
+              <Input {...form.input('pin')} type="password" inputMode="numeric" maxLength={8} autoComplete="new-password" placeholder="••••" onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, ''))} />
+            </Field>
+            <Field label="Stamps per visit (most)" error={form.errors.max_per_visit} hint="Most stamps staff can give at once"><Input {...num('max_per_visit')} min={1} max={10} /></Field>
+            <Field label="Wait between stamps (minutes)" error={form.errors.cooldown_minutes} hint="Stops the same customer being stamped twice on one bill. 0 = no wait." className="sm:col-span-2"><Input {...num('cooldown_minutes')} min={0} max={1440} /></Field>
+            {editing && <div className="sm:col-span-2"><SwitchRow id="sp-status" title="Stamp card is active" description="Turn off to pause it: the customer link shows 'not available'" checked={!!v.status} onChange={(x) => form.set('status', x)} /></div>}
+          </CardBody>
+        </Card>
+        <div className="flex justify-end"><Button onClick={save} loading={saving}>{editing ? 'Save changes' : 'Create my stamp card'}</Button></div>
+      </div>
+      <div className="lg:sticky lg:top-24 lg:self-start">
+        <p className="mb-2 text-sm font-medium text-muted-foreground">Preview</p>
+        <Preview v={v} />
+      </div>
+    </div>
+  );
+}
+
+function Preview({ v }) {
+  const n = Math.min(Math.max(parseInt(v.stamps_required, 10) || 8, 2), 30);
+  const cols = n <= 5 ? n : 5;
+  const filled = Math.min(3, n - 1);
+  return (
+    <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm" style={{ '--p': /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '#e11d48' }}>
+      <div className="px-5 py-5 text-center text-white" style={{ background: 'var(--p)' }}>
+        <p className="font-display text-lg font-bold">{v.name || 'Your business'}</p>
+        <p className="mt-1 text-sm opacity-90">{v.message || 'Collect stamps, get rewarded.'}</p>
+      </div>
+      <div className="p-5">
+        <div className="mb-4 flex items-center gap-3 rounded-2xl p-3" style={{ background: 'color-mix(in srgb, var(--p) 10%, transparent)' }}>
+          <Gift className="size-6" style={{ color: 'var(--p)' }} />
+          <div><p className="text-[11px] uppercase tracking-wide text-muted-foreground">Your reward</p><p className="font-semibold">{v.reward || 'A free reward'}</p></div>
+        </div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          {Array.from({ length: n }).map((_, i) => (
+            <div key={i} className="grid aspect-square place-items-center rounded-full border-2 text-xs" style={i < filled ? { background: 'var(--p)', borderColor: 'var(--p)', color: '#fff' } : { borderStyle: i === n - 1 ? 'solid' : 'dashed', borderColor: 'color-mix(in srgb, var(--p) 45%, #d6d3d1)', color: 'var(--p)' }}>
+              {i < filled ? '✓' : i === n - 1 ? <Gift className="size-3.5" /> : ''}
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground"><b className="text-foreground">{filled}</b> of {n} stamps</p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ overview */
+function Overview({ d, goCustomers }) {
+  const p = d.program; const s = d.stats;
+  const steps = [
+    [QrCode, 'Put the QR on your counter or table', 'Customers scan it, enter their mobile number and get their card. No app to install.'],
+    [Smartphone, 'Staff add stamps at the counter', 'Open the counter link on a phone or tablet, enter the PIN once, then type the customer\'s number.'],
+    [Gift, 'Customers claim their reward', 'When the card is full the customer shows it, staff tap "Give reward".'],
+  ];
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard index={0} icon={Users} color="violet" label="Customers" value={s.customers} hint={`${s.new_this_week} new this week`} />
+        <StatCard index={1} icon={Stamp} color="sky" label="Stamps given" value={s.stamps} />
+        <StatCard index={2} icon={Gift} color="emerald" label="Rewards given" value={s.redeemed} />
+        <StatCard index={3} icon={Sparkles} color="amber" label="Rewards waiting" value={s.rewards_waiting} hint="Customers with a full card" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader icon={QrCode} title="Share your stamp card" description="Print the QR code, or put the link on your NFC card" />
+          <CardBody className="grid gap-5 sm:grid-cols-[180px_1fr]">
+            <div className="space-y-2">
+              <img src={d.qr} alt="QR code of your stamp card" className="w-full rounded-2xl border border-border bg-white p-2" />
+              <a href={d.qr} download={`${p.slug}-stamp-card-qr.png`} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-sm font-medium hover:bg-muted"><Download className="size-4" />Download QR</a>
+            </div>
+            <div className="min-w-0 space-y-4">
+              <div>
+                <p className="mb-1 text-[13px] font-medium">Customer link</p>
+                <div className="flex gap-2"><Input readOnly value={p.public_url} onFocus={(e) => e.target.select()} /><Button variant="outline" size="icon" onClick={() => copy(p.public_url, 'Link')} aria-label="Copy customer link"><Copy /></Button></div>
+                <a href={p.public_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"><ExternalLink className="size-3" />Open as a customer</a>
+              </div>
+              <div>
+                <p className="mb-1 text-[13px] font-medium">Counter link for staff</p>
+                <div className="flex gap-2"><Input readOnly value={p.staff_url} onFocus={(e) => e.target.select()} /><Button variant="outline" size="icon" onClick={() => copy(p.staff_url, 'Link')} aria-label="Copy counter link"><Copy /></Button></div>
+                <a href={p.staff_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"><ExternalLink className="size-3" />Open the counter</a>
+              </div>
+              {!p.status && <Badge tone="warning">Paused: customers see "not available"</Badge>}
+            </div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={LayoutDashboard} title="How it works" />
+          <CardBody className="space-y-4">
+            {steps.map(([I, t, x], i) => (
+              <div key={t} className="flex gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><I className="size-4.5" /></span><div><p className="text-sm font-semibold">{i + 1}. {t}</p><p className="text-sm text-muted-foreground">{x}</p></div></div>
+            ))}
+          </CardBody>
+        </Card>
+      </div>
+      <Card>
+        <CardHeader title="Recent activity" actions={<Button variant="ghost" size="sm" onClick={goCustomers}>All customers</Button>} />
+        <CardBody>
+          {d.recent.length ? (
+            <ul className="divide-y divide-border">
+              {d.recent.map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0 truncate"><b>{e.name || e.phone || 'Customer'}</b> <span className="text-muted-foreground">{e.type === 'stamp' ? `got ${e.qty} stamp${e.qty > 1 ? 's' : ''}` : e.type === 'redeem' ? 'claimed the reward' : `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`} · {e.by}</span></span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{fmtDateTime(e.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="py-6 text-center text-sm text-muted-foreground">Nothing yet. Stamps and rewards will show here.</p>}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ customers */
+function Customers({ program, onChanged }) {
+  const list = useList('/user/stamps/customers');
+  const [adding, setAdding] = useState(false);
+  const [adjust, setAdjust] = useState(null);
+  const form = useForm({ name: '', phone: '' });
+  const act = async (promise) => { await run(promise).catch(() => {}); list.reload(); onChanged(); };
+  const add = async () => {
+    if (!form.validate({ phone: 'required' }, { phone: 'Mobile number' })) return;
+    try { await run(api.post('/user/stamps/customers', form.values)); setAdding(false); form.setValues({ name: '', phone: '' }); list.reload(); onChanged(); } catch (e) { form.setErrors(e.errors); }
+  };
+  const remove = async (c) => { if (await confirm({ title: `Remove ${c.name || phoneShow(c.phone)}?`, description: 'Their card and stamps are deleted. This cannot be undone.' })) act(api.del(`/user/stamps/customers/${c.id}`)); };
+  return (
+    <>
+      <TableCard title="Customers" list={list} toolbar={<>
+        <FilterSelect value={list.params.filter} onChange={(f) => list.set({ filter: f })} placeholder="All customers" options={[{ value: 'ready', label: 'Reward ready' }]} />
+        <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Name or number" />
+        <a href="/api/user/stamps/export" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" />Export</a>
+        <Button size="sm" onClick={() => setAdding(true)}><Plus />Add customer</Button>
+      </>}>
+        <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={Users} title="No customers yet" description="Customers appear when they scan your QR code and join, or when staff stamp a new number." />} columns={[
+          { key: 'c', label: 'Customer', render: (c) => <div><p className="font-medium">{c.name || 'No name'}</p><p className="text-xs text-muted-foreground">{phoneShow(c.phone)}</p></div> },
+          { key: 's', label: 'Stamps', render: (c) => <span className="tabular-nums"><b>{c.rewards_ready ? program.stamps_required : c.stamps}</b> / {program.stamps_required}</span> },
+          { key: 'r', label: 'Rewards', render: (c) => <div className="flex items-center gap-2">{c.rewards_ready > 0 && <Badge tone="success">{c.rewards_ready} ready</Badge>}<span className="text-xs text-muted-foreground">{c.rewards_redeemed} used</span></div> },
+          { key: 'l', label: 'Last stamp', render: (c) => <span className="text-muted-foreground">{c.last_stamp_at ? fmtDateTime(c.last_stamp_at) : '-'}</span> },
+          { key: '_a', label: '', className: 'text-right', render: (c) => (
+            <Actions>
+              <Action icon={Plus} label="Add a stamp" tone="success" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/stamp`, { qty: 1 }))} />
+              {c.rewards_ready > 0 && <Action icon={Gift} label="Give the reward" tone="warning" onClick={() => act(api.post(`/user/stamps/customers/${c.id}/redeem`, {}))} />}
+              <Action icon={Pencil} label="Correct the stamps" tone="info" onClick={() => setAdjust({ id: c.id, name: c.name || phoneShow(c.phone), stamps: c.stamps })} />
+              <Action icon={Trash2} label="Remove" tone="danger" onClick={() => remove(c)} />
+            </Actions>
+          ) },
+        ]} />
+      </TableCard>
+      <Dialog open={adding} onOpenChange={(o) => !o && setAdding(false)} icon={Users} title="Add a customer" description="They get a card straight away; they can open it from the link you share."
+        footer={<><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button onClick={add}>Add customer</Button></>}>
+        <div className="space-y-4">
+          <Field label="Name" error={form.errors.name}><Input {...form.input('name')} maxLength={100} /></Field>
+          <Field label="Mobile number" required error={form.errors.phone}><Input {...form.input('phone')} type="tel" placeholder="0300 1234567" /></Field>
+        </div>
+      </Dialog>
+      <Dialog open={!!adjust} onOpenChange={(o) => !o && setAdjust(null)} icon={Pencil} title="Correct the stamps" description={adjust?.name}
+        footer={<><Button variant="outline" onClick={() => setAdjust(null)}>Cancel</Button><Button onClick={async () => { await act(api.post(`/user/stamps/customers/${adjust.id}/adjust`, { stamps: adjust.stamps })); setAdjust(null); }}>Save</Button></>}>
+        {adjust && <Field label="Stamps now" hint="Use this to fix a mistake. It is recorded in the activity."><Input type="number" min={0} value={adjust.stamps} onChange={(e) => setAdjust({ ...adjust, stamps: e.target.value })} /></Field>}
+      </Dialog>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ page */
+export default function UserStamps() {
+  const [d, setD] = useState(null);
+  const [tab, setTab] = useState('overview');
+  const load = () => api.get('/user/stamps').then(({ data }) => setD(data)).catch((e) => toast.error(e.message));
+  useEffect(() => { load(); }, []);
+  const header = <PageHeader title="Stamp cards" description="A digital loyalty card for your restaurant or shop. Customers collect stamps and earn a reward, with no app to install." />;
+  if (!d) return <>{header}<div className="grid gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div></>;
+  if (!d.program && !d.enabled) {
+    return (
+      <>{header}
+        <Card><CardBody><EmptyState icon={Stamp} title="Stamp cards are not in your plan" description="Upgrade to a plan that includes stamp cards to start a loyalty programme for your customers." action={<ButtonLink as={Link} to="/user/plans">See plans</ButtonLink>} /></CardBody></Card>
+      </>
+    );
+  }
+  if (!d.program) return <>{header}<ProgramForm program={null} onSaved={() => load()} /></>;
+  return (
+    <>
+      {header}
+      {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans" className="font-semibold text-primary hover:underline">Upgrade</Link> to turn it back on.</div>}
+      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
+      {tab === 'overview' && <Overview d={d} goCustomers={() => setTab('customers')} />}
+      {tab === 'customers' && <Customers program={d.program} onChanged={load} />}
+      {tab === 'settings' && <ProgramForm program={d.program} onSaved={() => load()} />}
+    </>
+  );
+}

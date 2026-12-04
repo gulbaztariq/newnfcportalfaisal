@@ -1,0 +1,120 @@
+/*
+ * Public stamp card pages: join, the customer's card, the counter page for staff, and the "not available" page.
+ * Plain server-rendered HTML with one small inline script per page (CSP nonce), like the contact tag pages.
+ */
+const { esc } = require('../utils/html');
+
+const CSS = `
+:root{--bg:#f6f4f1;--card:#fff;--tx:#1c1917;--muted:#78716c;--line:#e7e5e4;--ok:#16a34a;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#141210;--card:#1f1c1a;--tx:#f5f5f4;--muted:#a8a29e;--line:#34302d}}
+[hidden]{display:none!important}*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;padding:18px 14px 30px;line-height:1.5;display:flex;justify-content:center}
+.wrap{width:min(460px,100%)}
+.hero{border-radius:26px 26px 0 0;padding:26px 22px 22px;color:#fff;background:var(--p);text-align:center;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
+.hero h1{font-size:24px;letter-spacing:-.02em;line-height:1.2;position:relative}.hero p{opacity:.92;margin-top:6px;font-size:15px;position:relative}
+.panel{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 26px 26px;padding:22px;box-shadow:0 30px 60px -36px rgba(0,0,0,.4)}
+.reward{display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--p) 9%,transparent);margin-bottom:18px}
+.reward i{font-size:26px;color:var(--p)}.reward small{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.reward b{font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:10px;margin:6px 0 14px}
+.dot{aspect-ratio:1;border-radius:50%;border:2px dashed color-mix(in srgb,var(--p) 45%,var(--line));display:grid;place-items:center;font-size:clamp(14px,5vw,22px);color:transparent;transition:transform .25s,background .25s}
+.dot.on{background:var(--p);border:2px solid var(--p);color:#fff;transform:scale(1.02)}.dot.gift{border-style:solid;color:var(--p);background:color-mix(in srgb,var(--p) 10%,transparent)}.dot.gift.on{color:#fff;background:var(--ok);border-color:var(--ok)}
+.count{display:flex;justify-content:space-between;color:var(--muted);font-size:14px}.count b{color:var(--tx)}
+.ready{margin-top:16px;padding:14px;border-radius:16px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:700;text-align:center}
+.who{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px}.who b{color:var(--tx)}
+.terms{margin-top:14px;color:var(--muted);font-size:12px}
+form,.stack{display:grid;gap:12px}label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
+input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--tx);font:inherit;font-size:17px}input:focus,select:focus{outline:0;border-color:var(--p)}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:54px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.btn.pri{background:var(--p);border-color:var(--p);color:#fff}.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn:disabled{opacity:.55;cursor:wait}
+.msg{padding:12px 14px;border-radius:14px;font-size:14px}.msg.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.msg.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.hp{position:absolute;left:-9999px;opacity:0}.foot{margin-top:16px;text-align:center;font-size:12px;color:var(--muted)}.foot a{color:inherit;font-weight:600}
+.cust{padding:16px;border:1.5px solid var(--line);border-radius:18px}.cust h2{font-size:19px}.cust p{color:var(--muted);font-size:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.link{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;justify-self:center}
+`;
+
+const head = (title, color, app) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${esc(color || '#e11d48')}"><title>${esc(title)}</title><link rel="icon" href="${esc(app?.favicon || '/brand/favicon.svg')}"><link rel="stylesheet" href="/vendor/remixicon/remixicon.css"><style>${CSS}</style>`;
+const foot = (app) => `<p class="foot">Stamp cards by <a href="/" target="_blank" rel="noopener">${esc(app?.app_name || 'NFC Profile')}</a></p>`;
+const style = (p) => `--p:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#e11d48'}`;
+const cols = (n) => (n <= 5 ? n : n <= 10 ? 5 : n <= 12 ? 6 : 6);
+const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}</head><body style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+
+/** one dot per stamp, the last one is the gift */
+const dots = (card) => Array.from({ length: card.required }, (_, i) => {
+  const last = i === card.required - 1; const on = i < card.stamps;
+  return `<div class="dot${on ? ' on' : ''}${last ? ' gift' : ''}">${last ? '<i class="ri-gift-2-fill"></i>' : '<i class="ri-check-line"></i>'}</div>`;
+}).join('');
+
+function join({ program: p, app, nonce }) {
+  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
+<div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b><small style="text-transform:none;letter-spacing:0">after ${p.stamps_required} stamps</small></div></div>
+<form id="f" novalidate>
+<div><label for="n">Your name</label><input id="n" name="name" maxlength="100" autocomplete="name" placeholder="Optional"></div>
+<div><label for="p">Mobile number</label><input id="p" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" required></div>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn pri" id="go" type="submit"><i class="ri-bank-card-line"></i>Get my stamp card</button>
+<div id="out" class="msg bad" role="alert" hidden></div></form>
+<p class="terms">${esc(p.terms || 'Show your card to the staff when you pay. Your number is used only for your stamps.')}</p></div>`;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},key='stamp:'+slug;try{var t=localStorage.getItem(key);if(t){location.replace('/stamps/'+slug+'/c/'+t);return}}catch(e){}
+var f=document.getElementById('f'),out=document.getElementById('out'),go=document.getElementById('go');
+f.addEventListener('submit',function(e){e.preventDefault();out.hidden=true;go.disabled=true;
+fetch('/stamps/'+slug+'/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
+if(!x.ok){out.textContent=(x.j&&(x.j.errors&&x.j.errors.phone||x.j.message))||'Something went wrong. Please try again.';out.hidden=false;go.disabled=false;return}
+try{localStorage.setItem(key,x.j.token||'')}catch(e){}location.href=x.j.url}).catch(function(){out.textContent='No connection. Please try again.';out.hidden=false;go.disabled=false})})})();`;
+  return shell(p, app, body, script, nonce);
+}
+
+function card({ program: p, card: c, token, app, nonce }) {
+  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
+<div class="panel"><div class="reward"><i class="ri-gift-2-line"></i><div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
+<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c)}</div>
+<div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
+<div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
+<div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
+<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>`;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
+var grid=document.getElementById('grid');
+function draw(c){var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'"><i class="'+(last?'ri-gift-2-fill':'ri-check-line')+'"></i></div>'}grid.innerHTML=h;
+document.getElementById('n').textContent=c.stamps;document.getElementById('used').textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;
+var left=c.required-c.stamps;document.getElementById('left').textContent=c.rewards_ready?'':left+' to go'}
+draw(${JSON.stringify(c)});
+function poll(){if(document.hidden)return;fetch('/stamps/'+slug+'/c/'+token+'?json=1',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.card)draw(j.card)}).catch(function(){})}
+setInterval(poll,6000);document.addEventListener('visibilitychange',poll)})();`;
+  return shell(p, app, body, script, nonce, `${p.name} · Stamp card`);
+}
+
+function staff({ program: p, max, app, nonce }) {
+  const qty = max > 1 ? `<div><label for="q">Stamps to give</label><select id="q">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></div>` : '';
+  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>Counter · add stamps for your customers</p></div>
+<div class="panel">
+<form id="pin" class="stack" novalidate><div><label for="pn">Staff PIN</label><input id="pn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••"></div><button class="btn pri" type="submit">Open counter</button><div id="pe" class="msg bad" hidden></div></form>
+<div id="app" class="stack" hidden>
+<form id="find" class="stack" novalidate><div><label for="ph">Customer's mobile number</label><input id="ph" type="tel" inputmode="tel" placeholder="0300 1234567 or the last 4 digits"></div><button class="btn pri" type="submit"><i class="ri-search-line"></i>Find customer</button></form>
+<div id="res" class="stack" hidden></div><div id="out" class="msg" hidden></div>
+<button class="link" id="out2" type="button">Lock the counter</button></div></div>`;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},KEY='stampstaff:'+slug,reward=${JSON.stringify(p.reward)};
+var $=function(i){return document.getElementById(i)},tok='';try{tok=localStorage.getItem(KEY)||''}catch(e){}
+var cur=null,lastPhone='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function msg(t,ok){var o=$('out');o.className='msg '+(ok?'ok':'bad');o.textContent=t;o.hidden=!t}
+function call(path,body){return fetch('/stamps/'+slug+path,{method:'POST',headers:{'Content-Type':'application/json','X-Stamp-Token':tok},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(r.status===401&&tok&&path!=='/staff/login'){lock()}if(!r.ok)throw new Error((j&&(j.errors&&Object.values(j.errors)[0]||j.message))||'Something went wrong');return j})})}
+function lock(){tok='';try{localStorage.removeItem(KEY)}catch(e){}$('app').hidden=true;$('pin').hidden=false;$('res').hidden=true}
+function open(){$('pin').hidden=true;$('app').hidden=false;$('ph').focus()}
+function show(c,phone){cur=c;var r=$('res');r.hidden=false;
+if(!c){r.innerHTML='<div class="cust"><h2>New customer</h2><p>No card for this number yet. Add the full number and the first stamp below.</p></div><div><label for="nm">Name (optional)</label><input id="nm" maxlength="100" placeholder="Name"></div><button class="btn ok" id="newgo" type="button"><i class="ri-add-circle-line"></i>Create card + add stamp</button>';
+$('newgo').onclick=function(){send({phone:phone,name:$('nm').value,qty:1})};return}
+r.innerHTML='<div class="cust"><h2>'+esc(c.name||'Customer')+'</h2><p>'+esc(c.phone)+'</p><p style="margin-top:8px;color:var(--tx);font-size:17px"><b>'+c.stamps+'</b> of '+c.required+' stamps'+(c.rewards_ready?' · <b style="color:var(--ok)">reward ready</b>':'')+'</p></div>'
++${JSON.stringify(qty)}+'<button class="btn pri" id="add" type="button"><i class="ri-add-line"></i>Add stamp</button>'+(c.rewards_ready?'<button class="btn ok" id="red" type="button"><i class="ri-gift-2-line"></i>Give reward: '+esc(reward)+'</button>':'');
+$('add').onclick=function(){var q=$('q');send({customer_id:c.id,qty:q?q.value:1})};var rb=$('red');if(rb)rb.onclick=function(){busy(rb,true);call('/staff/redeem',{customer_id:c.id}).then(function(j){msg(j.message,true);show(j.customer)}).catch(function(e){msg(e.message,false);busy(rb,false)})}}
+function busy(b,on){if(b)b.disabled=on}
+function send(body){msg('');var bs=document.querySelectorAll('#res .btn');bs.forEach(function(b){b.disabled=true});call('/staff/stamp',body).then(function(j){msg(j.message+(j.created?' New card created.':''),true);show(j.customer)}).catch(function(e){msg(e.message,false);bs.forEach(function(b){b.disabled=false})})}
+$('pin').addEventListener('submit',function(e){e.preventDefault();$('pe').hidden=true;call('/staff/login',{pin:$('pn').value}).then(function(j){tok=j.token;try{localStorage.setItem(KEY,tok)}catch(e){}$('pn').value='';open()}).catch(function(er){$('pe').textContent=er.message;$('pe').hidden=false})});
+$('find').addEventListener('submit',function(e){e.preventDefault();msg('');var p=$('ph').value.trim();if(p.replace(/\\D/g,'').length<4){msg('Type the mobile number or at least the last 4 digits.',false);return}lastPhone=p;
+call('/staff/lookup',{phone:p}).then(function(j){if(!j.customer&&p.replace(/\\D/g,'').length<10){msg('No customer ends with those digits. For a new customer type the full number.',false);$('res').hidden=true;return}show(j.customer,p)}).catch(function(er){msg(er.message,false);$('res').hidden=true})});
+$('out2').onclick=lock;if(tok)open();})();`;
+  return shell(p, app, body, script, nonce, `${p.name} · Counter`);
+}
+
+const unavailable = ({ app }) => `<!doctype html><html lang="en"><head>${head('Stamp card not available', '#78716c', app)}</head><body style="--p:#78716c"><div class="wrap"><div class="hero"><h1>This stamp card is not available</h1><p>The business may have paused it. Please ask the staff.</p></div><div class="panel" style="text-align:center;color:var(--muted)">Check the link or QR code and try again.</div>${foot(app)}</div></body></html>`;
+
+module.exports = { join, card, staff, unavailable };
