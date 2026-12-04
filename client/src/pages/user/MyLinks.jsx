@@ -120,7 +120,7 @@ function LinkCard({ l, reload, ask }) {
           <MenuContent>
             <MenuItem icon={Copy} onSelect={copy}>Copy link</MenuItem>
             {l.kind === 'vcard' && l.state !== 'details_pending' && <MenuItem icon={ExternalLink} onSelect={() => ask('destination', l)} disabled={l.locked}>{l.redirect_url ? 'Change the redirect' : 'Redirect this link'}</MenuItem>}
-            <MenuItem icon={QrCode} onSelect={() => { window.location.href = `/api/user/short-links/${l.id}/qrcode?download=1&size=800`; }}>Download QR code</MenuItem>
+            <MenuItem icon={QrCode} onSelect={() => { toast.success('QR code download started'); window.location.href = `/api/user/short-links/${l.id}/qrcode?download=1&size=800`; }}>Download QR code</MenuItem>
             <MenuItem icon={l.state === 'paused' ? Play : Pause} onSelect={pause}>{l.state === 'paused' ? 'Resume' : 'Pause'}</MenuItem>
             <MenuSeparator />
             <MenuItem icon={MailX} onSelect={() => ask('reset', l)}>Reset the e-mail</MenuItem>

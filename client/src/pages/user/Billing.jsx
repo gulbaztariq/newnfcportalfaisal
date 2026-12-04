@@ -90,12 +90,11 @@ export function UserPlans() {
                 {isCur && <Badge tone="primary" className="absolute top-5 right-5">Current</Badge>}
                 {featured && !isCur && <Badge tone="primary" className="absolute top-5 right-5">Popular</Badge>}
                 <p className="font-display text-lg font-bold">{p.name}</p>
-                <p className="mt-3 flex items-baseline gap-1"><span className="font-display text-4xl font-extrabold">{money(p.price, p.currency)}</span><span className="text-sm text-muted-foreground">/{p.frequency === 'unlimited' ? 'lifetime' : p.frequency === 'yearly' ? 'year' : 'month'}</span></p>
+                <p className="mt-3 flex items-baseline gap-1"><span className="font-display text-4xl font-extrabold">{money(p.price, p.currency)}</span><span className="text-sm text-muted-foreground">{p.custom_duration_days ? `for ${formatDays(p.custom_duration_days)}` : `/${p.frequency === 'unlimited' ? 'lifetime' : p.frequency === 'yearly' ? 'year' : 'month'}`}</span></p>
                 {p.trial_days > 0 && <p className="mt-1 text-sm text-primary">{p.trial_days}-day free trial</p>}
                 {Number(p.tax_rate) > 0 && <p className="mt-1 text-xs text-muted-foreground">+ {p.tax_name || 'tax'} {Number(p.tax_rate)}%</p>}
-                {p.custom_duration_days && <p className="mt-1 text-xs text-muted-foreground">Valid for {formatDays(p.custom_duration_days)}</p>}
-                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> Profiles</li>
+                                <ul className="mt-6 flex-1 space-y-2.5 text-sm">
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>
                   {Object.entries(FEATURE_LABELS).slice(0, 12).map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
@@ -109,11 +108,12 @@ export function UserPlans() {
       </AnimatePresence>
 
       <Dialog open={!!plan} onOpenChange={(o) => !o && setPlan(null)} size="lg" icon={Crown} title={plan ? `Subscribe to ${plan.name}` : ''} description="Review your order and choose how to pay."
-        footer={<><Button variant="outline" onClick={() => setPlan(null)}>Cancel</Button><Button onClick={subscribe} loading={busy} disabled={payable > 0 && !pay.payment_type}>{payable > 0 ? `Pay ${money(payable, plan?.currency)}` : 'Activate plan'}<ArrowRight /></Button></>}>
+        footer={<><Button variant="outline" onClick={() => setPlan(null)}>Cancel</Button><Button onClick={subscribe} loading={busy} disabled={payable > 0 && !pay.payment_type}>{payable > 0 ? (pay.payment_type === 'manual' ? `Submit payment of ${money(payable, plan?.currency)}` : `Pay ${money(payable, plan?.currency)}`) : 'Activate plan'}<ArrowRight /></Button></>}>
         {plan && (
           <div className="space-y-5">
             <div className="rounded-2xl border border-border bg-muted/40 p-4">
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">{plan.name} plan</span><span>{money(plan.price, plan.currency)}</span></div>
+              {plan.custom_duration_days && <p className="mt-1 text-xs text-muted-foreground">Valid for {formatDays(plan.custom_duration_days)} from activation</p>}
               <AnimatePresence>{coupon.quote && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-2 flex justify-between text-sm text-success"><span>Coupon {coupon.code}</span><span>-{money(coupon.quote.discount, plan.currency)}</span></motion.div>}</AnimatePresence>
               {tax > 0 && <div className="mt-2 flex justify-between text-sm"><span className="text-muted-foreground">{plan.tax_name || 'Tax'} ({Number(plan.tax_rate)}%)</span><span>{money(tax, plan.currency)}</span></div>}
               <div className="mt-3 flex justify-between border-t border-border pt-3 font-semibold"><span>Total</span><span className="font-display text-xl">{money(payable, plan.currency)}</span></div>
@@ -182,10 +182,10 @@ export function UserTransactions() {
           { key: 'inv', label: 'Invoice', render: (t) => <span className="font-mono text-xs font-semibold text-primary">#{String(t.id).padStart(6, '0')}</span> },
           { key: 'desc', label: 'Description', render: (t) => (t.purpose === 'subscription' ? `${t.subscription?.plan?.name || ''} plan` : 'NFC card order') },
           { key: 'type', label: 'Method', render: (t) => <Badge tone="outline">{GATEWAY[t.type]?.[0] || label(t.type)}</Badge> },
-          { key: 'amt', label: 'Amount', render: (t) => <span className="font-semibold">{money(t.amount)}</span> },
+          { key: 'amt', label: 'Amount', render: (t) => <span className="font-semibold">{money(t.amount, t.subscription?.plan?.currency)}</span> },
           { key: 'date', label: 'Date', render: (t) => <span className="text-muted-foreground">{fmtDateTime(t.created_at)}</span> },
           { key: 'st', label: 'Status', render: (t) => <StatusBadge value={t.status} /> },
-          { key: '_i', label: '', className: 'text-right', render: (t) => <a href={`/api/user/transactions/${t.id}/invoice`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"><Download className="size-3.5" />Invoice</a> },
+          { key: '_i', label: '', className: 'text-right', render: (t) => <a href={`/api/user/transactions/${t.id}/invoice`} onClick={() => toast.success('Invoice download started')} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"><Download className="size-3.5" />Invoice</a> },
         ]} />
       </TableCard>
     </>

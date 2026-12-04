@@ -41,7 +41,7 @@ export function UserOrders() {
         </div>
       </motion.div>
       <TableCard title="My orders">
-        <DataTable loading={!rows} rows={rows || []} empty={<EmptyState icon={Package} title="No orders yet" description="Your NFC product orders appear here." action={<ButtonLink as={Link} to="/shop"><ShoppingBag />Shop now</ButtonLink>} />} columns={[
+        <DataTable loading={!rows} rows={rows || []} empty={<EmptyState icon={Package} title="No orders yet" description="Your NFC product orders appear here. Contact us to order NFC cards." />} columns={[
           { key: 'no', label: 'Order', render: (o) => <Link to={`/user/orders/${o.id}`} className="block"><p className="font-mono text-xs font-semibold text-primary">{o.order_number}</p><p className="text-xs text-muted-foreground">{fmtDate(o.created_at)}</p></Link> },
           { key: 'it', label: 'Items', render: (o) => <p className="max-w-64 truncate">{(o.items?.length ? o.items : [{ name: o.nfc_card?.name, quantity: o.quantity }]).map((i) => `${i.quantity}x ${i.name}`).join(', ')}</p> },
           { key: 'amt', label: 'Total', render: (o) => <span className="font-semibold">{rs(o.amount)}</span> },
@@ -231,7 +231,7 @@ export function UserInvoices() {
     <>
       <PageHeader title="Invoices" description="Invoices for your orders and plan payments." />
       <TableCard title="All invoices">
-        <DataTable loading={!rows} rows={rows || []} empty={<EmptyState icon={FileText} title="No invoices yet" />} columns={[
+        <DataTable loading={!rows} rows={rows || []} empty={<EmptyState icon={FileText} title="No invoices yet" description="Invoices for your plan payments are listed under Transactions, each with a downloadable Invoice PDF." action={<ButtonLink as={Link} to="/user/transactions" variant="outline">Open Transactions</ButtonLink>} />} columns={[
           { key: 'no', label: 'Invoice', render: (i) => <div><p className="font-mono text-xs font-semibold">{i.number}</p><p className="text-xs text-muted-foreground">{label(i.type)}</p></div> },
           { key: 'd', label: 'Date', render: (i) => fmtDate(i.issue_date) },
           { key: 'due', label: 'Due', render: (i) => fmtDate(i.due_date) },

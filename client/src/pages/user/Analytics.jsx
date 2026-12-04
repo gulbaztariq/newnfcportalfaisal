@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import api from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { PageHeader, Card, CardHeader, CardBody, Segmented, Select, Button, Badge, Skeleton, EmptyState, Tip, CountUp, Input, Menu, MenuTrigger, MenuContent, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui';
+import { PageHeader, Card, CardHeader, CardBody, Segmented, Select, Button, ButtonLink, Badge, Skeleton, EmptyState, Tip, CountUp, Input, Menu, MenuTrigger, MenuContent, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui';
 import { CHART_COLORS } from '@/components/ui/charts';
 
 const nf = new Intl.NumberFormat('en-US');
@@ -543,7 +543,7 @@ export function AnalyticsDashboard({ endpoint, admin = false, company = false, i
       {head}
       <div className="space-y-6">
         {toolbar}
-        {err ? <Card><EmptyState icon={AlertTriangle} title="Could not load analytics" description={err} action={<Button onClick={() => setTick((n) => n + 1)}>Try again</Button>} /></Card>
+        {err ? <Card><EmptyState icon={AlertTriangle} title={/plan/i.test(err) ? 'Analytics is not in your plan' : 'Could not load analytics'} description={err} action={/plan/i.test(err) ? <ButtonLink as={Link} to="/user/plans">Upgrade plan</ButtonLink> : <Button onClick={() => setTick((n) => n + 1)}>Try again</Button>} /></Card>
           : !d ? <AnalyticsSkeleton />
             : !cards.length && !admin ? <Card><EmptyState icon={BarChart3} title="Create a card to see analytics" description="Views, taps and leads appear here as soon as people open your card." action={<Button as={Link} to="/user/profiles/create">Create a card</Button>} /></Card>
               : (

@@ -121,13 +121,16 @@ export function ImageUpload({ value, onChange, label = 'Upload image', hint = 'P
 }
 
 export function ColorInput({ value, onChange, label }) {
+  const [blurred, setBlurred] = useState(false);
+  const bad = blurred && !!value && !/^#[0-9a-f]{6}$/i.test(value);
   return (
     <div>
       {label && <p className="mb-1.5 text-[13px] font-medium">{label}</p>}
       <div className="flex h-10 items-center gap-2 rounded-xl border border-input bg-card pr-3 pl-1.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
         <input type="color" aria-label={label ? `${label} (colour picker)` : 'Colour picker'} value={/^#[0-9a-f]{6}$/i.test(value || '') ? value : '#000000'} onChange={(e) => onChange(e.target.value)} className="size-7 shrink-0 cursor-pointer rounded-lg bg-transparent" />
-        <input aria-label={label ? `${label} (hex code)` : 'Hex colour code'} value={value || ''} maxLength={7} onChange={(e) => onChange(e.target.value)} className="w-full bg-transparent text-sm uppercase outline-none" />
+        <input aria-label={label ? `${label} (hex code)` : 'Hex colour code'} value={value || ''} maxLength={7} onChange={(e) => { setBlurred(false); onChange(e.target.value); }} onBlur={() => setBlurred(true)} className="w-full bg-transparent text-sm uppercase outline-none" />
       </div>
+      {bad && <p role="alert" className="mt-1 text-xs text-danger">Not a valid colour: use a code like #22D3EE (6 characters after #).</p>}
     </div>
   );
 }

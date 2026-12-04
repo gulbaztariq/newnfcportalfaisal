@@ -12,6 +12,7 @@ import WelcomeGuide from '@/components/WelcomeGuide';
 import { LinkCards } from './MyLinks';
 
 export default function UserDashboard() {
+  useEffect(() => { document.title = 'Dashboard'; }, []);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [d, setD] = useState(null);
@@ -78,7 +79,7 @@ export default function UserDashboard() {
           <Card className="relative h-full overflow-hidden p-6">
             <div className="absolute -top-10 -right-10 size-40 rounded-full bg-primary/15 blur-2xl" />
             <Sparkles className="size-6 text-primary" />
-            <p className="mt-3 font-display text-xl font-bold">{sub?.plan?.name || 'No active'} plan</p>
+            <p className="mt-3 font-display text-xl font-bold">{sub?.plan?.name ? `${sub.plan.name} plan` : 'No active plan'}</p>
             {sub ? (
               <>
                 <p className="text-sm text-muted-foreground">{sub.ends_at ? `${sub.linked ? 'Valid until' : 'Renews on'} ${fmtDate(sub.ends_at)}` : 'Never expires'}</p>

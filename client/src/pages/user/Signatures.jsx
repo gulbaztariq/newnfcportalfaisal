@@ -42,7 +42,7 @@ export default function Signatures() {
   const set = (patch) => setO((x) => ({ ...x, ...patch }));
   return (
     <>
-      <PageHeader title="Email signature" description="A ready-made signature with your details and a link to your digital card. Clicks are counted under Analytics > Campaigns." />
+      <PageHeader title="Email signature" description="A ready-made signature with your details and a link to your digital card. Clicks from the signature are counted in your Analytics." />
       <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
         <Card>
           <CardHeader icon={Mail} title="Design" />

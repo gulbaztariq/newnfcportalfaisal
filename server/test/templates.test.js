@@ -246,7 +246,7 @@ test('accounts are saved through the card editor API: unlimited, cleaned, empty 
   const { u, c } = await owner([t]);
   const v = await M.Vcard.create({ user_id: u.id, template_id: t.id, url_alias: 'bank-test', name: 'Bank test', status: true });
   const many = Array.from({ length: 30 }, (_, i) => ({ kind: i % 2 ? 'wallet' : 'bank', name: `Bank ${i}`, account: `${1000 + i}`, iban: i === 0 ? 'pk36 mezn 0001 2301 2345 6789' : '' }));
-  many.push({ name: '', account: '1' }, { name: 'No number' });
+  many.push({ kind: 'bank' }, {}); // blank rows are ignored (half-filled ones are refused, see qa-fixes.test.js)
   const r = await c.put(`/api/user/vcards/${v.id}`, { bank_accounts: JSON.stringify(many) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const saved = (await v.reload()).bank_accounts;

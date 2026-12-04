@@ -238,10 +238,28 @@ const cleanSocialPrefs = (x) => {
 };
 const cleanCustomLinks = (list) => (Array.isArray(list) ? list : []).slice(0, 20).map((l) => ({ label: String(l?.label || '').slice(0, 80), url: safeUrl(String(l?.url || '').slice(0, 500)), desc: String(l?.desc || '').slice(0, 90), badge: String(l?.badge || '').slice(0, 20), featured: l?.featured === true || l?.featured === 'true', icon: /^ri-[a-z0-9-]{2,40}$/.test(l?.icon || '') ? l.icon : '' })).filter((l) => l.label && l.url);
 
+/** a half-filled row must be completed or removed: it is never dropped silently (blank rows are ignored) */
+function requireComplete(b) {
+  if (Array.isArray(b.custom_links)) b.custom_links.forEach((l, i) => {
+    const label = String(l?.label || '').trim(); const url = String(l?.url || '').trim();
+    if (!label && !url) return;
+    if (!label) fail(422, 'Validation failed', { custom_links: `Custom link ${i + 1}: button text is required (or remove the link)` });
+    if (!url) fail(422, 'Validation failed', { custom_links: `Custom link ${i + 1} ("${label}"): the link address is required` });
+  });
+  if (Array.isArray(b.bank_accounts)) b.bank_accounts.forEach((a, i) => {
+    const any = ['name', 'title', 'account', 'iban', 'note'].some((k) => String(a?.[k] || '').trim());
+    if (!any) return;
+    if (!String(a?.name || '').trim()) fail(422, 'Validation failed', { bank_accounts: `Account ${i + 1}: the bank or wallet name is required` });
+    if (!String(a?.account || '').trim() && !String(a?.iban || '').trim()) fail(422, 'Validation failed', { bank_accounts: `Account ${i + 1}: add an account number or IBAN` });
+  });
+}
+
 r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
   const v = await ownVcard(req);
   const b = { ...req.body };
   org.stripCardLocks(req.user, b, req.files); // fields locked by the member's organisation stay as they are
+  for (const k of ['custom_links', 'bank_accounts']) if (typeof b[k] === 'string') { try { b[k] = JSON.parse(b[k]); } catch { /* validated later */ } }
+  requireComplete(b);
   if (org.isLocked(req.user, 'theme') && req.files) delete req.files.bg_image;
   for (const k of JSON_FIELDS) if (typeof b[k] === 'string') { try { b[k] = JSON.parse(b[k]); } catch { delete b[k]; } }
   validate({ ...v.toJSON(), ...b }, { name: 'required|max:120', url_alias: 'required|alias', first_name: 'max:100', last_name: 'max:100', occupation: 'max:150', company: 'max:150', job_title: 'max:150', email: 'email|max:191', alternative_email: 'email|max:191', phone: 'phone', alternative_phone: 'phone', location: 'max:300', location_url: 'url|max:1000', dob: 'date' });
@@ -333,7 +351,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
       banner: { enabled: toBool(bn.enabled) && !!str(bn.title, 80), title: str(bn.title, 80), text: str(bn.text, 300), button: str(bn.button, 30), url: link },
       terms_checkbox: toBool(x.terms_checkbox), share_sheet: x.share_sheet === undefined ? true : toBool(x.share_sheet),
       dob_icon: /^ri-[a-z0-9-]{2,40}$/.test(String(x.dob_icon || '')) ? x.dob_icon : '', store_id: storeId, whatsapp_text: str(x.whatsapp_text, 300).replace(/[\r\n]+/g, ' '),
-      ...cleanSocialPrefs(x),
+      ...cleanSocialPrefs(x), hide_email: toBool(x.hide_email),
       wifi: cleanWifi(x.wifi, features),
     };
   } else delete data.extras;
@@ -715,7 +733,7 @@ r.get('/payment/:gateway/success', wrap(async (req, res) => {
 
 r.get('/transactions', wrap(async (req, res) => {
   const p = paginate(req);
-  const { rows, count } = await M.Transaction.findAndCountAll({ where: { user_id: req.user.id }, include: [{ model: M.Subscription, include: [{ model: M.Plan, attributes: ['name'] }] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
+  const { rows, count } = await M.Transaction.findAndCountAll({ where: { user_id: req.user.id }, include: [{ model: M.Subscription, include: [{ model: M.Plan, attributes: ['name', 'currency_id'], include: [{ model: M.Currency, attributes: ['currency_icon', 'currency_code'] }] }] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
   res.json(paged(rows, count, p));
 }));
 

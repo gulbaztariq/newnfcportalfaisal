@@ -1,3 +1,4 @@
+import { formatDays } from '@/lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useTransform } from 'motion/react';
@@ -323,7 +324,7 @@ function Pricing({ plans, registerEnabled }) {
   return (
     <section className="cv-auto relative overflow-hidden bg-muted/40 py-28">
       <div className="mx-auto max-w-6xl px-6">
-        <SectionHead eyebrow="Pricing" title="Simple pricing that grows with you" text="Start free. Upgrade when you need more cards, templates and features." />
+        <SectionHead eyebrow="Pricing" title="Simple pricing that grows with you" text={plans.some((p) => Number(p.price) === 0) ? 'Start free. Upgrade when you need more cards, templates and features.' : 'Pick a plan, upgrade when you need more cards, templates and features.'} />
         {freqs.length > 1 && <div className="mb-12 flex justify-center"><Segmented id="price" value={freq} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : f[0].toUpperCase() + f.slice(1) }))} /></div>}
         <AnimatePresence mode="wait">
           <motion.div key={freq} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
@@ -334,7 +335,7 @@ function Pricing({ plans, registerEnabled }) {
                 <div key={p.id} className={cn('relative flex flex-col rounded-3xl border bg-card p-8 shadow-soft transition duration-500 hover:-translate-y-1 hover:shadow-lift', featured ? 'border-beam border-transparent shadow-glow' : 'border-border')}>
                   {featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-linear-to-r from-violet-600 to-fuchsia-600 px-3 py-1 text-xs font-semibold text-white shadow-lg">Most popular</span>}
                   <p className="font-display text-lg font-bold">{p.name}</p>
-                  <p className="mt-4 flex items-baseline gap-1"><span className="font-display text-5xl font-extrabold tracking-tight">{p.currency?.currency_icon || '$'}{Number(p.price).toLocaleString()}</span><span className="text-muted-foreground">{per[p.frequency]}</span></p>
+                  <p className="mt-4 flex items-baseline gap-1"><span className="font-display text-5xl font-extrabold tracking-tight">{p.currency?.currency_icon || '$'}{Number(p.price).toLocaleString()}</span><span className="text-muted-foreground">{p.custom_duration_days ? ` for ${formatDays(p.custom_duration_days)}` : per[p.frequency]}</span></p>
                   {p.trial_days > 0 ? <p className="mt-2 text-sm font-medium text-primary">{p.trial_days}-day free trial</p> : <p className="mt-2 text-sm text-muted-foreground">No credit card required</p>}
                   <ul className="mt-7 flex-1 space-y-3 text-sm">
                     <li className="flex gap-3"><Check className="size-5 shrink-0 text-success" /><span><b>{p.no_of_vcards}</b> digital card{p.no_of_vcards > 1 ? 's' : ''}</span></li>

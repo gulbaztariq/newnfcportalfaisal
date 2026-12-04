@@ -401,7 +401,7 @@ ${v.newsletter_popup ? `<div class="modal" id="nlm"><div class="sheet"><h4>${L.n
   $$('[data-enq]').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();if(!f)return;$('#enq-about').value=b.getAttribute('data-enq');var m=f.querySelector('textarea');if(!m.value)m.value=b.getAttribute('data-enq')+': ';f.scrollIntoView({behavior:'smooth',block:'center'});m.focus()})});
   if(f)f.addEventListener('submit',function(e){e.preventDefault();var m=$('#enq-msg'),b=f.querySelector('button');var fd=new FormData(f);
     if(!fd.get('name')||!fd.get('message')){m.textContent='Please fill in your name and message.';return}var ag=f.querySelector('[name=accept_terms]');if(ag&&!ag.checked){m.textContent='Please accept the terms first.';return}b.disabled=true;
-    post(API+'/enquiry',fd,true).then(function(x){m.textContent=x.j.message||'';if(x.ok)f.reset()}).catch(function(){m.textContent='Could not send, please try again.'}).finally(function(){b.disabled=false})});
+    post(API+'/enquiry',fd,true).then(function(x){var er=x.j&&x.j.errors?Object.keys(x.j.errors).map(function(k){return x.j.errors[k]})[0]:'';m.textContent=er||x.j.message||'';if(x.ok)f.reset()}).catch(function(){m.textContent='Could not send, please try again.'}).finally(function(){b.disabled=false})});
   /* ask details before saving contact */
   var askm=$('#askm');if(askm){var go=function(e){e.preventDefault();askm.classList.add('show')};var sv=$('#save');if(sv)sv.addEventListener('click',go);$$('[data-save]').forEach(function(a){a.addEventListener('click',go)});
     askm.addEventListener('click',function(e){if(e.target===askm)askm.classList.remove('show')});
