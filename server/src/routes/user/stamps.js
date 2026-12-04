@@ -18,7 +18,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -55,11 +55,13 @@ r.put('/stamps', wrap(async (req, res) => {
   if (b.pin !== undefined && b.pin !== '' && !stamps.validPin(b.pin)) errors.pin = 'The staff PIN must be 4 to 8 digits';
   if (!p && !stamps.validPin(b.pin)) errors.pin = 'Choose a staff PIN of 4 to 8 digits';
   const mode = b.id_mode === undefined || b.id_mode === '' ? (p?.id_mode || 'phone') : String(b.id_mode);
+  const design = b.design === undefined || b.design === '' ? (p?.design || 'classic') : String(b.design);
+  if (!stamps.DESIGNS[design]) errors.design = 'Choose one of the card designs';
   if (!['phone', 'cnic'].includes(mode)) errors.id_mode = 'Choose mobile number or CNIC';
   if (p && mode !== (p.id_mode || 'phone') && await M.StampCustomer.count({ where: { program_id: p.id } })) errors.id_mode = 'The way customers are identified cannot be changed once customers have joined. Remove them first.';
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
-    id_mode: mode,
+    id_mode: mode, design,
     name: String(b.name).trim(), reward: String(b.reward).trim(), stamps_required: need, max_per_visit: per, cooldown_minutes: cool,
     color: b.color || '#e11d48', message: b.message ? String(b.message).trim() : null, terms: b.terms ? String(b.terms).trim() : null,
   };

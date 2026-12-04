@@ -12,6 +12,16 @@ const M = () => require('../models');
 
 const STAFF_HOURS = 12;
 
+/** the ready-made card designs: the stamp icon, the reward icon and the suggested colour (the owner can still change the colour) */
+const DESIGNS = {
+  classic: { name: 'Classic', color: '#e11d48', icon: 'ri-check-line', gift: 'ri-gift-2-fill' },
+  cafe: { name: 'Café', color: '#8a5a3c', icon: 'ri-cup-fill', gift: 'ri-gift-2-fill' },
+  grill: { name: 'Grill', color: '#ea580c', icon: 'ri-fire-fill', gift: 'ri-restaurant-2-fill' },
+  sweet: { name: 'Sweet', color: '#db2777', icon: 'ri-heart-3-fill', gift: 'ri-cake-3-fill' },
+  fresh: { name: 'Fresh', color: '#16a34a', icon: 'ri-leaf-fill', gift: 'ri-gift-2-fill' },
+};
+const designOf = (p) => DESIGNS[p && p.design] ? p.design : 'classic';
+
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 async function uniqueSlug(name, exceptId) {
   const base = slugify(name) || 'rewards';
@@ -191,7 +201,7 @@ const cardView = (program, c) => ({
   name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
   rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps,
 });
-const programView = (p) => ({ id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {
@@ -202,4 +212,4 @@ async function liveProgram(slug) {
   return f.stamp_cards ? program : null;
 }
 
-module.exports = { checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
