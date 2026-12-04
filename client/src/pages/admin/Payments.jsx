@@ -53,7 +53,13 @@ export function Subscriptions() {
 /* ---------------------------------------------------------- cash payments */
 const txMoney = (t) => money(t.amount, t.subscription?.plan?.currency);
 /** opens the invoice of a subscription payment (made on first view) */
-const openInvoice = async (t) => { const r = await run(api.post(`/admin/transactions/${t.id}/invoice-link`)).catch(() => null); if (r?.data?.url) window.open(r.data.url, '_blank', 'noopener'); };
+const openInvoice = async (t) => {
+  const win = window.open('', '_blank'); // opened first, in the click, so the browser does not block it as a pop-up
+  try {
+    const { data } = await api.post(`/admin/transactions/${t.id}/invoice-link`);
+    if (win && data?.url) { win.opener = null; win.location.href = data.url; } else if (data?.url) window.location.href = data.url;
+  } catch (e) { win?.close(); toast.error(e.message || 'Could not open the invoice'); }
+};
 function TransactionView({ t, onClose }) {
   return (
     <Dialog open={!!t} onOpenChange={(o) => !o && onClose()} icon={Receipt} title={t ? `Transaction #${String(t.id).padStart(6, '0')}` : ''} description={t && label(t.purpose)}

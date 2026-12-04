@@ -35,10 +35,19 @@ async function full(userId) {
   const row = await M.UserSetting.findOne({ where: { user_id: userId } });
   return { ...(row?.data || {}), ...open(row?.secrets) };
 }
+async function platformCurrency() {
+  const settings = require('./settings');
+  const id = await settings.get('default_currency_id');
+  const cur = id ? await M.Currency.findByPk(id) : await M.Currency.findOne({ order: [['id', 'ASC']] });
+  return (cur && cur.currency_code) || String(await settings.get('shop_currency_code') || 'PKR') || 'PKR';
+}
 /** safe for the owner's browser: secrets become true/false */
 async function view(userId) {
   const all = await full(userId);
   const out = {}; for (const k of PLAIN) out[k] = all[k] ?? '';
+  // no choice made yet: follow the platform's own currency (PKR here), never a hard-coded USD
+  out.platform_currency = await platformCurrency();
+  if (!out.currency_code) out.currency_code = out.platform_currency;
   for (const k of SECRET) out[`has_${k}`] = !!all[k];
   out.methods = methodsOf(all);
   return out;

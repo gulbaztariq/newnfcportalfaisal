@@ -231,7 +231,7 @@ export function Ledger() {
       </PageHeader>
       {loading && !data ? <TileSkeleton n={4} /> : (
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <FadeIn><Tile label="Money in" value={pkr(tIn)} tone="in" sub={`${counted.filter((r) => r.kind === 'income').length} entries`} hint="Income rows, excluding COD settlements (the order is already counted as income)." /></FadeIn>
+        <FadeIn><Tile label="Money in" value={pkr(tIn)} tone="in" sub={`${counted.filter((r) => r.kind === 'income').length} entries`} hint="Income you recorded in this ledger. Revenue from orders and subscriptions is not added here: see Profit analytics and Sales for that." /></FadeIn>
         <FadeIn delay={0.05}><Tile label="Money out" value={pkr(tOut)} tone="out" sub="Expenses, courier, vendor payments, stock" /></FadeIn>
         <FadeIn delay={0.1}><Tile label="Net cash flow" value={pkr(tIn - tOut)} tone={tIn - tOut < 0 ? 'out' : 'in'} sub="Money in - money out" /></FadeIn>
         <FadeIn delay={0.15}><Tile label="Vendor bills" value={pkr(tBills)} tone="warn" sub="Payables raised (not cash)" hint="Bills are what vendors charged you; the matching vendor payments are the cash out." /></FadeIn>

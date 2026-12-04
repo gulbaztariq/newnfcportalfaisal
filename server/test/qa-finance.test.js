@@ -57,7 +57,7 @@ test('M20/M34/L15: coupons need a future expiry, language codes are letters only
   const old = await a.post('/api/admin/coupon-codes', { coupon_name: 'OLD1', type: 'fixed', discount: 5, expire_at: '2020-01-01', status: true }); assert.equal(old.status, 422); assert.match(old.body.errors.expire_at, /today or later/);
   assert.equal((await a.post('/api/admin/coupon-codes', { coupon_name: 'OLD2', type: 'fixed', discount: 5, expire_at: '2020-01-01', status: false })).status, 201, 'an ended coupon can exist if it is switched off');
   assert.equal((await a.post('/api/admin/coupon-codes', { coupon_name: 'NEW1', type: 'fixed', discount: 5, expire_at: '2099-01-01', status: true })).status, 201);
-  const bad = await a.post('/api/admin/languages', { name: 'Odd', iso_code: '!@#$%' }); assert.equal(bad.status, 422); assert.match(bad.body.errors.iso_code, /2 or 3 letters/);
+  const bad = await a.post('/api/admin/languages', { name: 'Odd', iso_code: '!@#$%' }); assert.equal(bad.status, 422); assert.match(bad.body.errors.iso_code, /2 letters/);
   assert.equal((await a.post('/api/admin/languages', { name: 'Portuguese BR', iso_code: 'PT-BR' })).status, 201); assert.equal((await M.Language.findOne({ where: { name: 'Portuguese BR' } })).iso_code, 'pt-br');
   const t1 = await M.Template.create({ name: 'Spotlight QA', slug: uniq('t'), status: true }); const t2 = await M.Template.create({ name: 'Other QA', slug: uniq('t'), status: true });
   const dup = await a.patch(`/api/admin/templates/${t2.id}`, { name: 'spotlight qa' }); assert.equal(dup.status, 422); assert.match(dup.body.errors.name, /already has this name/);

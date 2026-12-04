@@ -60,6 +60,15 @@ r.get('/dashboard', wrap(async (req, res) => {
   });
 }));
 
+/** the manual-payment instructions, with the company bank / wallet details (Settings > Invoices) added when the instructions do not already carry them */
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function manualGuide(s) {
+  const guide = s.manual_payment_guide || '';
+  const bank = String(s.invoice_bank_details || '').trim();
+  if (!bank || guide.includes(esc(bank.split('\n')[0].trim()))) return guide;
+  return `${guide}<p><strong>Pay to</strong><br>${bank.split('\n').map((l) => esc(l.trim())).filter(Boolean).join('<br>')}</p>`;
+}
+
 /* ================================================================= vcards */
 r.get('/vcards', wrap(async (req, res) => {
   const rows = await M.Vcard.findAll({ where: { user_id: req.user.id }, order: [['id', 'DESC']], include: [{ model: M.Template, attributes: ['id', 'name'] }] });
@@ -692,7 +701,7 @@ r.get('/plans', wrap(async (req, res) => {
   const plans = await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] });
   const s = await settings.publicSettings();
   const gateways = [...payments.NAMES, 'manual_payment'].filter((g) => s[`${g}_enable`] === '1').map((g) => g.replace('_payment', ''));
-  res.json({ data: plans, current: await links.userPlan(req.user.id), current_loyalty: await subs.loyalty(req.user.id), gateways, manual_payment_guide: s.manual_payment_guide, features: M.PLAN_FEATURES });
+  res.json({ data: plans, current: await links.userPlan(req.user.id), current_loyalty: await subs.loyalty(req.user.id), gateways, manual_payment_guide: manualGuide({ ...s, invoice_bank_details: (await settings.all()).invoice_bank_details }), features: M.PLAN_FEATURES });
 }));
 
 r.post('/coupon/check', wrap(async (req, res) => {
