@@ -330,7 +330,49 @@ module.exports = function defineBusiness(sequelize, json, M) {
   ContactTagMessage.belongsTo(ContactTag, { foreignKey: 'contact_tag_id' });
   ContactTag.belongsTo(NfcOrder, { as: 'order', foreignKey: 'nfc_order_id', constraints: false });
 
+  /* ------------------------------------------------ stamp cards (loyalty for restaurants and shops) */
+  const StampProgram = sequelize.define('stamp_program', {
+    user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one programme per account
+    name: { type: T.STRING(120), allowNull: false },
+    slug: { type: T.STRING(60), allowNull: false, unique: true }, // public: /stamps/{slug}
+    reward: { type: T.STRING(160), allowNull: false, defaultValue: 'A free reward' },
+    stamps_required: { type: T.INTEGER, defaultValue: 8 },
+    max_per_visit: { type: T.INTEGER, defaultValue: 1 }, // stamps staff can give in one go
+    cooldown_minutes: { type: T.INTEGER, defaultValue: 30 }, // one stamp round per customer per this time (0 = no limit)
+    color: { type: T.STRING(9), defaultValue: '#e11d48' },
+    logo: T.STRING(255),
+    message: T.STRING(300), // short line shown on the card
+    terms: T.STRING(500),
+    pin_hash: T.STRING(100), // staff PIN, stored as a salted hash
+    status: { type: T.BOOLEAN, defaultValue: true },
+  });
+  const StampCustomer = sequelize.define('stamp_customer', {
+    program_id: { type: T.INTEGER, allowNull: false },
+    phone: { type: T.STRING(20), allowNull: false }, // digits with country code
+    name: T.STRING(100),
+    token: { type: T.STRING(40), allowNull: false }, // secret of the customer's own card link
+    stamps: { type: T.INTEGER, defaultValue: 0 }, // current, toward the next reward
+    total_stamps: { type: T.INTEGER, defaultValue: 0 },
+    rewards_earned: { type: T.INTEGER, defaultValue: 0 },
+    rewards_redeemed: { type: T.INTEGER, defaultValue: 0 },
+    last_stamp_at: T.DATE,
+  }, { indexes: [{ unique: true, fields: ['program_id', 'phone'] }, { fields: ['token'] }] });
+  const StampEvent = sequelize.define('stamp_event', {
+    program_id: { type: T.INTEGER, allowNull: false },
+    customer_id: { type: T.INTEGER, allowNull: false },
+    type: { type: T.STRING(10), allowNull: false }, // stamp | redeem | adjust | join
+    qty: { type: T.INTEGER, defaultValue: 0 },
+    by: { type: T.STRING(10), defaultValue: 'staff' }, // staff | owner | system
+    note: T.STRING(200),
+  });
+  StampProgram.hasMany(StampCustomer, { as: 'customers', foreignKey: 'program_id', onDelete: 'CASCADE' });
+  StampCustomer.belongsTo(StampProgram, { as: 'program', foreignKey: 'program_id' });
+  StampCustomer.hasMany(StampEvent, { as: 'events', foreignKey: 'customer_id', onDelete: 'CASCADE' });
+  StampEvent.belongsTo(StampCustomer, { as: 'customer', foreignKey: 'customer_id' });
+  StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
+
   return {
+    StampProgram, StampCustomer, StampEvent,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,

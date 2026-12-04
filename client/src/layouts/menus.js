@@ -2,7 +2,7 @@ import {
   LayoutDashboard, ShieldCheck, Users, LayoutTemplate, IdCard, Nfc, Package, Receipt, Banknote, ArrowLeftRight, TicketPercent,
   Network, Coins, Globe2, Languages, Mail, Newspaper, Settings, MessageSquareText, UserCircle, Wallet, Store, Link2, CalendarClock, MailCheck, MonitorPlay, Building2,
   ShoppingBag, FileText, TrendingUp, BookOpen, Boxes, Truck, Megaphone, History, QrCode, Landmark,
-  UserRound, BarChart3, Zap, Tags,
+  UserRound, BarChart3, Zap, Tags, Stamp,
 } from 'lucide-react';
 import { MODULES } from '@/lib/modules';
 import { can } from '@/lib/perms';
@@ -102,6 +102,7 @@ export const userMenu = (user, features) => hideByPlan(filterMenu([
       { label: 'My links & cards', icon: Link2, to: '/user/links', perm: 'vcards' },
       { label: 'Profiles', icon: IdCard, to: '/user/profiles', perm: 'vcards' },
       { label: 'Dynamic links & QR', icon: QrCode, to: '/user/short-links', perm: 'shortlinks' },
+      { label: 'Stamp cards', icon: Stamp, to: '/user/stamps', perm: 'vcards' },
       { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
       { label: 'Email signature', icon: Mail, to: '/user/signatures', perm: 'vcards' },
       { label: 'Virtual Background', icon: MonitorPlay, to: '/user/virtual-background', perm: 'vcards' },
@@ -136,7 +137,7 @@ export const userMenu = (user, features) => hideByPlan(filterMenu([
 ], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`)), features);
 
 /** menu entries whose feature is not in the owner's plans are hidden (the server refuses them as well) */
-const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
+const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/stamps': 'stamp_cards', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
 function hideByPlan(groups, features) {
   if (!features) return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !PLAN_FEATURE[i.to] || features[PLAN_FEATURE[i.to]]) })).filter((g) => g.items.length);
