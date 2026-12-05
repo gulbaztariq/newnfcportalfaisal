@@ -43,6 +43,8 @@ async function safeSync(log = () => {}) {
   if (await dropOldStampUnique(log)) added.push('stamp_programs: one-campaign limit removed');
   const tpl = await syncTemplates(log);
   if (tpl) added.push(`${tpl} new template(s)`);
+  const moved = await alignSubscriptionKinds();
+  if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
   return added;
 }
 
@@ -89,4 +91,18 @@ async function syncTemplates(log = () => {}) {
   return fresh.length;
 }
 
-module.exports = { safeSync, syncTemplates };
+/** a subscription keeps a copy of its plan's kind; when a plan was switched to Loyalty, subscriptions made earlier still sit in the card-plan slot */
+async function alignSubscriptionKinds() {
+  const { Subscription, Plan } = require('../models');
+  let n = 0;
+  for (const kind of ['loyalty', 'cards']) {
+    const ids = (await Plan.findAll({ where: { kind }, attributes: ['id'] })).map((p) => p.id);
+    if (!ids.length) continue;
+    const { Op } = require('sequelize');
+    const [c] = await Subscription.update({ kind }, { where: { plan_id: ids, kind: { [Op.ne]: kind } } });
+    n += c || 0;
+  }
+  return n;
+}
+
+module.exports = { safeSync, syncTemplates, alignSubscriptionKinds };
