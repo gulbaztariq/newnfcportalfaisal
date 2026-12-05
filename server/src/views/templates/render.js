@@ -142,7 +142,7 @@ ${v.pwa_enable ? `<link rel="manifest" href="/${esc(v.url_alias)}/manifest.webma
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${th.fonts.map((f) => `family=${f}`).join('&')}&display=swap">
 <link rel="preload" href="/vendor/remixicon/remixicon.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/vendor/remixicon/remixicon.css">
-<style>:root{${th.vars}}${cssFor(th.layout)}.addbar,.save,.sticky a,.main{max-width:100%;overflow-wrap:anywhere;word-break:break-word}.addbar,.save{white-space:normal;text-align:center}html{overflow-x:clip}</style>
+<style>:root{${th.vars}}${cssFor(th.layout)}.addbar,.save,.sticky a,.main{max-width:100%;overflow-wrap:anywhere;word-break:break-word}.addbar,.save{white-space:normal;text-align:center}html{overflow-x:clip;padding-bottom:84px}</style>
 ${v.custom_css ? `<style>${String(v.custom_css).replace(/<\/?style[^>]*>/gi, '').replace(/<\//g, '<\\/')}</style>` : ''}
 ${v.google_analytics ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(v.google_analytics)}"></script><script nonce="${nonce}">window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config',${js(v.google_analytics)});</script>` : ''}`;
 }
