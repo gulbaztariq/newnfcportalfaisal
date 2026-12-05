@@ -62,6 +62,13 @@ r.put('/reviews', wrap(async (req, res) => {
   res.json({ message: 'Your review page is ready', page: shape(created) });
 }));
 
+/** remove the review page with its ratings and private notes */
+r.delete('/reviews', wrap(async (req, res) => {
+  const p = await pageOf(req); if (!p) fail(404, 'You have no review page');
+  await M.ReviewFeedback.destroy({ where: { page_id: p.id } }); await M.ReviewRating.destroy({ where: { page_id: p.id } }); await p.destroy();
+  res.json({ message: 'Review page deleted' });
+}));
+
 r.get('/reviews/messages', wrap(async (req, res) => {
   const p = await pageOf(req); if (!p) fail(404, 'Set up your review page first');
   const pg = paginate(req);
