@@ -180,6 +180,9 @@ export default function App() {
                 <Route path="orders/:id" element={<BZ.OrderDetail />} />
                 <Route path="order-sources" element={<BZ.OrderSources />} />
                 <Route path="product-categories" element={<BZ.ProductCategories />} />
+                <Route path="categories" element={<Navigate to="/admin/product-categories" replace />} />
+                <Route path="ledger" element={<Navigate to="/admin/finance/ledger" replace />} />
+                <Route path="cms/front-settings" element={<Navigate to="/admin/cms/settings" replace />} />
                 <Route path="whatsapp-leads" element={<BZ.WhatsappLeads />} />
                 <Route path="contact-tags" element={<Navigate to="/admin/orders?view=tags" replace />} />
                 <Route path="guest-customers" element={<Navigate to="/admin/orders?view=guests" replace />} />
