@@ -44,7 +44,7 @@ export default function Users({ role = 'user' }) {
   const [roles, setRoles] = useState(null);
   const [tab, setTab] = useState('staff');
   const loadRoles = () => api.get('/admin/admins/roles').then(({ data }) => setRoles(data.data)).catch(() => setRoles([]));
-  useEffect(() => { if (isAdmin) loadRoles(); }, [isAdmin]); // eslint-disable-line
+  useEffect(() => { if (isAdmin) loadRoles(); }, [isAdmin, tab]); // eslint-disable-line -- the counts follow staff added or removed on the other tab
   const navigate = useNavigate();
   const list = useList(endpoint);
   const [open, setOpen] = useState(false);

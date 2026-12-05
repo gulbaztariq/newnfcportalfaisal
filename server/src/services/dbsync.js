@@ -73,6 +73,13 @@ async function syncTemplates(log = () => {}) {
     if (!row.defaults || !Object.keys(row.defaults).length) await row.update({ defaults: t.defaults });
     if (created) { fresh.push(row); log(`+ template ${t.slug} ${t.name}`); }
   }
+  // two templates sharing one name (an older catalogue name) are told apart again by taking the catalogue name
+  const rows = await Template.findAll({ attributes: ['id', 'slug', 'name'] });
+  const count = {}; rows.forEach((r) => { count[r.name] = (count[r.name] || 0) + 1; });
+  for (const r of rows) {
+    const cat = TEMPLATES.find((t) => t.slug === r.slug);
+    if (cat && count[r.name] > 1 && cat.name !== r.name) { await r.update({ name: cat.name }); log(`~ template ${r.slug} renamed to ${cat.name}`); }
+  }
   // new signature designs are offered on every plan that already includes the premium designs (vcard93 marks those)
   const sig = fresh.filter((r) => /^Signature:/.test(r.profession || ''));
   if (sig.length) {

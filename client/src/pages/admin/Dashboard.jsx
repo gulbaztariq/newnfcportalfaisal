@@ -86,7 +86,7 @@ export default function Dashboard() {
         <Reveal delay={0.1}>
           <Card className="h-full">
             <CardHeader icon={Package} title="Plans by users" description="Active subscriptions per plan" />
-            <CardBody>{d.plans.some((p) => p.total) ? <><Donut data={d.plans.map((p) => ({ name: p.name, value: p.total }))} center="subscribers" /><ul className="mt-3 space-y-1 text-sm">{d.plans.filter((p) => p.total).map((p) => <li key={p.name} className="flex justify-between gap-3"><span className="truncate text-muted-foreground">{p.name}</span><b className="tabular-nums">{p.total}</b></li>)}</ul></> : <EmptyState icon={Package} title="No subscriptions yet" />}</CardBody>
+            <CardBody>{d.plans.some((p) => p.total) ? <><Donut data={d.plans.map((p) => ({ name: p.name, value: p.total }))} center="subscribers" /><ul className="mt-3 space-y-1 text-sm">{d.plans.map((p) => <li key={p.name} className="flex justify-between gap-3"><span className="truncate text-muted-foreground">{p.name}</span><b className="tabular-nums">{p.total}</b></li>)}</ul></> : <EmptyState icon={Package} title="No subscriptions yet" />}</CardBody>
           </Card>
         </Reveal>
       </div>
