@@ -430,6 +430,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     headline: T.STRING(160),
     thank_you: T.STRING(300),
     color: { type: T.STRING(9), defaultValue: '#f59e0b' },
+    look: T.STRING(30), // a premium restaurant look (services/looks.js); empty = the plain page in the chosen colour
     private_enabled: { type: T.BOOLEAN, defaultValue: true }, // low ratings may also leave a private note (Google is still offered to everyone)
     status: { type: T.BOOLEAN, defaultValue: true },
   });
