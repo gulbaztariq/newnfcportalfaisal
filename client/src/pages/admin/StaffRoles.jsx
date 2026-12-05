@@ -49,7 +49,7 @@ export default function StaffRoles({ roles, modules, reload }) {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} size="lg" icon={ShieldCheck} title={editing?.id ? `Edit role: ${editing.name}` : 'New role'} description={editing?.users_count ? `${editing.users_count} staff member(s) have this role. Their access changes as soon as you save.` : undefined}
         footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={save} loading={saving}>{editing?.id ? 'Save role' : 'Create role'}</Button></>}>
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2" noValidate>
-          <Field label="Role name" required error={form.errors.name}><Input {...form.input('name')} maxLength={60} placeholder="e.g. Order desk, Accountant, Support" /></Field>
+          <Field label="Role name" required error={form.errors.name} hint={`${String(form.values.name || '').length} / 60 characters`}><Input {...form.input('name')} maxLength={60} placeholder="e.g. Order desk, Accountant, Support" /></Field>
           <Field label="Description" error={form.errors.description}><Input {...form.input('description')} maxLength={255} placeholder="What this role is for" /></Field>
           <div className="sm:col-span-2">
             <PermissionMatrix modules={modules} value={form.values.permissions} onChange={(p) => { form.set('permissions', p); }} />

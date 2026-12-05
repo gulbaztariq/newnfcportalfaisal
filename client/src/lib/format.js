@@ -3,7 +3,11 @@ export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString(undefined, { d
 /** the symbol used when an amount has no currency of its own: the shop currency from Settings */
 let defaultIcon = 'Rs';
 export const setDefaultCurrencyIcon = (icon) => { if (icon) defaultIcon = icon; };
-export const money = (amount, currency) => { const i = currency?.currency_icon || defaultIcon; return `${i}${/[A-Za-z]$/.test(i) ? ' ' : ''}${Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+/** one format for every amount: "Rs 1,500" (the rupee sign becomes Rs), "$1,500.50"; decimals only when the amount has them */
+export const money = (amount, currency) => {
+  let i = currency?.currency_icon || defaultIcon; if (i === '\u20a8') i = 'Rs';
+  return `${i}${/[A-Za-z]$/.test(i) ? ' ' : ''}${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+};
 // a missing last name stored as '-' or '.' must not show as a dangling dash
 const namePart = (v) => (/^[\s\-.–—]*$/.test(String(v || '')) ? '' : String(v).trim());
 export const fullName = (u) => (u ? `${namePart(u.first_name)} ${namePart(u.last_name)}`.trim() || u.email?.split('@')[0] || '-' : '-');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -29,17 +29,21 @@ export function PageHeader({ title, description, children, eyebrow }) {
 export function useList(url, initial = {}) {
   const [params, setParams] = useState({ page: 1, search: '', ...initial });
   const [state, setState] = useState({ rows: [], meta: null, loading: true });
+  const seq = useRef(0); const lastUrl = useRef(url);
   const load = useCallback(async () => {
-    setState((s) => ({ ...s, loading: true }));
+    const mine = ++seq.current; // only the newest request may fill the table: an older, slower answer must not overwrite it
+    // another list (a different page of the panel): drop the previous rows at once instead of showing them under the new title
+    if (lastUrl.current !== url) { lastUrl.current = url; setState({ rows: [], meta: null, loading: true }); } else setState((s) => ({ ...s, loading: true }));
     try {
       const clean = { ...params };
       // search text goes to the server as plain words: quotes, semicolons, comment marks and angle brackets only trigger the web server's firewall
       if (typeof clean.search === 'string') clean.search = clean.search.replace(/['";`\\<>]|--|\/\*|\*\//g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
       const { data } = await api.get(url, { params: clean });
+      if (mine !== seq.current) return;
       // the last row of the last page was deleted: step back to the last page that still has rows
       if (!data.data.length && data.meta?.last_page && params.page > data.meta.last_page && data.meta.last_page >= 1) { setParams((x) => ({ ...x, page: data.meta.last_page })); return; }
       setState({ rows: data.data, meta: data.meta, loading: false, extra: data });
-    } catch (e) { toast.error(e.message); setState((s) => ({ ...s, loading: false })); }
+    } catch (e) { if (mine !== seq.current) return; toast.error(e.message); setState((s) => ({ ...s, loading: false })); }
   }, [url, JSON.stringify(params)]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);
   return { ...state, params, set: (p) => setParams((x) => ({ ...x, page: 1, ...p })), setPage: (page) => setParams((x) => ({ ...x, page })), reload: load };

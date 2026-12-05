@@ -263,6 +263,7 @@ export default function App() {
                 <Route path="orders/:id" element={<UB.OrderDetail />} />
                 <Route path="short-links" element={<UB.ShortLinks />} />
                 <Route path="stamps" element={<UserStamps />} />
+                <Route path="stamp-cards" element={<Navigate to="/user/stamps" replace />} />
                 <Route path="reviews" element={<UserReviews />} />
                 <Route path="invoices" element={<UB.Invoices />} />
                 <Route path="plans" element={<U.Plans />} />

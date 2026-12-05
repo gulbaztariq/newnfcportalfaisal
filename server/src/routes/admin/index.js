@@ -39,8 +39,7 @@ r.get('/dashboard', wrap(async (_req, res) => {
   ]);
 
   const plans = await M.Plan.findAll({ attributes: ['id', 'name'] });
-  const planCounts = await M.Subscription.findAll({ attributes: ['plan_id', [fn('COUNT', col('id')), 'total']], where: { status: 'active' }, group: ['plan_id'], raw: true });
-  const byPlan = Object.fromEntries(planCounts.map((p) => [p.plan_id, Number(p.total)]));
+  const byPlan = await require('../../services/subscription').holderCounts();
 
   // income of the last 12 months
   const since = dayjs().subtract(11, 'month').startOf('month').toDate();
@@ -194,8 +193,7 @@ const planBody = (b) => {
 const planRules = { name: 'required|max:100', kind: 'in:cards,loyalty', max_customers: 'integer|minv:0', max_campaigns: 'integer|minv:0', max_branches: 'integer|minv:0', max_staff: 'integer|minv:0', currency_id: 'required', price: 'required|numeric|minv:0', frequency: 'required|in:monthly,yearly,unlimited', no_of_vcards: 'integer|minv:0', trial_days: 'integer|minv:0', storage_limit: 'numeric|minv:0' };
 r.get('/plans', wrap(async (_req, res) => {
   const rows = await M.Plan.findAll({ include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
-  const active = await M.Subscription.findAll({ attributes: ['plan_id', [fn('COUNT', col('id')), 'total']], where: { status: 'active' }, group: ['plan_id'], raw: true });
-  const byPlan = Object.fromEntries(active.map((a) => [a.plan_id, Number(a.total)]));
+  const byPlan = await require('../../services/subscription').holderCounts();
   res.json({ data: rows.map((p) => ({ ...p.toJSON(), subscribers: byPlan[p.id] || 0 })), features: M.PLAN_FEATURES });
 }));
 r.get('/plans/:id', wrap(async (req, res) => {
@@ -268,7 +266,7 @@ r.get('/subscriptions', wrap(async (req, res) => {
   const userWhere = q ? { [Op.or]: ['first_name', 'last_name', 'email'].map((f) => ({ [f]: { [Op.like]: `%${q}%` } })) } : undefined;
   const { rows, count } = await M.Subscription.findAndCountAll({
     where, order: [['id', 'DESC']], limit: p.limit, offset: p.offset,
-    include: [{ model: M.User, where: userWhere, attributes: ['id', 'first_name', 'last_name', 'email', 'avatar'] }, { model: M.Plan, attributes: ['id', 'name', 'price'], include: [M.Currency] }],
+    include: [{ model: M.User, where: userWhere, required: true, attributes: ['id', 'first_name', 'last_name', 'email', 'avatar'] }, { model: M.Plan, attributes: ['id', 'name', 'price'], include: [M.Currency] }],
   });
   res.json(paged(rows, count, p));
 }));

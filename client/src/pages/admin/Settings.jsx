@@ -22,7 +22,7 @@ function useSettings() {
   const save = async (keys) => {
     setSaving(true);
     const payload = Object.fromEntries(keys.filter((k) => !(['app_logo', 'dashboard_logo', 'favicon', 'home_image', 'invoice_logo'].includes(k) && !(s[k] instanceof File))).map((k) => [k, s[k]]));
-    try { const data = await run(api.put('/admin/settings', toFormData(payload))); setS(data.data); } catch (e) { setErrors(e.errors || {}); } finally { setSaving(false); }
+    try { const data = await run(api.put('/admin/settings', toFormData(payload))); setS(data.data); } catch (e) { setErrors(e.errors || {}); const bad = Object.keys(e.errors || {})[0]; if (bad) setTimeout(() => { const el = document.getElementById(`s-${bad}`); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus({ preventScroll: true }); }, 50); } finally { setSaving(false); }
   };
   const input = (k) => ({ id: `s-${k}`, value: s?.[k] ?? '', onChange: (e) => set(k, e.target.value), 'aria-invalid': !!errors[k] || undefined });
   const flag = (k) => ({ id: `t-${k}`, checked: s?.[k] === '1', onChange: (v) => set(k, v ? '1' : '0') });
@@ -44,7 +44,7 @@ const TABS = [
 
 function SaveBar({ onSave, saving }) {
   return (
-    <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass sticky bottom-4 z-10 mt-10 mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border p-3 pl-5 shadow-lift">
+    <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass sticky bottom-4 z-10 mt-24 mb-8 flex items-center justify-between gap-3 rounded-2xl border border-border p-3 pl-5 shadow-lift">
       <p className="text-sm text-muted-foreground">Changes apply immediately after saving.</p>
       <Button onClick={onSave} loading={saving}><Save />Save changes</Button>
     </motion.div>
@@ -514,7 +514,7 @@ function CourierSettings({ st }) {
         <CardBody className="space-y-4">
           <SwitchRow title="Enable Leopards" description="Book packets and see live status from the order page" {...st.flag('leopards_enable')} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="API key"><Input {...st.input('leopards_api_key')} autoComplete="off" /></Field>
+            <Field label="API key" error={st.errors.leopards_api_key}><Input {...st.input('leopards_api_key')} autoComplete="off" /></Field>
             <Field label="API password"><Input {...st.input('leopards_api_password')} type="password" autoComplete="new-password" /></Field>
             <Field label="Environment"><Select value={st.s.leopards_mode} onChange={(v) => st.set('leopards_mode', v)} options={[{ value: 'production', label: 'Production' }, { value: 'staging', label: 'Staging (testing)' }]} /></Field>
             <Field label="Custom API base URL" hint="Only if Leopards gave you a different URL"><Input {...st.input('leopards_base_url')} placeholder="https://merchantapi.leopardscourier.com/api/" /></Field>
@@ -525,7 +525,7 @@ function CourierSettings({ st }) {
       <Card>
         <CardHeader title="Shipper (your business)" description="Use 'self' to take the details saved in your Leopards account" />
         <CardBody className="grid gap-4 sm:grid-cols-2">
-          <Field label="Origin city ID" hint="'self' or a city ID from the list"><Input {...st.input('leopards_origin_city')} /></Field>
+          <Field label="Origin city ID" hint="'self' or a city ID from the list" error={st.errors.leopards_origin_city}><Input {...st.input('leopards_origin_city')} /></Field>
           <Field label="Shipper ID" hint="Optional"><Input {...st.input('leopards_shipper_id')} /></Field>
           <Field label="Name"><Input {...st.input('leopards_shipper_name')} /></Field>
           <Field label="Phone"><Input {...st.input('leopards_shipper_phone')} /></Field>

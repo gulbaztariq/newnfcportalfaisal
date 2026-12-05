@@ -141,7 +141,9 @@ module.exports = function usersRouter(role) {
     const orgIds = [...new Set(rows.map((u) => u.organisation_id).filter(Boolean))];
     const orgNames = orgIds.length ? Object.fromEntries((await Organisation.findAll({ where: { owner_id: orgIds }, attributes: ['owner_id', 'name'] })).map((o) => [o.owner_id, o.name])) : {};
     // an owner whose cards run on activated link plans has no subscription of their own: show the plan their link gives them
-    const noOwn = role === 'user' ? rows.filter((u) => !u.subscriptions?.[0]).map((u) => u.id) : [];
+    const cardSub = (u) => (u.subscriptions || []).find((x) => x.kind !== 'loyalty');
+    const loySub = (u) => (u.subscriptions || []).find((x) => x.kind === 'loyalty');
+    const noOwn = role === 'user' ? rows.filter((u) => !cardSub(u)).map((u) => u.id) : [];
     const viaLink = {};
     if (noOwn.length) {
       const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
@@ -152,7 +154,7 @@ module.exports = function usersRouter(role) {
     const roleIds = role === 'admin' ? [...new Set(rows.map((u) => u.staff_role_id).filter(Boolean))] : [];
     const roleNames = roleIds.length ? Object.fromEntries((await StaffRole.findAll({ where: { id: roleIds }, attributes: ['id', 'name'] })).map((x) => [x.id, x.name])) : {};
     res.json(paged(rows.map((u) => ({
-      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: u.subscriptions?.[0]?.plan || viaLink[u.id] || null, plan_via_link: !u.subscriptions?.[0] && !!viaLink[u.id] }),
+      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: cardSub(u)?.plan || viaLink[u.id] || null, plan_via_link: !cardSub(u) && !!viaLink[u.id], loyalty_plan: loySub(u)?.plan || null }),
       members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined, seats: u.is_organisation ? planLimits[u.id] : undefined,
       organisation_name: u.organisation_id ? orgNames[u.organisation_id] || null : undefined,
     })), count, p));

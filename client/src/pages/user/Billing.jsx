@@ -104,7 +104,8 @@ export function UserPlans() {
                 {loyalty ? (
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" />{Number(p.max_customers) > 0 ? <><b>{Number(p.max_customers).toLocaleString()}</b> customers can register</> : <b>Unlimited customers</b>}</li>
-                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Digital stamp card on the customer's phone</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Stamp cards (loyalty): a digital card on the customer's phone</li>
+                  <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Customers earn a stamp on each qualifying purchase and claim your reward when the card is full. You choose the stamps needed (2 to 30) and the rules</li>
                   {Number(p.max_campaigns) > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{Number(p.max_campaigns)}</b> {Number(p.max_campaigns) === 1 ? 'campaign' : 'campaigns'} at once</li>}
                   {Number(p.max_branches) > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Up to <b>{Number(p.max_branches)}</b> {Number(p.max_branches) === 1 ? 'branch' : 'branches'} per campaign</li>}
                   <li className="flex gap-2.5"><Check className="size-4.5 text-success" />Staff counter page with PIN{Number(p.max_staff) > 0 && <> for up to <b>{Number(p.max_staff)}</b> staff</>}</li>
