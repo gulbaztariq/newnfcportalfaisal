@@ -23,6 +23,12 @@ function PageForm({ page, onSaved }) {
   const [saving, setSaving] = useState(false);
   const v = form.values;
   const looks = useLooks(); const lk = looks.find((l) => l.key === v.look);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    if (!(await confirm({ title: 'Delete your review page?', description: 'The page, its QR link, every rating and every private message are removed for good. Printed QR codes and NFC cards pointing to it will stop working. This cannot be undone.', confirmText: 'Delete review page' }))) return;
+    setRemoving(true);
+    try { await run(api.del('/user/reviews')); onSaved({}); } catch { /* shown by run */ } finally { setRemoving(false); }
+  };
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', google_url: 'required', headline: 'max:160', thank_you: 'max:300' }, { name: 'Business name', google_url: 'Google review link' })) return;
     setSaving(true);
@@ -58,6 +64,15 @@ function PageForm({ page, onSaved }) {
             <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">Google's rules ask businesses not to hold back or hide reviews, and not to give rewards for them. This page asks every customer for a review and gives no reward.</p>
           </CardBody>
         </Card>
+        {page && (
+          <Card>
+            <CardHeader icon={Trash2} title="Delete review page" description="Remove the page and everything collected on it" />
+            <CardBody className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-xl text-sm text-muted-foreground">Ratings, private messages and the QR link are deleted. If you only want a break, turn off “Page is live” above instead.</p>
+              <Button variant="danger-soft" onClick={remove} loading={removing}><Trash2 />Delete review page</Button>
+            </CardBody>
+          </Card>
+        )}
         <div className="flex justify-end"><Button onClick={save} loading={saving}>{page ? 'Save changes' : 'Create my review page'}</Button></div>
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
