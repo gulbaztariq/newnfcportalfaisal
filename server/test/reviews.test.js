@@ -75,3 +75,12 @@ test('15 premium restaurant looks: valid stamp themes, listed for owners, and th
   r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: '' }); assert.equal(r.body.page.look, null);
   assert.ok(!(await anon.get(`/review/${slug}`)).text.includes('#000000!important'));
 });
+
+test('the owner can delete the review page with its ratings and notes', async () => {
+  await M.Plan.update({ features: { google_reviews: true } }, { where: { id: plan.id } }); await subs.activate(owner.id, await M.Plan.findByPk(plan.id));
+  await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, status: true });
+  const pg = await M.ReviewPage.findOne({ where: { user_id: owner.id } });
+  assert.equal((await o.del('/api/user/reviews')).status, 200);
+  assert.equal(await M.ReviewPage.count({ where: { user_id: owner.id } }), 0); assert.equal(await M.ReviewRating.count({ where: { page_id: pg.id } }), 0);
+  assert.equal((await anon.get(`/review/${pg.slug}`)).status, 404); assert.equal((await o.del('/api/user/reviews')).status, 404);
+});
