@@ -1,5 +1,6 @@
 /* Public Google Review page: tap a star, then go on to Google. Plain server-rendered HTML with one inline script (CSP nonce). */
 const { esc } = require('../utils/html');
+const { lookOf, reviewStyle } = require('../services/looks');
 
 const CSS = `
 :root{--bg:#f6f4f1;--card:#fff;--tx:#1c1917;--muted:#78716c;--line:#e7e5e4;--ok:#16a34a;--bad:#dc2626;--star:#f59e0b}
@@ -71,7 +72,8 @@ function go(){if(rid)try{navigator.sendBeacon?navigator.sendBeacon('/review/'+sl
 $('g').addEventListener('click',go);$('skip').addEventListener('click',go);
 $('f').addEventListener('submit',function(e){e.preventDefault();var m=$('m').value.trim();var er=$('e2');er.hidden=true;if(!m){er.textContent='Please write a short message, or choose "No, skip to Google review".';er.hidden=false;return}
 $('send').disabled=true;post('/feedback',{id:rid,message:m,name:$('nm').value,contact:$('ct').value}).then(function(x){if(!x.ok){er.textContent=(x.j&&x.j.message)||'Something went wrong. Please try again.';er.hidden=false;$('send').disabled=false;return}done(stars,true)}).catch(function(){er.textContent='No connection. Please try again.';er.hidden=false;$('send').disabled=false})})})();`;
-  return `<!doctype html><html lang="en"><head>${head(p.name + ' · Review', p.color, app)}</head><body style="--p:${color(p.color)}"><div class="wrap">${body}${foot(app)}</div><script nonce="${nonce}">${script}</script></body></html>`;
+  const lk = reviewStyle(lookOf(p.look));
+  return `<!doctype html><html lang="en"><head>${head(p.name + ' · Review', p.color, app)}${lk.css ? `<style>${lk.css}</style>` : ''}</head><body style="--p:${color(p.color)}${lk.style}"><div class="wrap">${body}${foot(app)}</div><script nonce="${nonce}">${script}</script></body></html>`;
 }
 
 const unavailable = ({ app }) => `<!doctype html><html lang="en"><head>${head('Review page not available', '#78716c', app)}</head><body style="--p:#78716c"><div class="wrap"><div class="hero"><h1>This review page is not available</h1><p>The business may have paused it.</p></div><div class="panel" style="text-align:center;color:var(--muted)">Check the link or QR code and try again.</div>${foot(app)}</div></body></html>`;

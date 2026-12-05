@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Star, MessageSquareText, MousePointerClick, TrendingUp, QrCode, Copy, Download, ExternalLink, Settings2, LayoutDashboard, Inbox, Check, Trash2, Undo2, ShieldCheck } from 'lucide-react';
+import { Star, MessageSquareText, MousePointerClick, TrendingUp, QrCode, Copy, Download, ExternalLink, Settings2, Sparkles, LayoutDashboard, Inbox, Check, Trash2, Undo2, ShieldCheck } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import {
   PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, SwitchRow, ColorInput, EmptyState, Skeleton, Badge, StatCard,
   TableCard, DataTable, Action, Actions, FilterSelect, Segmented, useList, useForm, run, confirm,
 } from '@/components/ui';
+import { LookPicker, useLooks } from '@/components/LookPicker';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 const Stars = ({ n, className = 'size-4' }) => <span className="inline-flex" aria-label={`${n} stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${className} ${i <= n ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30'}`} />)}</span>;
@@ -17,10 +18,11 @@ const Stars = ({ n, className = 'size-4' }) => <span className="inline-flex" ari
 function PageForm({ page, onSaved }) {
   const form = useForm({
     name: page?.name || '', google_url: page?.google_url || '', headline: page?.headline || '', thank_you: page?.thank_you || '',
-    color: page?.color || '#f59e0b', private_enabled: page?.private_enabled ?? true, status: page?.status ?? true,
+    color: page?.color || '#f59e0b', look: page?.look || '', private_enabled: page?.private_enabled ?? true, status: page?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
+  const looks = useLooks(); const lk = looks.find((l) => l.key === v.look);
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', google_url: 'required', headline: 'max:160', thank_you: 'max:300' }, { name: 'Business name', google_url: 'Google review link' })) return;
     setSaving(true);
@@ -42,6 +44,13 @@ function PageForm({ page, onSaved }) {
           </CardBody>
         </Card>
         <Card>
+          <CardHeader icon={Sparkles} title="Premium restaurant templates" description="Pick a look for your review page. The page colour follows the template; choose “Plain” to use your own colour." />
+          <CardBody className="space-y-3">
+            <LookPicker value={v.look} onPick={(l) => { form.set('look', l.key); form.set('color', l.color); }} />
+            {v.look && <Button variant="outline" size="sm" onClick={() => form.set('look', '')}>Plain page (no template)</Button>}
+          </CardBody>
+        </Card>
+        <Card>
           <CardHeader icon={ShieldCheck} title="Fair by design" description="How low ratings are handled" />
           <CardBody className="space-y-4">
             <SwitchRow id="rv-private" title="Let 1 to 3 star customers also send you a private note" description="They can tell you what went wrong. Google is still offered to everyone, whatever they rate: nobody is filtered or hidden." checked={v.private_enabled} onChange={(x) => form.set('private_enabled', x)} />
@@ -53,13 +62,13 @@ function PageForm({ page, onSaved }) {
       </div>
       <div className="lg:sticky lg:top-24 lg:self-start">
         <p className="mb-2 text-sm font-medium text-muted-foreground">Preview</p>
-        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm" style={{ '--p': v.color }}>
-          <div className="px-5 py-6 text-center text-white" style={{ background: 'var(--p)' }}>
+        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm" style={{ '--p': v.color, ...(lk ? { background: lk.card, color: lk.text, borderRadius: { sharp: 8, soft: 18, round: 28 }[lk.corners] } : {}) }}>
+          <div className="px-5 py-6 text-center text-white" style={{ background: lk ? lk.hero : 'var(--p)', color: lk ? lk.hero_text : undefined }}>
             <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-white/20"><Star className="size-6 fill-white" /></div>
             <p className="text-lg font-bold leading-tight">{v.headline || `How was your experience with ${v.name || 'your business'}?`}</p>
             <p className="mt-1 text-sm opacity-90">Tap a star to rate your visit.</p>
           </div>
-          <div className="space-y-3 p-5 text-center"><Stars n={4} className="size-8" /><div className="rounded-xl border border-border py-3 text-sm font-semibold">Share this on Google</div></div>
+          <div className="space-y-3 p-5 text-center"><Stars n={4} className="size-8" /><div className="rounded-xl border border-border py-3 text-sm font-semibold" style={lk ? { background: lk.color, borderColor: lk.color, color: '#fff' } : undefined}>Share this on Google</div></div>
         </div>
       </div>
     </div>

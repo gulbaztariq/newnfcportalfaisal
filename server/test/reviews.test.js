@@ -60,3 +60,18 @@ test('private notes can be switched off, and the page goes dark without the plan
   assert.equal((await anon.get(`/review/${slug}`)).status, 404);
   assert.equal((await o.put('/api/user/reviews', { name: 'X', google_url: G })).status, 422);
 });
+
+test('15 premium restaurant looks: valid stamp themes, listed for owners, and the review page wears the chosen look', async () => {
+  const { LOOKS, lookOf, stampTheme } = require('../src/services/looks');
+  const stamps = require('../src/services/stamps');
+  await M.Plan.update({ features: { google_reviews: true } }, { where: { id: plan.id } }); await subs.activate(owner.id, await M.Plan.findByPk(plan.id)); // an earlier test may have switched the feature off
+  assert.equal(LOOKS.length, 15); assert.equal(new Set(LOOKS.map((l) => l.key)).size, 15);
+  for (const l of LOOKS) { const errs = {}; stamps.normTheme(stampTheme(l), errs); assert.deepEqual(errs, {}, l.key); assert.ok(stamps.DESIGNS[l.design], l.key); assert.match(l.color, /^#[0-9a-f]{6}$/i); }
+  assert.equal((await o.get('/api/user/looks')).body.data.length, 15);
+  let r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: 'nope' }); assert.equal(r.status, 422);
+  r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: 'steakhouse-noir', color: '#c9a227' }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.page.look, 'steakhouse-noir');
+  const page = await anon.get(`/review/${slug}`);
+  assert.match(page.text, new RegExp(lookOf('steakhouse-noir').bg)); assert.match(page.text, /body \.hero\{background:#000000!important/);
+  r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: '' }); assert.equal(r.body.page.look, null);
+  assert.ok(!(await anon.get(`/review/${slug}`)).text.includes('#000000!important'));
+});

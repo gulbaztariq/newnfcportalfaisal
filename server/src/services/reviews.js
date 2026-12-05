@@ -31,6 +31,6 @@ async function livePage(slug) {
   const f = await featuresOf({ user: { id: page.user_id } });
   return f.google_reviews ? page : null;
 }
-const publicView = (p) => ({ name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline || null, thank_you: p.thank_you || null, color: p.color, private_enabled: !!p.private_enabled });
+const publicView = (p) => ({ name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline || null, thank_you: p.thank_you || null, color: p.color, look: p.look || null, private_enabled: !!p.private_enabled });
 
 module.exports = { googleUrlOrFail, slugify, uniqueSlug, tagOf, livePage, publicView };

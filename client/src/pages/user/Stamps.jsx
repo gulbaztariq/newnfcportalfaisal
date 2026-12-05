@@ -10,6 +10,7 @@ import {
   PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, SwitchRow, ColorInput, Dialog, EmptyState, Skeleton, Badge, StatCard,
   TableCard, DataTable, Action, Actions, SearchInput, FilterSelect, Segmented, useList, useForm, run, confirm,
 } from '@/components/ui';
+import { LookPicker, useLooks } from '@/components/LookPicker';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 /* the five ready-made designs: same names, icons and colours as the public pages (server/src/services/stamps.js) */
@@ -54,6 +55,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
     setSaving(true);
     try { const data = await run((create ? api.post : api.put)(create ? '/user/stamps/campaigns' : '/user/stamps', { ...v, theme: meta.branding === false ? undefined : v.theme, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
   };
+  const looks = useLooks();
   const num = (k) => ({ ...form.input(k), type: 'number', inputMode: 'numeric', onChange: (e) => form.set(k, e.target.value) });
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -86,6 +88,13 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
             <ColorInput label="Card colour" value={v.color} onChange={(c) => form.set('color', c)} />
             <Field label="Short message" error={form.errors.message} hint="Shown at the top of the card" className="sm:col-span-2"><Input {...form.input('message')} maxLength={300} placeholder="e.g. Every 8th visit is on us" /></Field>
             <Field label="Terms" error={form.errors.terms} hint="Optional, shown under the card" className="sm:col-span-2"><Textarea {...form.input('terms')} rows={2} maxLength={500} placeholder="e.g. One stamp per bill of Rs 1,000 or more." /></Field>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Sparkles} title="Premium restaurant templates" description="One tap sets the colours, font, corners and stamp shape. You can still fine-tune everything below." />
+          <CardBody>
+            <LookPicker stamps locked={meta.branding === false} value={looks.find((l) => l.color === v.color && l.bg === v.theme?.bg && l.hero === v.theme?.hero)?.key || null} onPick={(l) => { form.set('design', l.design); form.set('color', l.color); form.set('theme', { ...v.theme, bg: l.bg, card: l.card, text: l.text, hero: l.hero, hero_text: l.hero_text, font: l.font, corners: l.corners, stamp: l.stamp }); }} />
+            {meta.branding === false && <p className="mt-3 text-xs text-muted-foreground">Templates are part of the loyalty plans. Upgrade your plan to use them.</p>}
           </CardBody>
         </Card>
         <StampTheme value={v.theme} onChange={(t) => form.set('theme', t)} color={v.color} shape={DESIGNS[v.design]?.shape} branding={meta.branding !== false} />

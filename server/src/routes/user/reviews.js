@@ -11,8 +11,11 @@ const { appUrl } = require('../../config');
 
 const r = express.Router();
 const pageOf = (req) => M.ReviewPage.findOne({ where: { user_id: req.user.id } });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline, thank_you: p.thank_you, color: p.color, private_enabled: !!p.private_enabled, status: p.status, public_url: `${appUrl}/review/${p.slug}` });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline, thank_you: p.thank_you, color: p.color, look: p.look || null, private_enabled: !!p.private_enabled, status: p.status, public_url: `${appUrl}/review/${p.slug}` });
 const feedbackRow = (f) => ({ id: f.id, stars: f.stars, message: f.message, name: f.name, contact: f.contact, status: f.status, created_at: f.created_at });
+
+/** the 15 premium restaurant looks, shared by the review page and the stamp card */
+r.get('/looks', wrap(async (req, res) => { res.json({ data: require('../../services/looks').LOOKS }); }));
 
 r.get('/reviews', wrap(async (req, res) => {
   const f = await featuresOf(req);
@@ -45,11 +48,12 @@ r.put('/reviews', wrap(async (req, res) => {
   validate(b, { name: 'required|max:120', headline: 'max:160', thank_you: 'max:300' }, { name: 'Business name' });
   const errors = {};
   if (b.color && !/^#[0-9a-f]{6}$/i.test(b.color)) errors.color = 'Colour must look like #f59e0b';
+  if (b.look && !require('../../services/looks').lookOf(b.look)) errors.look = 'Choose one of the listed templates';
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
     name: String(b.name).trim(), google_url: reviews.googleUrlOrFail(b.google_url),
     headline: b.headline ? String(b.headline).trim() : null, thank_you: b.thank_you ? String(b.thank_you).trim() : null,
-    color: b.color || '#f59e0b',
+    color: b.color || '#f59e0b', look: b.look || null,
   };
   if (b.private_enabled !== undefined) data.private_enabled = b.private_enabled === true || b.private_enabled === 'true' || b.private_enabled === 1 || b.private_enabled === '1';
   if (b.status !== undefined) data.status = b.status === true || b.status === 'true' || b.status === 1 || b.status === '1';
