@@ -54,7 +54,7 @@ export default function Users({ role = 'user' }) {
   const [selected, setSelected] = useState([]);
   const form = useForm({ ...blank, ...orgBlank });
   const isOrg = !isAdmin && form.values.is_organisation;
-  useEffect(() => { if (!isAdmin) api.get('/admin/lookups').then(({ data }) => setPlans(data.plans.map((p) => ({ value: p.id, label: `${p.name} (${p.frequency})` })))); }, [isAdmin]);
+  useEffect(() => { if (!isAdmin) api.get('/admin/lookups').then(({ data }) => setPlans(data.plans.map((p) => ({ value: p.id, label: `${p.name} (${p.frequency})${p.kind === 'loyalty' ? ' · Loyalty' : ''}` })))); }, [isAdmin]);
 
   const openForm = (row, asOrg = false) => {
     setEditing(row || null); form.setErrors({});
@@ -88,6 +88,11 @@ export default function Users({ role = 'user' }) {
   const resetAuth = async (u) => { if (await confirm({ title: `Reset ${fullName(u)}'s authenticator?`, description: 'They are signed out and must set up a new authenticator app at their next sign-in. Use this when they lost their phone and recovery codes.', confirmText: 'Reset', tone: 'primary' })) await run(api.post(`${endpoint}/${u.id}/reset-authenticator`)).then(() => list.reload()).catch(() => {}); };
   const signOut = async (u) => { if (await confirm({ title: `Sign ${fullName(u)} out everywhere?`, description: 'Every device they are signed in on is logged out immediately.', confirmText: 'Sign out', tone: 'primary' })) await run(api.post(`${endpoint}/${u.id}/sign-out`)).catch(() => {}); };
   const [linkFor, setLinkFor] = useState(null);
+  const [assign, setAssign] = useState(null); const [assignPlan, setAssignPlan] = useState('');
+  const doAssign = async () => {
+    if (!assignPlan) return toast.error('Select a plan');
+    await run(api.post(`/admin/users/${assign.id}/plan`, { plan_id: assignPlan })).then(() => { setAssign(null); list.reload(); }).catch(() => {});
+  };
   const [invite, setInvite] = useState(null); // invitation link to share when e-mail could not be sent
   const reinvite = async (u) => { const res = await run(api.post(`${endpoint}/${u.id}/resend-invite`)).catch(() => null); if (res?.invite_url && !res.invite_sent) setInvite({ name: fullName(u), url: res.invite_url }); };
   const resend = (u) => run(api.post(`/admin/users/${u.id}/resend-verification`)).catch(() => {});
@@ -121,6 +126,7 @@ export default function Users({ role = 'user' }) {
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
           {!isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
+          {!isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
           {(!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
           <Action icon={Send} label="Send invitation again (sets a new password link)" onClick={() => reinvite(u)} />
           {isAdmin && <Action icon={ShieldCheck} label="Reset authenticator (lost phone)" tone="warning" onClick={() => resetAuth(u)} />}
@@ -199,6 +205,10 @@ export default function Users({ role = 'user' }) {
         </form>
       </Dialog>
       <GenerateLinksDialog open={!!linkFor} user={linkFor} onClose={() => setLinkFor(null)} />
+      <Dialog open={!!assign} onOpenChange={(o) => !o && setAssign(null)} size="md" icon={Package} title={`Assign a plan to ${assign ? fullName(assign) : ''}`} description="A business card plan replaces their current card plan. A loyalty plan runs alongside it. The plan starts today for its full period, with no payment recorded."
+        footer={<><Button variant="outline" onClick={() => setAssign(null)}>Cancel</Button><Button onClick={doAssign}>Assign plan</Button></>}>
+        <Field label="Plan"><Select value={assignPlan} onChange={setAssignPlan} placeholder="Select a plan" options={plans} /></Field>
+      </Dialog>
       <Dialog open={!!invite} onOpenChange={(o) => !o && setInvite(null)} size="md" icon={Send} title="Share the invitation link" description={`E-mail is not set up, so ${invite?.name || 'the user'} did not get a message. Send them this link (works once, 7 days):`}
         footer={<Button onClick={() => setInvite(null)}>Done</Button>}>
         <div className="flex gap-2"><Input readOnly value={invite?.url || ''} onFocus={(e) => e.target.select()} className="flex-1 font-mono text-xs" /><Button variant="outline" onClick={() => { navigator.clipboard?.writeText(invite.url); }}>Copy</Button></div>

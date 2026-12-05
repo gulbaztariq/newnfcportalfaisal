@@ -705,7 +705,7 @@ r.get('/lookups', wrap(async (_req, res) => {
   const [currencies, templates, plans] = await Promise.all([
     M.Currency.findAll({ order: [['currency_name', 'ASC']] }),
     M.Template.findAll({ attributes: ['id', 'name', 'slug', 'profession'], order: [['id', 'ASC']] }),
-    M.Plan.findAll({ where: { status: true }, attributes: ['id', 'name', 'price', 'frequency'] }),
+    M.Plan.findAll({ where: { status: true }, attributes: ['id', 'name', 'price', 'frequency', 'kind'] }),
   ]);
   res.json({ currencies, templates, plans });
 }));
