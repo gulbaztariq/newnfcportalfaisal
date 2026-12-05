@@ -71,7 +71,7 @@ test('15 premium restaurant looks: valid stamp themes, listed for owners, and th
   let r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: 'nope' }); assert.equal(r.status, 422);
   r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: 'steakhouse-noir', color: '#c9a227' }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.page.look, 'steakhouse-noir');
   const page = await anon.get(`/review/${slug}`);
-  assert.match(page.text, new RegExp(lookOf('steakhouse-noir').bg)); assert.match(page.text, /body \.hero\{background:#000000!important/);
+  assert.match(page.text, new RegExp(lookOf('steakhouse-noir').bg)); assert.match(page.text, /body \.hero\{background:#000000!important/); assert.match(page.text, /\.stars button:not\(\.on\)\{color:color-mix/); // dark looks get brighter empty stars
   r = await o.put('/api/user/reviews', { name: 'Desi Grill', google_url: G, look: '' }); assert.equal(r.body.page.look, null);
   assert.ok(!(await anon.get(`/review/${slug}`)).text.includes('#000000!important'));
 });

@@ -29,12 +29,13 @@ const FONTS = {
   elegant: "'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif", bold: "'Arial Black','Helvetica Neue',Arial,sans-serif",
 };
 const RADIUS = { sharp: '8px', soft: '18px', round: '28px' };
+const isDark = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 110; };
 /** inline body style and extra CSS that paint the review page in a look */
 function reviewStyle(l) {
   if (!l) return { style: '', css: '' };
   const R = RADIUS[l.corners] || '26px';
   const style = `;--p:${l.color};--bg:${l.bg};--card:${l.card};--tx:${l.text};--muted:color-mix(in srgb,${l.text} 62%,${l.bg});--line:color-mix(in srgb,${l.text} 16%,${l.bg});font-family:${FONTS[l.font] || FONTS.system};background:${l.bg};color:${l.text}`;
-  const css = `body .hero{background:${l.hero}!important;color:${l.hero_text}!important;border-radius:${R} ${R} 0 0}body .hero h1,body .hero p{color:${l.hero_text}!important}body .panel{border-radius:0 0 ${R} ${R}}body .btn,body .note,body input,body textarea{border-radius:calc(${R} * .6)}body .btn.pri{background:${l.color};border-color:${l.color}}`;
+  const css = `body .hero{background:${l.hero}!important;color:${l.hero_text}!important;border-radius:${R} ${R} 0 0}body .hero h1,body .hero p{color:${l.hero_text}!important}body .panel{border-radius:0 0 ${R} ${R}}body .btn,body .note,body input,body textarea{border-radius:calc(${R} * .6)}body .btn.pri{background:${l.color};border-color:${l.color}}${isDark(l.bg) ? `body .stars button:not(.on){color:color-mix(in srgb,${l.text} 42%,${l.bg})}` : ''}`;
   return { style, css };
 }
 module.exports = { LOOKS, lookOf, stampTheme, reviewStyle };
