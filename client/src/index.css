@@ -275,3 +275,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 /* the sticky header and the floating save bar must never hide the field that has focus or the one being scrolled to */
 html { scroll-padding-top: 5.5rem; scroll-padding-bottom: 6rem; }
+
+/* a field scrolled into view must not hide under the sticky top bar */
+input, textarea, select, [id] { scroll-margin-top: 6rem; scroll-margin-bottom: 7rem; }
