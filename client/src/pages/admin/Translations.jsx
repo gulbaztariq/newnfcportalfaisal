@@ -12,13 +12,14 @@ export function Translations() {
   const [q, setQ] = useState('');
   const [saving, setSaving] = useState(false);
   const load = (l) => api.get('/admin/translations', { params: { lang: l } }).then(({ data }) => {
-    const v = Object.fromEntries(data.data.filter((r) => r.value).map((r) => [r.key, r.value]));
+    const v = Object.fromEntries(data.data.filter((r) => r.value && r.value !== r.standard).map((r) => [r.key, r.value]));
     setD(data); setValues(v); setSaved(JSON.stringify(v));
   });
   useEffect(() => { setD(null); load(lang); }, [lang]); // eslint-disable-line
   const dirty = JSON.stringify(values) !== saved;
   const rows = useMemo(() => (d?.data || []).filter((r) => !q || `${r.key} ${r.english} ${r.standard} ${values[r.key] || ''}`.toLowerCase().includes(q.toLowerCase())), [d, q, values]);
-  const set = (k, v) => setValues((x) => { const n = { ...x }; if (v) n[k] = v; else delete n[k]; return n; });
+  const std = useMemo(() => Object.fromEntries((d?.data || []).map((r) => [r.key, r.standard])), [d]);
+  const set = (k, v) => setValues((x) => { const n = { ...x }; if (v && v !== std[k]) n[k] = v; else delete n[k]; return n; });
   const save = async () => { setSaving(true); try { await run(api.put('/admin/translations', { lang, values })); setSaved(JSON.stringify(values)); } catch { /* toasted */ } finally { setSaving(false); } };
   const current = d?.languages.find((l) => l.code === lang);
   return (
