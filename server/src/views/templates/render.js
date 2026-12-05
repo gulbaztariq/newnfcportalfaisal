@@ -390,7 +390,7 @@ ${v.newsletter_popup ? `<div class="modal" id="nlm"><div class="sheet"><h4>${L.n
     function apply(){var hide=under.length>0;bars.forEach(function(b){b.style.transition='opacity .2s';b.style.opacity=hide?'0':'';b.style.pointerEvents=hide?'none':''})}
     function mark(el,on){var i=under.indexOf(el);if(on&&i<0)under.push(el);if(!on&&i>=0)under.splice(i,1)}
     function watch(){if(io)io.disconnect();under=[];io=new IntersectionObserver(function(es){es.forEach(function(e){mark(e.target,e.isIntersecting)});apply()},{rootMargin:'-'+Math.max(0,window.innerHeight-H)+'px 0px 0px 0px',threshold:0});
-      $$('.s-qr a,.s-qr button,form input,form textarea,form select,form button').forEach(function(el){io.observe(el)})}
+      $$('.s-qr,.s-qr a,.s-qr button,form input,form textarea,form select,form button').forEach(function(el){io.observe(el)})}
     watch();window.addEventListener('resize',watch);
     document.addEventListener('focusin',function(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){mark(e.target,true);apply()}});
     document.addEventListener('focusout',function(e){mark(e.target,false);apply()})})();

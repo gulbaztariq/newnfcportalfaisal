@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { CalendarClock, Check, X, Eye, Nfc, Paperclip, Receipt, Banknote, ArrowLeftRight, Network, Wallet, Package } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDate, fmtDateTime, money, label } from '@/lib/format';
+import { fmtDate, fmtDateTime, money, label, fullName } from '@/lib/format';
 import { PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, Field, Input, Textarea, Badge, StatusBadge, UserCell, EmptyState, Select, useList, run, confirm, promptText } from '@/components/ui';
 
 const statusOpts = (arr) => arr.map((v) => ({ value: v, label: label(v) }));
@@ -33,7 +33,7 @@ export function Subscriptions() {
           { key: 'type', label: 'Method', render: (s) => <Badge tone="outline">{label(s.payment_type || '-')}</Badge> },
           { key: 'period', label: 'Period', render: (s) => <div className="text-xs"><p>{fmtDate(s.starts_at)}</p><p className="text-muted-foreground">→ {fmtDate(s.ends_at)}{s.trial_ends_at && ' (trial)'}</p></div> },
           { key: 'status', label: 'Status', render: (s) => (s.status === 'active' && new Date(s.ends_at) < new Date() ? <StatusBadge value="expired" /> : <StatusBadge value={s.status} />) },
-          { key: '_a', label: '', className: 'text-right', render: (s) => <Actions><Action icon={CalendarClock} label="Change end date" tone="info" onClick={() => setEdit({ id: s.id, name: `${s.user?.first_name} ${s.user?.last_name}`, plan: s.plan?.name, ends_at: String(s.ends_at).slice(0, 10), notes: s.notes || '' })} /></Actions> },
+          { key: '_a', label: '', className: 'text-right', render: (s) => <Actions><Action icon={CalendarClock} label="Change end date" tone="info" onClick={() => setEdit({ id: s.id, name: fullName(s.user), plan: s.plan?.name, ends_at: String(s.ends_at).slice(0, 10), notes: s.notes || '' })} /></Actions> },
         ]} />
       </TableCard>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} icon={CalendarClock} title="Change subscription end date" description={edit && `${edit.name} · ${edit.plan}`}
@@ -64,7 +64,7 @@ function TransactionView({ t, onClose }) {
   return (
     <Dialog open={!!t} onOpenChange={(o) => !o && onClose()} icon={Receipt} title={t ? `Transaction #${String(t.id).padStart(6, '0')}` : ''} description={t && label(t.purpose)}
       footer={<><Button variant="outline" onClick={onClose}>Close</Button>{t?.purpose === 'subscription' && <Button onClick={() => openInvoice(t)}><Receipt />View invoice</Button>}</>}>
-      {t && <Detail rows={[['User', `${t.user?.first_name || ''} ${t.user?.last_name || ''} (${t.user?.email || '-'})`], ['Plan', t.subscription?.plan?.name], ['Amount', txMoney(t)], ['Gateway', label(t.type)], ['Status', label(t.status)], ['Gateway reference', t.transaction_id], ['Notes', t.notes], ['Receipt', t.attachment && <a href={t.attachment} target="_blank" rel="noreferrer" className="text-primary hover:underline">Open receipt</a>], ['Created', fmtDateTime(t.created_at)]]} />}
+      {t && <Detail rows={[['User', `${fullName(t.user)} (${t.user?.email || '-'})`], ['Plan', t.subscription?.plan?.name], ['Amount', txMoney(t)], ['Gateway', label(t.type)], ['Status', label(t.status)], ['Gateway reference', t.transaction_id], ['Notes', t.notes], ['Receipt', t.attachment && <a href={t.attachment} target="_blank" rel="noreferrer" className="text-primary hover:underline">Open receipt</a>], ['Created', fmtDateTime(t.created_at)]]} />}
     </Dialog>
   );
 }

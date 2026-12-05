@@ -185,7 +185,7 @@ function ActivityLog() {
         { key: 'at', label: 'When', render: (l) => <span className="text-xs">{fmtDateTime(l.created_at)}</span> },
         { key: 'who', label: 'By', render: (l) => (l.user ? <UserCell user={l.user} sub={l.actor_email || label(l.user.role)} /> : (l.actor_email || 'System')) },
         { key: 'a', label: 'Action', render: (l) => <Badge tone="outline" className="font-mono">{l.action}</Badge> },
-        { key: 'e', label: 'Record', render: (l) => (l.entity ? `${label(l.entity)} #${l.entity_id}` : '-') },
+        { key: 'e', label: 'Record', render: (l) => (l.entity ? `${label(l.entity)}${l.entity_id ? ` #${l.entity_id}` : ''}` : '-') },
         { key: 'ip', label: 'IP', render: (l) => <span className="font-mono text-xs text-muted-foreground">{l.ip}</span> },
       ]} />
     </TableCard>
