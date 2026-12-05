@@ -257,7 +257,7 @@ export default function PortalLayout({ area }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto max-w-[1680px] px-4 py-6 md:px-8 md:py-8">
           {/* enter-only page transition: the new page never waits for the old one to leave */}
           <motion.div key={pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}>
             {pathname === home && <AnnouncementBanner />}

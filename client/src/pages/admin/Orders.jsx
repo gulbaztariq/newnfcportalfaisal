@@ -87,7 +87,7 @@ export function Orders() {
           { key: 'amt', label: 'Total', render: (o) => <div><p className="font-semibold">{rs(o.amount)}</p><p className="flex flex-wrap gap-1 text-xs">{o.is_cod ? <Badge tone="warning">COD</Badge> : <StatusBadge value={o.payment_status} />}{o.fulfilment === 'collection' && <Badge tone="info"><Store className="size-3" />Collection</Badge>}</p></div> },
           { key: 'src', label: 'Source', render: (o) => { const [l, t] = SOURCE[o.source] || SOURCE.portal; return <div className="space-y-0.5"><Badge tone={t}>{l}</Badge>{o.order_source && <p className="max-w-32 truncate text-xs text-muted-foreground">{o.order_source.name}</p>}<p className="max-w-32 truncate text-xs text-muted-foreground">by {createdBy(o)}</p></div>; } },
           { key: 'st', label: 'Status', render: (o) => <StatusBadge value={o.order_status}>{meta.labels[o.order_status]}</StatusBadge> },
-          { key: 'cr', label: 'Courier', render: (o) => (o.tracking_number ? <div><p className="font-mono text-xs">{o.tracking_number}</p><p className="max-w-36 truncate text-xs text-muted-foreground">{o.courier_status}</p></div> : <span className="text-xs text-muted-foreground">Not booked</span>) },
+          { key: 'cr', label: 'Courier', render: (o) => (o.tracking_number ? <div><p className="font-mono text-xs">{o.tracking_number}</p>{o.courier_status && <p className="max-w-36 truncate text-xs text-muted-foreground">{o.courier_status}</p>}</div> : <span className="text-xs text-muted-foreground">Not booked</span>) },
           { key: '_a', label: '', className: 'text-right', render: (o) => <Actions><Action icon={Eye} label="Open order" to={`/admin/orders/${o.id}`} /></Actions> },
         ]} />
       </TableCard>

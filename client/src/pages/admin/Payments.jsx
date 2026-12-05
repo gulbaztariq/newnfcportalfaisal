@@ -9,7 +9,7 @@ import { PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Ac
 const statusOpts = (arr) => arr.map((v) => ({ value: v, label: label(v) }));
 const Detail = ({ rows }) => (
   <dl className="divide-y divide-border rounded-2xl border border-border">
-    {rows.filter(Boolean).map(([k, v]) => <div key={k} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2 break-words whitespace-pre-wrap">{v || '-'}</dd></div>)}
+    {rows.filter((r) => r && r[1] !== undefined && r[1] !== null && r[1] !== '' && r[1] !== false).map(([k, v]) => <div key={k} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2 break-words whitespace-pre-wrap">{v || '-'}</dd></div>)}
   </dl>
 );
 
@@ -118,7 +118,7 @@ export function Transactions() {
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={statusOpts(['pending', 'paid', 'rejected'])} />
       </>}>
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={ArrowLeftRight} title="No transactions yet" />} columns={[
-          { key: 'ref', label: 'Reference', render: (t) => <div><button type="button" onClick={() => setView(t)} className="font-mono text-xs font-semibold text-primary hover:underline">#{String(t.id).padStart(6, '0')}</button><p className="max-w-40 truncate text-xs text-muted-foreground">{t.transaction_id || '-'}</p></div> },
+          { key: 'ref', label: 'Reference', render: (t) => <div><button type="button" onClick={() => setView(t)} className="font-mono text-xs font-semibold text-primary hover:underline">#{String(t.id).padStart(6, '0')}</button>{t.transaction_id && <p className="max-w-40 truncate text-xs text-muted-foreground">{t.transaction_id}</p>}</div> },
           { key: 'user', label: 'User', render: (t) => <UserCell user={t.user} /> },
           { key: 'purpose', label: 'Purpose', render: (t) => label(t.purpose) },
           { key: 'type', label: 'Gateway', render: (t) => <Badge tone="outline">{label(t.type)}</Badge> },
