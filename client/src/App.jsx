@@ -107,7 +107,7 @@ function Guard({ area, children }) {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" replace />;
-  const isAdmin = user.role === 'super_admin' || user.role === 'admin';
+  const isAdmin = ['super_admin', 'admin', 'manager', 'supervisor'].includes(user.role); // staff roles share the admin panel, limited by their permissions
   if ((area === 'admin' && !isAdmin) || (area === 'user' && user.role !== 'user')) return <Navigate to={homeFor(user)} replace />;
   return children;
 }
