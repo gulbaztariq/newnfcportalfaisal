@@ -13,12 +13,12 @@ const CSS = `
 :root{--bg:#f6f4f1;--card:#fff;--tx:#1c1917;--muted:#78716c;--line:#e7e5e4;--ok:#16a34a;--bad:#dc2626}
 @media(prefers-color-scheme:dark){:root{--bg:#141210;--card:#1f1c1a;--tx:#f5f5f4;--muted:#a8a29e;--line:#34302d}}
 [hidden]{display:none!important}*{box-sizing:border-box;margin:0}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;padding:18px 14px 30px;line-height:1.5;display:flex;justify-content:center}
+body{font-family:var(--font,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif);background:var(--bg);color:var(--tx);min-height:100vh;padding:18px 14px 30px;line-height:1.5;display:flex;justify-content:center}
 .wrap{width:min(460px,100%)}
 .hero{border-radius:26px 26px 0 0;padding:26px 22px 22px;color:#fff;background:var(--p);text-align:center;position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
 .hero h1{font-size:24px;letter-spacing:-.02em;line-height:1.2;position:relative}.hero p{opacity:.92;margin-top:6px;font-size:15px;position:relative}
-.panel{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 26px 26px;padding:22px;box-shadow:0 30px 60px -36px rgba(0,0,0,.4)}
+.panel.sep{border-top:1px solid var(--line);border-radius:var(--rad,26px);margin-top:14px}.panel{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 26px 26px;padding:22px;box-shadow:0 30px 60px -36px rgba(0,0,0,.4)}
 .reward{display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--p) 9%,transparent);margin-bottom:18px}
 .reward i{font-size:26px;color:var(--p)}.reward small{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.reward b{font-size:17px}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:10px;margin:6px 0 14px}
@@ -54,9 +54,31 @@ input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(-
 
 const head = (title, color, app) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${esc(color || '#e11d48')}"><title>${esc(title)}</title><link rel="icon" href="${esc(app?.favicon || '/brand/favicon.svg')}"><link rel="stylesheet" href="/vendor/remixicon/remixicon.css"><style>${CSS}</style>`;
 const foot = (app) => `<p class="foot">Stamp cards by <a href="/" target="_blank" rel="noopener">${esc(app?.app_name || 'NFC Profile')}</a></p>`;
-const style = (p) => `--p:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#e11d48'}`;
+const style = (p) => {
+  const t = p.theme; let css = `--p:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#e11d48'}`;
+  if (!t) return css;
+  const S = require('../services/stamps');
+  if (t.bg) css += `;--bg:${t.bg};background:${t.bg}`;
+  if (t.card) css += `;--card:${t.card}`;
+  if (t.text) css += `;--tx:${t.text};color:${t.text}`;
+  const bg = t.bg || null; const tx = t.text || null;
+  if (tx) css += `;--muted:color-mix(in srgb,${tx} 62%,${bg || t.card || 'transparent'});--line:color-mix(in srgb,${tx} 16%,${bg || t.card || 'transparent'})`;
+  if (t.font !== 'default') css += `;--font:${S.THEME_FONTS[t.font].css}`;
+  if (t.corners !== 'default') css += `;--rad:${S.THEME_CORNERS[t.corners]}`;
+  if (t.stamp !== 'default') css += `;--r:${S.THEME_STAMPS[t.stamp]}`;
+  return css;
+};
+/** rules the plain variables cannot express: hero colours (designs paint the hero themselves) and corner radius */
+const themeCss = (p) => {
+  const t = p.theme; if (!t) return '';
+  let c = '';
+  if (t.hero) c += `body .hero{background:${t.hero}!important}`;
+  if (t.hero_text) c += `body .hero,body .hero h1,body .hero p{color:${t.hero_text}!important}`;
+  if (t.corners !== 'default') { const R = require('../services/stamps').THEME_CORNERS[t.corners]; c += `.hero{border-radius:${R} ${R} 0 0}.panel{border-radius:0 0 ${R} ${R}}.panel.sep{border-radius:${R}}.reward,.cust,.near{border-radius:calc(${R} * .7)}`; }
+  return c ? `<style>${c}</style>` : '';
+};
 const cols = (n) => (n <= 5 ? n : n <= 10 ? 5 : n <= 12 ? 6 : 6);
-const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}</head><body class="d-${esc(DESIGNS[p.design] ? p.design : 'classic')}" style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+const shell = (p, app, body, script, nonce, title) => `<!doctype html><html lang="en"><head>${head(title || p.name, p.color, app)}${themeCss(p)}</head><body class="d-${esc(DESIGNS[p.design] ? p.design : 'classic')}" style="${style(p)}"><div class="wrap">${body}${foot(app)}</div>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 
 /** one dot per stamp, the last one is the gift */
 const dots = (card, d, p = {}) => Array.from({ length: card.required }, (_, i) => {
@@ -102,7 +124,7 @@ function infoPanel(p, c) {
   if (p.whatsapp) rows.push(['ri-whatsapp-line', 'WhatsApp', `<a href="https://wa.me/${esc(String(p.whatsapp).replace(/\D/g, ''))}" rel="noopener">Message ${esc(p.name)}</a>`]);
   const list = rows.length ? `<ul style="list-style:none;margin:0 0 4px;padding:0;display:grid;gap:9px;font-size:14px">${rows.map(([i, t, x]) => `<li style="display:flex;gap:9px"><i class="${i}" style="color:var(--p);margin-top:2px"></i><span><b>${t}:</b> ${x}</span></li>`).join('')}</ul>` : '';
   const bday = p.birthday_bonus > 0 ? `Tell us your birthday and get ${p.birthday_bonus} bonus stamp${p.birthday_bonus > 1 ? 's' : ''} on your birthday visit.` : 'Optional: tell us your birthday.';
-  return `<div class="panel" style="margin-top:14px">${list}
+  return `<div class="panel sep">${list}
 <form id="pf" class="stack" novalidate style="margin-top:${rows.length ? 14 : 0}px"><b style="font-size:14px">Your details</b><p class="terms" style="margin:0">${bday}</p>
 <div><label for="bd">Birthday</label><input id="bd" type="date" value="${c.birthday ? `2000-${esc(c.birthday)}` : ''}"></div>
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input id="cs" type="checkbox" style="width:auto;margin-top:3px" ${c.consent ? 'checked' : ''}><span>Send me offers and greetings from ${esc(p.name)}</span></label>
@@ -115,20 +137,31 @@ function infoPanel(p, c) {
 }
 
 function card({ program: p, card: c, token, app, nonce }) {
-  const body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>
-<div class="panel"><div class="reward">${p.reward_image ? `<img src="${esc(p.reward_image)}" alt="" class="rimg">` : '<i class="ri-gift-2-line"></i>'}<div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>
-<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c, dz(p), p)}</div>
+  const parts = {
+    reward: `<div class="reward">${p.reward_image ? `<img src="${esc(p.reward_image)}" alt="" class="rimg">` : '<i class="ri-gift-2-line"></i>'}<div><small>Your reward</small><b>${esc(p.reward)}</b></div></div>`,
+    stamps: `<div class="grid" id="grid" style="--cols:${cols(c.required)}">${dots(c, dz(p), p)}</div>
 <div class="count"><span><b id="n">${c.stamps}</b> of ${c.required} stamps</span><span id="left"></span></div>
-<div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>
-${p.nearby ? `<div class="near" id="near"><button type="button" id="nearBtn" class="btn">Remind me when I'm near</button><div id="nearMsg" hidden></div><small style="display:block;margin-top:6px;color:var(--muted)">Works while this page is open. Your location stays on your phone and is never sent to us.</small></div>` : ''}
-<div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>
-${rules(p)}<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p></div>${infoPanel(p, c)}`;
+<div class="ready" id="ready" ${c.rewards_ready ? '' : 'hidden'}><i class="ri-party-popper-line"></i> Reward ready! Show this card to the staff to claim it.</div>`,
+    nearby: p.nearby ? `<div class="near" id="near"><button type="button" id="nearBtn" class="btn">Remind me when I'm near</button><div id="nearMsg" hidden></div><small style="display:block;margin-top:6px;color:var(--muted)">Works while this page is open. Your location stays on your phone and is never sent to us.</small></div>` : '',
+    who: `<div class="who"><span>${esc(c.name || 'Your card')}<br>${esc(c.phone)}</span><span style="text-align:right">Rewards used<br><b id="used">${c.rewards_redeemed}</b></span></div>`,
+    rules: rules(p),
+    terms: `<p class="terms">${esc(p.terms || 'Show this card to the staff when you pay. Bookmark this page or add it to your home screen.')}</p>`,
+  };
+  // the owner's own order and visibility (plan feature stamp_branding); everyone else gets the standard order
+  const order = p.theme ? p.theme.sections.filter((x) => x.show).map((x) => x.id) : ['reward', 'stamps', 'nearby', 'who', 'rules', 'terms', 'info'];
+  let body = `<div class="hero"><h1>${esc(p.name)}</h1><p>${esc(p.message || 'Collect stamps, get rewarded.')}</p></div>`;
+  let open = []; let first = true;
+  const flush = () => { if (open.length) { body += `<div class="panel${first ? '' : ' sep'}">${open.join('\n')}</div>`; first = false; open = []; } };
+  for (const id of order) {
+    if (id === 'info') { flush(); body += infoPanel(p, c).replace('<div class="panel sep">', `<div class="panel${first ? '' : ' sep'}">`); first = false; } else if (parts[id]) open.push(parts[id]);
+  }
+  flush();
   const script = `(function(){var slug=${JSON.stringify(p.slug)},token=${JSON.stringify(token)};try{localStorage.setItem('stamp:'+slug,token)}catch(e){}
 var D=${JSON.stringify(dz(p))},IMG={s:${JSON.stringify(p.stamp_image || '')},r:${JSON.stringify(p.reward_image || '')}},PARTY=${p.celebrate ? 'true' : 'false'},grid=document.getElementById('grid'),wasReady=${c.rewards_ready ? 'true' : 'false'};
 function inner(on,last){var u=last?(IMG.r||(on?IMG.s:'')):(on?IMG.s:'');return u?'<img src="'+u+'" alt="">':'<i class="'+(last?D.gift:D.icon)+'"></i>'}
 function party(){if(!PARTY||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var w=document.createElement('div');w.className='cf';var cs=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7'];for(var i=0;i<30;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cs[i%5];e.style.animationDelay=Math.random()*.5+'s';e.style.animationDuration=1.6+Math.random()*1.2+'s';w.appendChild(e)}document.body.appendChild(w);setTimeout(function(){w.remove()},3500)}
 function draw(c){cur=c;var h='';for(var i=0;i<c.required;i++){var last=i===c.required-1,on=i<c.stamps;h+='<div class="dot'+(on?' on':'')+(last?' gift':'')+'">'+inner(on,last)+'</div>'}grid.innerHTML=h;
-document.getElementById('n').textContent=c.stamps;document.getElementById('used').textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;if(c.rewards_ready&&!wasReady)party();wasReady=!!c.rewards_ready;
+document.getElementById('n').textContent=c.stamps;var us=document.getElementById('used');if(us)us.textContent=c.rewards_redeemed;document.getElementById('ready').hidden=!c.rewards_ready;if(c.rewards_ready&&!wasReady)party();wasReady=!!c.rewards_ready;
 var left=c.required-c.stamps;document.getElementById('left').textContent=c.rewards_ready?'':left+' to go'}
 draw(${JSON.stringify(c)});if(wasReady)party();
 var NAME=${JSON.stringify(String(p.name)).replace(/</g, '\\u003c')},NEAR=${JSON.stringify(p.nearby || null)},cur=${JSON.stringify(c)};
@@ -143,8 +176,8 @@ try{if(localStorage.getItem(key)==='1')start()}catch(e){}})()}
 function poll(){if(document.hidden)return;fetch('/stamps/'+slug+'/c/'+token+'?json=1',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.card)draw(j.card)}).catch(function(){})}
 setInterval(poll,6000);document.addEventListener('visibilitychange',poll);
 function post(path,body,out){var o=document.getElementById(out);o.hidden=true;return fetch('/stamps/'+slug+'/c/'+token+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){o.className='msg '+(r.ok?'ok':'bad');o.textContent=r.ok?j.message:((j.errors&&Object.values(j.errors)[0])||j.message||'Something went wrong');o.hidden=false;return r.ok})}).catch(function(){o.className='msg bad';o.textContent='No connection. Please try again.';o.hidden=false})}
-document.getElementById('pf').addEventListener('submit',function(e){e.preventDefault();var d=document.getElementById('bd').value;post('/profile',{birthday:d?d.slice(5):'',consent:document.getElementById('cs').checked},'pm')});
-document.getElementById('fb').addEventListener('submit',function(e){e.preventDefault();post('/feedback',{rating:document.getElementById('rt').value,message:document.getElementById('fm').value,website:document.getElementById('fw').value},'fo').then(function(ok){if(ok)document.getElementById('fm').value=''})});
+var pfm=document.getElementById('pf');if(pfm)pfm.addEventListener('submit',function(e){e.preventDefault();var d=document.getElementById('bd').value;post('/profile',{birthday:d?d.slice(5):'',consent:document.getElementById('cs').checked},'pm')});
+var fbm=document.getElementById('fb');if(fbm)fbm.addEventListener('submit',function(e){e.preventDefault();post('/feedback',{rating:document.getElementById('rt').value,message:document.getElementById('fm').value,website:document.getElementById('fw').value},'fo').then(function(ok){if(ok)document.getElementById('fm').value=''})});
 })();`;
   return shell(p, app, body, script, nonce, `${p.name} · Stamp card`);
 }
