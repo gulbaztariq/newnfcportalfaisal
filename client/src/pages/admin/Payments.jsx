@@ -21,7 +21,7 @@ export function Subscriptions() {
   const add = (years) => setEdit((e) => { const [y, m, dd] = (e.ends_at || new Date().toISOString().slice(0, 10)).split('-').map(Number); const d = new Date(Date.UTC(y + years, m - 1, dd)); return { ...e, ends_at: d.toISOString().slice(0, 10) }; });
   return (
     <>
-      <PageHeader title="Subscriptions" description="Plans subscribed by users. You can extend or shorten any subscription." />
+      <PageHeader title="Subscriptions" description="Plans subscribed by users. You can extend or shorten any subscription. A Pending subscription is waiting for its payment to be approved: until then the user keeps the plan they run now, including a plan from an activation link." />
       <TableCard title="Subscribed user plans" list={list} toolbar={<>
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={statusOpts(['active', 'inactive', 'pending'])} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search user..." />
@@ -37,10 +37,10 @@ export function Subscriptions() {
         ]} />
       </TableCard>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} icon={CalendarClock} title="Change subscription end date" description={edit && `${edit.name} · ${edit.plan}`}
-        footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
+        footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save} disabled={!edit?.ends_at || edit.ends_at < new Date().toISOString().slice(0, 10)}>Save</Button></>}>
         {edit && (
           <div className="space-y-4">
-            <Field label="End date"><Input type="date" min={new Date().toISOString().slice(0, 10)} value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
+            <Field label="End date" hint="Required. To end the plan now, pick today's date." error={edit.ends_at && edit.ends_at < new Date().toISOString().slice(0, 10) ? 'The end date cannot be in the past' : undefined}><Input type="date" min={new Date().toISOString().slice(0, 10)} value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
             <div className="flex flex-wrap gap-2">{[1, 2, 3, 5].map((y) => <Button key={y} size="sm" variant="soft" onClick={() => add(y)}>+{y} year{y > 1 ? 's' : ''}</Button>)}</div>
             <Field label="Notes"><Textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
           </div>

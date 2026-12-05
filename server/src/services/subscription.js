@@ -123,4 +123,22 @@ async function loyalty(userId) {
   return sub && new Date(sub.ends_at) >= new Date() ? sub : null;
 }
 
-module.exports = { kindOf, loyalty, defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, vcardAllowance, applyCoupon, consumeCoupon, endDate, isExpired };
+/**
+ * How many accounts run each plan right now: an account counts once, under its card plan (its own active subscription, else the best plan
+ * from an activated link) and, separately, under its loyalty plan. Subscriptions of deleted accounts are ignored.
+ */
+async function holderCounts() {
+  const { User, ShortLink } = require('../models'); const { Op } = require('sequelize');
+  const subs = await Subscription.findAll({ where: { status: 'active' }, attributes: ['user_id', 'plan_id', 'kind'], include: [{ model: User, attributes: ['id'], required: true }] });
+  const counts = {}; const hasCard = new Set();
+  for (const x of subs) { counts[x.plan_id] = (counts[x.plan_id] || 0) + 1; if (x.kind !== 'loyalty') hasCard.add(x.user_id); }
+  const links = await ShortLink.findAll({ where: { kind: 'vcard', status: true, plan_id: { [Op.ne]: null }, user_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, [Op.or]: [{ expires_at: null }, { expires_at: { [Op.gte]: new Date() } }] }, attributes: ['user_id', 'plan_id'] });
+  const plans = Object.fromEntries((await Plan.findAll({ attributes: ['id', 'price'] })).map((p) => [p.id, Number(p.price)]));
+  const best = {};
+  for (const l of links) { if (hasCard.has(l.user_id) || plans[l.plan_id] === undefined) continue; if (!best[l.user_id] || plans[l.plan_id] > plans[best[l.user_id]]) best[l.user_id] = l.plan_id; }
+  const alive = new Set((await User.findAll({ where: { id: Object.keys(best) }, attributes: ['id'] })).map((u) => u.id));
+  for (const [uid, pid] of Object.entries(best)) if (alive.has(Number(uid))) counts[pid] = (counts[pid] || 0) + 1;
+  return counts;
+}
+
+module.exports = { holderCounts, kindOf, loyalty, defaultPlan, upgradeCredit, renew, activate, current, assignDefaultPlan, canCreateVcard, vcardAllowance, applyCoupon, consumeCoupon, endDate, isExpired };

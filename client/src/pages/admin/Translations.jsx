@@ -49,6 +49,7 @@ export function Translations() {
                           <Input className="h-9" dir="auto" maxLength={200} value={values[r.key] || ''} onChange={(e) => set(r.key, e.target.value)} placeholder={r.standard} aria-label={`Your text for ${r.english}`} />
                           {values[r.key] && <Button size="icon-sm" variant="ghost" onClick={() => set(r.key, '')} aria-label="Use the standard text"><RotateCcw /></Button>}
                         </div>
+                        {(values[r.key] || '').length >= 150 && <p className={`mt-1 text-xs ${(values[r.key] || '').length >= 200 ? 'text-danger' : 'text-muted-foreground'}`}>{(values[r.key] || '').length} / 200 characters{(values[r.key] || '').length >= 200 ? ' - this is the limit, longer text is not accepted' : ''}</p>}
                       </td>
                     </tr>
                   ))}
