@@ -92,6 +92,23 @@ export function MediaTab({ v, form, locked, Upgrade, vcardId, onVideo }) {
 /* ------------------------------------------------------ payment links */
 const PAY_TYPES = [{ value: 'link', label: 'Payment link' }, { value: 'paypal', label: 'PayPal' }, { value: 'upi', label: 'UPI / wallet' }, { value: 'bank', label: 'Bank' }, { value: 'crypto', label: 'Crypto' }];
 /** bank & wallet accounts: as many as wanted; the card shows each with Copy buttons so the number can be pasted into a banking app */
+/** bank / wallet name: type freely, or pick from a list that opens on focus and narrows while typing */
+function NameSuggest({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const q = (value || '').trim().toLowerCase();
+  const opts = [...PK_BANKS, ...PK_WALLETS].filter((n) => !q || n.toLowerCase().includes(q)).slice(0, 8);
+  return (
+    <div className="relative">
+      <Input placeholder="Choose or type a name" value={value} autoComplete="off" onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} onChange={(e) => { onChange(e.target.value); setOpen(true); }} />
+      {open && opts.length > 0 && !opts.some((n) => n.toLowerCase() === q) && (
+        <ul role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1 max-h-56 overflow-auto rounded-xl border border-border bg-card p-1 shadow-lift">
+          {opts.map((n) => <li key={n} role="option" aria-selected="false" onMouseDown={(e) => { e.preventDefault(); onChange(n); setOpen(false); }} className="cursor-pointer rounded-lg px-3 py-1.5 text-sm hover:bg-muted">{n}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function BankAccountsCard({ v, form }) {
   const list = v.bank_accounts || [];
   const upd = (i, patch) => form.set('bank_accounts', list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -100,15 +117,13 @@ function BankAccountsCard({ v, form }) {
       <CardHeader icon={Landmark} title="Bank & wallet accounts" description="Add as many accounts as you like. Visitors get a Copy button for each number, ready to paste into their banking app."
         actions={<Button size="sm" onClick={() => form.set('bank_accounts', [...list, { kind: 'bank', name: '', title: '', account: '', iban: '', note: '' }])}><Plus />Add account</Button>} />
       <CardBody>
-        <datalist id="pk-bank-names">{[...PK_BANKS, ...PK_WALLETS].map((n) => <option key={n} value={n} />)}</datalist>
         {!list.length ? <EmptyState icon={Landmark} title="No accounts yet" description="Add a bank account, Easypaisa, JazzCash or any other wallet." /> : (
           <div className="space-y-3">
             {list.map((a, i) => (
               <motion.div layout key={i} className="space-y-3 rounded-2xl border border-border p-3.5">
                 <div className="flex flex-wrap items-end gap-3">
                   <Field label="Bank or wallet" className="min-w-52 flex-[2]" hint="Pick from the list or type your own">
-                    <Input list="pk-bank-names" placeholder="Choose or type a name" value={a.name || ''} autoComplete="off"
-                      onChange={(e) => upd(i, { name: e.target.value, kind: kindOf(e.target.value) })} />
+                    <NameSuggest value={a.name || ''} onChange={(name) => upd(i, { name, kind: kindOf(name) })} />
                   </Field>
                   <Segmented size="sm" id={`bk-${i}`} value={a.kind || 'bank'} onChange={(x) => upd(i, { kind: x })} options={[{ value: 'bank', label: 'Bank', icon: Landmark }, { value: 'wallet', label: 'Wallet', icon: Smartphone }]} />
                   <Button variant="danger-soft" size="icon" onClick={() => form.set('bank_accounts', list.filter((_, j) => j !== i))} aria-label="Remove account"><Trash2 /></Button>
