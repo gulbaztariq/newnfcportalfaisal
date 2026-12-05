@@ -328,6 +328,18 @@ module.exports = function usersRouter(role) {
     }));
   }
   /** the super admin sees the panel as this user (role 'user') or this staff member (admin role) does; the banner brings them back */
+  if (role === 'user') {
+    // give a user a plan (a business-card plan or a loyalty plan); only the same kind of plan they hold is replaced
+    r.post('/:id/plan', wrap(async (req, res) => {
+      const user = await User.findOne({ where: { id: req.params.id, role: 'user' } });
+      if (!user) fail(404, 'Not found');
+      const plan = await Plan.findByPk(req.body.plan_id);
+      if (!plan) fail(422, 'Validation failed', { plan_id: 'Select a plan' });
+      const sub = await subs.activate(user.id, plan, { paymentType: 'admin' });
+      audit(req, 'user.plan', 'user', user.id, { plan: plan.name, kind: plan.kind });
+      res.json({ message: `${plan.name} is now active for ${user.fullName()}`, data: sub });
+    }));
+  }
   r.post('/:id/impersonate', wrap(async (req, res) => {
     if (req.impersonator) fail(422, 'Go back to your own account first');
     const user = await User.scope('withSecrets').findOne({ where: { id: req.params.id, role: roleWhere } });
