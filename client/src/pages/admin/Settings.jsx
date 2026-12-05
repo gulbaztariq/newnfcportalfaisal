@@ -44,7 +44,7 @@ const TABS = [
 
 function SaveBar({ onSave, saving }) {
   return (
-    <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass sticky bottom-4 z-10 mt-8 mb-2 flex items-center justify-between gap-3 rounded-2xl border border-border p-3 pl-5 shadow-lift">
+    <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="glass sticky bottom-4 z-10 mt-10 mb-6 flex items-center justify-between gap-3 rounded-2xl border border-border p-3 pl-5 shadow-lift">
       <p className="text-sm text-muted-foreground">Changes apply immediately after saving.</p>
       <Button onClick={onSave} loading={saving}><Save />Save changes</Button>
     </motion.div>

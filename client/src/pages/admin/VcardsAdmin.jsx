@@ -5,7 +5,7 @@ import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, Co
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, fullName } from '@/lib/format';
 import { PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Switch, Badge, UserCell, EmptyState, Skeleton, Card, Segmented, Dialog, Button, Field, Input, Select, useList, run, confirm } from '@/components/ui';
 
 /** Live, scaled preview of a template or profile */
@@ -76,13 +76,13 @@ export function Vcards() {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addForm, setAddForm] = useState({ user_id: '', name: '', template_id: '' });
-  const openAdd = () => { setAddForm({ user_id: '', name: '', template_id: '' }); setAdding(true); if (!users.length) api.get('/admin/users', { params: { per_page: 100, role: 'user' } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${u.first_name} ${u.last_name} (${u.email})` })))); };
+  const openAdd = () => { setAddForm({ user_id: '', name: '', template_id: '' }); setAdding(true); if (!users.length) api.get('/admin/users', { params: { per_page: 100, role: 'user' } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${fullName(u)} (${u.email})` })))); };
   const addCard = async () => { setBusy(true); try { await run(api.post('/admin/vcards', addForm)); setAdding(false); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   const removeMany = async () => {
     if (!(await confirm({ title: `Delete ${selected.length} ${selected.length === 1 ? 'profile' : 'profiles'}?`, description: 'Their public links stop working immediately.' }))) return;
     await run(api.post('/admin/vcards/bulk-delete', { ids: selected })).catch(() => {}); setSelected([]); list.reload();
   };
-  const openClone = (v) => { setCloning(v); setCloneTo(v.user?.id || ''); if (!users.length) api.get('/admin/users', { params: { per_page: 100 } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${u.first_name} ${u.last_name} (${u.email})` })))); };
+  const openClone = (v) => { setCloning(v); setCloneTo(v.user?.id || ''); if (!users.length) api.get('/admin/users', { params: { per_page: 100 } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${fullName(u)} (${u.email})` })))); };
   const clone = async () => { setBusy(true); try { await run(api.post(`/admin/vcards/${cloning.id}/clone`, { user_id: cloneTo })); setCloning(null); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   return (
     <>

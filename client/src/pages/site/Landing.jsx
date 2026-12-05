@@ -87,7 +87,7 @@ function Phone({ slug = 'vcard8', className }) {
   );
 }
 
-function Hero({ s, professions }) {
+function Hero({ s, professions, free = true }) {
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 1], [0, 140]);
@@ -115,7 +115,7 @@ function Hero({ s, professions }) {
           </motion.p>
           <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.6 }} className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">{s.home_sub_text}</motion.p>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85, duration: 0.6 }} className="mt-9 flex flex-wrap items-center gap-3">
-            <ButtonLink as={Link} to={s.register_enable !== '0' ? '/register' : '/login'} size="xl" className="group">Create your card free <ArrowRight className="transition-transform group-hover:translate-x-1" /></ButtonLink>
+            <ButtonLink as={Link} to={s.register_enable !== '0' ? '/register' : '/login'} size="xl" className="group">{free ? 'Create your card free' : 'Get your card'} <ArrowRight className="transition-transform group-hover:translate-x-1" /></ButtonLink>
             <ButtonLink href="#templates" variant="outline" size="xl"><LayoutTemplate />Browse templates</ButtonLink>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.05 }} className="mt-10 flex items-center gap-4">
@@ -335,7 +335,7 @@ function Pricing({ plans, registerEnabled }) {
                 <div key={p.id} className={cn('relative flex flex-col rounded-3xl border bg-card p-8 shadow-soft transition duration-500 hover:-translate-y-1 hover:shadow-lift', featured ? 'border-beam border-transparent shadow-glow' : 'border-border')}>
                   {featured && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-linear-to-r from-violet-600 to-fuchsia-600 px-3 py-1 text-xs font-semibold text-white shadow-lg">Most popular</span>}
                   <p className="font-display text-lg font-bold">{p.name}</p>
-                  <p className="mt-4 flex items-baseline gap-1"><span className="font-display text-5xl font-extrabold tracking-tight">{p.currency?.currency_icon || '$'}{Number(p.price).toLocaleString()}</span><span className="text-muted-foreground">{p.custom_duration_days ? ` for ${formatDays(p.custom_duration_days)}` : per[p.frequency]}</span></p>
+                  <p className="mt-4 flex items-baseline gap-1"><span className="font-display text-5xl font-extrabold tracking-tight">{p.currency?.currency_icon || '$'}{/[A-Za-z]$/.test(p.currency?.currency_icon || '') ? ' ' : ''}{Number(p.price).toLocaleString()}</span><span className="text-muted-foreground">{p.custom_duration_days ? ` for ${formatDays(p.custom_duration_days)}` : per[p.frequency]}</span></p>
                   {p.trial_days > 0 ? <p className="mt-2 text-sm font-medium text-primary">{p.trial_days}-day free trial</p> : <p className="mt-2 text-sm text-muted-foreground">No credit card required</p>}
                   <ul className="mt-7 flex-1 space-y-3 text-sm">
                     <li className="flex gap-3"><Check className="size-5 shrink-0 text-success" /><span><b>{p.no_of_vcards}</b> digital card{p.no_of_vcards > 1 ? 's' : ''}</span></li>
@@ -543,7 +543,7 @@ export default function Landing() {
     <div className="overflow-x-clip">
       <ScrollProgress />
       <Navbar settings={s} />
-      <Hero s={s} professions={professions.length ? professions : ['everyone']} />
+      <Hero s={s} free={d.plans.some((p) => Number(p.price) === 0)} professions={professions.length ? professions : ['everyone']} />
       <Professions templates={d.templates} />
       {s.front_sec_features !== '0' && <Deferred id="features"><Features features={d.features} /></Deferred>}
       <Deferred id="shop" minHeight={500}><ShopSection /></Deferred>
