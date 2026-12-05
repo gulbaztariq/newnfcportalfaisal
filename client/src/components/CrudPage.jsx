@@ -58,7 +58,7 @@ export default function CrudPage({ title, description, endpoint, singular, icon,
     const body = fields.some((f) => f.type === 'image') ? toFormData(payload) : payload;
     try { await run(editing ? api.put(`${endpoint}/${editing.id}`, body) : api.post(endpoint, body)); setOpen(false); list.reload(); } catch (ex) { form.setErrors(ex.errors || {}); } finally { setSaving(false); }
   };
-  const remove = async (row) => { if (await confirm({ title: `Delete this ${singular.toLowerCase()}?` })) { await run(api.delete(`${endpoint}/${row.id}`)).catch(() => {}); list.reload(); } };
+  const remove = async (row) => { if (await confirm({ title: `Delete this ${/^[A-Z0-9]{2,5}$/.test(singular) ? singular : singular.toLowerCase()}?` })) { await run(api.delete(`${endpoint}/${row.id}`)).catch(() => {}); list.reload(); } };
   const hasActions = canEdit || canDelete || view;
   const [selected, setSelected] = useState([]);
   const removeMany = async () => {

@@ -331,7 +331,7 @@ export const CrudTable = forwardRef(function CrudTable({
     try { await run(editing ? api.put(`${endpoint}/${editing.id}`, body) : api.post(endpoint, body)); setOpen(false); list.reload(); onChanged?.(); } catch (ex) { form.setErrors(ex.errors || {}); } finally { setSaving(false); }
   };
   const remove = async (row) => {
-    if (!(await confirm({ title: `Delete this ${singular.toLowerCase()}?` }))) return;
+    if (!(await confirm({ title: `Delete this ${/^[A-Z0-9]{2,5}$/.test(singular) ? singular : singular.toLowerCase()}?` }))) return;
     await run(api.delete(`${endpoint}/${row.id}`)).catch(() => {});
     list.reload(); onChanged?.();
   };

@@ -701,7 +701,7 @@ r.get('/plans', wrap(async (req, res) => {
   const plans = await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] });
   const s = await settings.publicSettings();
   const gateways = [...payments.NAMES, 'manual_payment'].filter((g) => s[`${g}_enable`] === '1').map((g) => g.replace('_payment', ''));
-  res.json({ data: plans, current: await links.userPlan(req.user.id), current_loyalty: await subs.loyalty(req.user.id), gateways, manual_payment_guide: manualGuide({ ...s, invoice_bank_details: (await settings.all()).invoice_bank_details }), features: M.PLAN_FEATURES });
+  res.json({ data: plans, current: await links.userPlan(req.user.id), current_loyalty: await subs.loyalty(req.user.id), gateways, manual_payment_guide: manualGuide({ ...s, invoice_bank_details: (await settings.all()).invoice_bank_details }), manual_ready: !!String((await settings.all()).invoice_bank_details || '').trim() || (!!s.manual_payment_guide && !/^<p>Transfer the amount to our bank account and upload the receipt\.<\/p>$/.test(String(s.manual_payment_guide).trim())), features: M.PLAN_FEATURES });
 }));
 
 r.post('/coupon/check', wrap(async (req, res) => {

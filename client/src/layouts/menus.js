@@ -140,8 +140,9 @@ export const userMenu = (user, features) => hideByPlan(filterMenu([
 /** menu entries whose feature is not in the owner's plans are hidden (the server refuses them as well) */
 const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/stamps': 'stamp_cards', '/user/reviews': 'google_reviews', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
 function hideByPlan(groups, features) {
-  if (!features) return groups;
-  return groups.map((g) => ({ ...g, items: g.items.filter((i) => !PLAN_FEATURE[i.to] || features[PLAN_FEATURE[i.to]]) })).filter((g) => g.items.length);
+  if (features === false) return groups; // the plan could not be read: show everything, the server still refuses what is not included
+  const f = features || {}; // still loading: plan-gated entries stay hidden so the menu never flashes items the plan lacks
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => !PLAN_FEATURE[i.to] || f[PLAN_FEATURE[i.to]]) })).filter((g) => g.items.length);
 }
 
 /** flatten for the command palette */

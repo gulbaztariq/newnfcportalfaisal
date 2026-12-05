@@ -324,7 +324,7 @@ function Pricing({ plans, registerEnabled }) {
   return (
     <section className="cv-auto relative overflow-hidden bg-muted/40 py-28">
       <div className="mx-auto max-w-6xl px-6">
-        <SectionHead eyebrow="Pricing" title="Simple pricing that grows with you" text={plans.some((p) => Number(p.price) === 0) ? 'Start free. Upgrade when you need more cards, templates and features.' : 'Pick a plan, upgrade when you need more cards, templates and features.'} />
+        <SectionHead eyebrow="Pricing" title="Simple pricing that grows with you" text={plans.some((p) => Number(p.price) === 0) ? 'Start free. Upgrade when you need more templates and features.' : 'Pick a plan, upgrade when you need more templates and features.'} />
         {freqs.length > 1 && <div className="mb-12 flex justify-center"><Segmented id="price" value={freq} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : f[0].toUpperCase() + f.slice(1) }))} /></div>}
         <AnimatePresence mode="wait">
           <motion.div key={freq} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}

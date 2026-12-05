@@ -29,7 +29,7 @@ export default function TemplateGallery({ templates, value, onChange }) {
 
   const shown = useMemo(() => {
     const text = q.trim().toLowerCase();
-    let rows = templates.filter((t) => (!text || `${t.name} ${t.profession} ${t.category} ${t.description || ''}`.toLowerCase().includes(text)) && (!cat || t.category === cat) && (!mine || t.allowed !== false));
+    let rows = templates.filter((t) => (!text || `${t.name} ${t.profession} ${t.category} ${t.description || ''}`.toLowerCase().includes(text)) && (!cat || t.category === cat) && (!mine || t.allowed === true));
     if (sort === 'favourites') rows = rows.filter((t) => favs.includes(t.slug));
     const rank = (t) => (t.id === value ? 0 : t.featured ? 1 : t.collection === 'signature' ? 2 : 3);
     if (sort === 'recommended') rows = [...rows].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
@@ -62,7 +62,7 @@ export default function TemplateGallery({ templates, value, onChange }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.slice(0, limit).map((t) => {
             const on = value === t.id;
-            const locked = t.allowed === false;
+            const locked = t.allowed !== true;
             return (
               <motion.div key={t.id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -4 }}
                 className={cn('group relative overflow-hidden rounded-3xl border-2 bg-card transition-colors', on ? 'border-primary shadow-glow' : 'border-border hover:border-primary/40')}>
@@ -116,7 +116,7 @@ function FullPreview({ t, applied, onClose, onUse, onPrev, onNext, fav, onFav })
               {[['phone', Smartphone], ['desktop', Monitor]].map(([d, I]) => <button key={d} type="button" onClick={() => setDevice(d)} aria-pressed={device === d} aria-label={`${d} width`} className={cn('grid size-9 cursor-pointer place-items-center rounded-lg transition', device === d ? 'bg-white text-zinc-900' : 'text-white/70 hover:text-white')}><I className="size-4" /></button>)}
             </div>
             <button type="button" onClick={onFav} aria-pressed={!!fav} aria-label="Favourite" className={cn('grid size-10 cursor-pointer place-items-center rounded-xl transition', fav ? 'bg-rose-500 text-white' : 'bg-white/10 text-white hover:bg-white/20')}><Heart className="size-4" fill={fav ? 'currentColor' : 'none'} /></button>
-            {applied ? <Badge tone="success" dot>Applied</Badge> : <Button onClick={onUse} disabled={t.allowed === false}>{t.allowed === false ? <><Lock />Not in your plan</> : <><Check />Use this template</>}</Button>}
+            {applied ? <Badge tone="success" dot>Applied</Badge> : <Button onClick={onUse} disabled={t.allowed !== true}>{t.allowed !== true ? <><Lock />Not in your plan</> : <><Check />Use this template</>}</Button>}
             <button type="button" onClick={onClose} aria-label="Close preview" className="grid size-10 cursor-pointer place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20"><X className="size-5" /></button>
           </div>
           <div className="relative flex min-h-0 flex-1 items-center justify-center gap-4 px-3 pb-4">
