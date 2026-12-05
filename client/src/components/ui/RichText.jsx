@@ -15,10 +15,13 @@ function Btn({ on, active, icon: I, title }) {
 
 /** Tiptap rich-text editor that emits HTML */
 export default function RichText({ value, onChange, height = 220, placeholder = 'Start writing...' }) {
-  const editor = useEditor({
+  let editor = null; // handleKeyDown reads it once the editor exists
+  editor = useEditor({
     extensions: [StarterKit.configure({ link: false }), Link.configure({ openOnClick: false, autolink: true })],
     content: value || '',
-    editorProps: { attributes: { class: 'tiptap prose-content px-4 py-3 text-sm', 'data-placeholder': placeholder, 'aria-label': placeholder || 'Text editor', 'aria-multiline': 'true' } },
+    editorProps: { attributes: { class: 'tiptap prose-content px-4 py-3 text-sm', 'data-placeholder': placeholder, 'aria-label': placeholder || 'Text editor', 'aria-multiline': 'true' },
+      // select-all must cover the whole text, whatever the browser or an automated keypress does by default
+      handleKeyDown: (view, e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); editor?.commands.selectAll(); return true; } return false; } },
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
   });
   useEffect(() => {
