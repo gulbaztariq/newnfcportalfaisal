@@ -809,6 +809,11 @@ async function linkBody(b, row) {
     if (b.target_type === 'store') { const st = await M.WhatsappStore.findByPk(b.store_id); if (!st) fail(422, 'Validation failed', { store_id: 'Select a store' }); d.store_id = st.id; d.user_id = st.user_id; }
   }
   if (b.user_id !== undefined && b.target_type !== 'vcard' && b.target_type !== 'store') d.user_id = b.user_id || null;
+  if (row && b.plan_id !== undefined) { // re-point an activation link to another business-card plan
+    const plan = await M.Plan.findByPk(b.plan_id);
+    if (!plan || plan.kind !== 'cards') fail(422, 'Validation failed', { plan_id: 'Choose a business card plan' });
+    d.plan_id = plan.id;
+  }
   for (const k of ['status', 'locked']) if (b[k] !== undefined) d[k] = toBool(b[k]);
   return d;
 }
