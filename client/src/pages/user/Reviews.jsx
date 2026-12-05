@@ -27,7 +27,7 @@ function PageForm({ page, onSaved }) {
   const remove = async () => {
     if (!(await confirm({ title: 'Delete your review page?', description: 'The page, its QR link, every rating and every private message are removed for good. Printed QR codes and NFC cards pointing to it will stop working. This cannot be undone.', confirmText: 'Delete review page' }))) return;
     setRemoving(true);
-    try { await run(api.del('/user/reviews')); onSaved({}); } catch { /* shown by run */ } finally { setRemoving(false); }
+    try { await run(api.delete('/user/reviews')); onSaved({}); } catch { /* shown by run */ } finally { setRemoving(false); }
   };
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', google_url: 'required', headline: 'max:160', thank_you: 'max:300' }, { name: 'Business name', google_url: 'Google review link' })) return;
@@ -151,7 +151,7 @@ function Messages({ onChanged }) {
         { key: '_a', label: '', className: 'text-right', render: (m) => (
           <Actions>
             {m.status === 'new' ? <Action icon={Check} label="Mark as done" tone="success" onClick={() => act(api.patch(`/user/reviews/messages/${m.id}`, { status: 'done' }))} /> : <Action icon={Undo2} label="Mark as new" tone="info" onClick={() => act(api.patch(`/user/reviews/messages/${m.id}`, { status: 'new' }))} />}
-            <Action icon={Trash2} label="Delete" tone="danger" onClick={async () => { if (await confirm({ title: 'Delete this note?', description: 'This cannot be undone.' })) act(api.del(`/user/reviews/messages/${m.id}`)); }} />
+            <Action icon={Trash2} label="Delete" tone="danger" onClick={async () => { if (await confirm({ title: 'Delete this note?', description: 'This cannot be undone.' })) act(api.delete(`/user/reviews/messages/${m.id}`)); }} />
           </Actions>
         ) },
       ]} />

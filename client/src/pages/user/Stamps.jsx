@@ -42,7 +42,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
     const fd = new FormData(); fd.append('image', file); setBusy(kind);
     try { const data = await run(api.post(`/user/stamps/image/${kind}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })); setImgs((i) => ({ ...i, [kind]: data?.program?.[`${kind}_image`] || '' })); toast.success('Image saved'); } catch { /* run shows the error */ } finally { setBusy(''); }
   };
-  const drop = async (kind) => { try { await run(api.del(`/user/stamps/image/${kind}`)); setImgs((i) => ({ ...i, [kind]: '' })); } catch { /* shown */ } };
+  const drop = async (kind) => { try { await run(api.delete(`/user/stamps/image/${kind}`)); setImgs((i) => ({ ...i, [kind]: '' })); } catch { /* shown */ } };
   const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
@@ -300,7 +300,7 @@ function Customers({ program, onChanged }) {
     if (!(cnic ? form.validate({ name: 'required', cnic: 'required', email: 'required' }, { name: 'Name', cnic: 'CNIC', email: 'E-mail' }) : form.validate({ phone: 'required' }, { phone: 'Mobile number' }))) return;
     try { await run(api.post('/user/stamps/customers', form.values)); setAdding(false); form.setValues(blank); list.reload(); onChanged(); } catch (e) { form.setErrors(e.errors); }
   };
-  const remove = async (c) => { if (await confirm({ title: `Remove ${c.name || c.ident || phoneShow(c.phone)}?`, description: 'Their card and stamps are deleted. This cannot be undone.' })) act(api.del(`/user/stamps/customers/${c.id}`)); };
+  const remove = async (c) => { if (await confirm({ title: `Remove ${c.name || c.ident || phoneShow(c.phone)}?`, description: 'Their card and stamps are deleted. This cannot be undone.' })) act(api.delete(`/user/stamps/customers/${c.id}`)); };
   return (
     <>
       <TableCard title="Customers" list={list} toolbar={<>
@@ -425,7 +425,7 @@ function StaffTab({ program, limit }) {
     try { await run(edit.id ? api.put(`/user/stamps/staff/${edit.id}`, form.values) : api.post('/user/stamps/staff', form.values)); setEdit(null); load(); } catch (e) { form.setErrors(e.errors); }
   };
   const toggle = async (r) => { await run(api.put(`/user/stamps/staff/${r.id}`, { active: !r.active })).catch(() => {}); load(); };
-  const remove = async (r) => { if (await confirm({ title: `Remove ${r.name}?`, description: 'Their PIN stops working. Stamps they gave keep their name in the records.' })) { await run(api.del(`/user/stamps/staff/${r.id}`)).catch(() => {}); load(); } };
+  const remove = async (r) => { if (await confirm({ title: `Remove ${r.name}?`, description: 'Their PIN stops working. Stamps they gave keep their name in the records.' })) { await run(api.delete(`/user/stamps/staff/${r.id}`)).catch(() => {}); load(); } };
   return (
     <>
       <Card>
@@ -475,7 +475,7 @@ export default function UserStamps() {
   const switchTo = (id) => { if (id === cid) return; setCreating(false); setTab('overview'); setD(null); load(id); };
   const removeCampaign = async () => {
     if (!(await confirm({ title: `Delete the campaign "${d.program.name}"?`, description: 'Its customers, stamps, staff accounts and feedback are deleted for good, and its QR code and link stop working. This cannot be undone.' }))) return;
-    await run(api.del(`/user/stamps/campaigns/${d.program.id}`)).catch(() => null);
+    await run(api.delete(`/user/stamps/campaigns/${d.program.id}`)).catch(() => null);
     setTab('overview'); setD(null); load(null);
   };
   const header = <PageHeader title="Stamp cards" description="A digital loyalty card for your restaurant or shop. Customers collect stamps and earn a reward, with no app to install." />;
