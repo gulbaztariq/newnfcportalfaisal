@@ -58,6 +58,7 @@ export default function Dashboard() {
                   <p className="truncate text-xs text-muted-foreground">{h}</p>
                 </Link>
               ))}
+              <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-5">Order sales counts every order placed this month, paid or not. Profit analytics and the Ledger count only orders that are paid or delivered (cash on delivery once the courier settles), so they are lower until orders are paid.</p>
             </CardBody>
           </Card>
         </Reveal>
