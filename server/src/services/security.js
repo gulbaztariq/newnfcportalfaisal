@@ -103,6 +103,7 @@ function adminAuditLogger(req, res, next) {
     // req.path is rewritten by nested routers while the request runs, so the full original URL is used
     const full = String(req.originalUrl || '').split('?')[0].replace(/^\/api\/admin/, '');
     const parts = full.split('/').filter(Boolean);
+    if (parts.at(-1) === 'quote') return; // a price preview changes nothing, so it is not an audit entry
     const id = parts.find((x, i) => i > 0 && /^\d+$/.test(x)) || null;
     const words = parts.filter((x) => !/^\d+$/.test(x));
     const verb = { POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' }[req.method] || req.method.toLowerCase();

@@ -123,7 +123,7 @@ function GoogleContacts() {
       <CardHeader icon={Users} title={<span className="flex items-center gap-2">Google Contacts{st.connected && <Badge tone="success">Connected</Badge>}</span>} description="Every new lead is added to your Google Contacts, so it is on your phone straight away." />
       <CardBody className="space-y-3">
         {!st.configured ? <p className="text-sm text-muted-foreground">Google Contacts sync is not available yet. Please contact support to have it switched on.</p> : !st.connected ? (
-          <><p className="text-sm text-muted-foreground">You choose the Google account and can disconnect any time. Only contacts are written; your existing contacts are not read.</p><Button onClick={connect} loading={busy}>Connect Google</Button></>
+          <><p className="text-sm text-muted-foreground">You choose the Google account and can disconnect any time. Leads are added to your Google Contacts; your existing contacts are never read.</p><Button onClick={connect} loading={busy}>Connect Google</Button></>
         ) : (
           <>
             <p className="text-sm">Connected as <b>{st.email || 'your Google account'}</b></p>

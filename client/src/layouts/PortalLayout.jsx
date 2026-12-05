@@ -240,7 +240,7 @@ export default function PortalLayout({ area }) {
               <MenuTrigger asChild>
                 <button type="button" className="ml-1 flex cursor-pointer items-center gap-2 rounded-xl p-1 pr-2 transition hover:bg-muted">
                   <Avatar src={user.avatar} name={fullName(user)} size={32} />
-                  <span className="hidden text-left sm:block"><span className="block text-[13px] leading-tight font-semibold">{user.first_name}</span><span className="block text-[11px] leading-tight text-foreground/70">{label(user.role)}</span></span>
+                  <span className="hidden text-left sm:block"><span className="block max-w-[140px] truncate text-[13px] leading-tight font-semibold">{[user.first_name, user.last_name].filter(Boolean).join(' ')}</span><span className="block text-[11px] leading-tight text-foreground/70">{label(user.role)}</span></span>
                   <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
                 </button>
               </MenuTrigger>
