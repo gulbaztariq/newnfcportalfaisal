@@ -148,6 +148,7 @@ export function UserPlans() {
               {payable > 0 && pay.payment_type === 'manual' && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-4 overflow-hidden">
                   <div className="prose-content rounded-2xl border border-border p-4 text-sm" dangerouslySetInnerHTML={{ __html: d.manual_payment_guide || '' }} />
+                  {d.manual_ready === false && <p className="rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">The bank or wallet account details have not been added yet, so please contact us for them before you pay.</p>}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Reference / notes"><Textarea rows={3} value={pay.notes} onChange={(e) => setPay({ ...pay, notes: e.target.value })} /></Field>
                     <Field label="Receipt"><ImageUpload value={pay.attachment} onChange={(f) => setPay({ ...pay, attachment: f })} label="Upload receipt" hint="Image or PDF" accept="image/png,image/jpeg,image/webp,application/pdf" /></Field>

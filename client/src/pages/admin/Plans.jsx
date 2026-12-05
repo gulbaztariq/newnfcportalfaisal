@@ -74,13 +74,15 @@ export function PlanForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [lookups, setLookups] = useState(null);
+  const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [qs] = useSearchParams();
   const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
   useEffect(() => {
     api.get('/admin/lookups').then(({ data }) => setLookups(data));
-    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, max_branches: data.data.max_branches ?? 0, max_staff: data.data.max_staff ?? 0, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) }));
+    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, max_branches: data.data.max_branches ?? 0, max_staff: data.data.max_staff ?? 0, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) })).catch(() => setMissing(true));
   }, [id]); // eslint-disable-line
+  if (missing) return <><Link to="/admin/plans" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All plans</Link><Card><EmptyState icon={Package} title="Plan not found" description="This plan does not exist or was deleted." /></Card></>;
   if (!lookups) return <Skeleton className="h-[600px] rounded-3xl" />;
   const v = form.values;
   const toggleTpl = (tid) => form.set('template_ids', v.template_ids.includes(tid) ? v.template_ids.filter((x) => x !== tid) : [...v.template_ids, tid]);

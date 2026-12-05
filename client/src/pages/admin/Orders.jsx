@@ -168,6 +168,7 @@ function RemainingPaymentDialog({ order, accounts, taxRate = 0, taxName = 'Tax',
 /* ================================================================ detail */
 export function OrderDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { settings } = useAuth();
   const [d, setD] = useState(null);
   const [cities, setCities] = useState(null);
@@ -258,6 +259,7 @@ export function OrderDetail() {
             {next && <Button onClick={() => moveTo(next)} loading={busy === next}>Move to {d.labels[next]}</Button>}
             {!terminal && <Button variant="danger-soft" onClick={async () => { if (await confirm({ title: 'Cancel this order?', description: 'Stock taken for it goes back to inventory.', confirmText: 'Cancel order' })) setStatus('cancelled'); }}>Cancel</Button>}
             {o.order_status === 'shipped' && <Button variant="outline" onClick={() => setStatus('returned')}>Mark returned</Button>}
+            {terminal && <Button variant="danger-soft" onClick={async () => { if (await confirm({ title: `Delete order ${o.order_number}?`, description: 'The order is removed for good. This cannot be undone.', confirmText: 'Delete order' })) { await run(api.delete(`/admin/orders/${o.id}`)).catch(() => null) && navigate('/admin/orders'); } }}><Trash2 />Delete</Button>}
           </div>
         </CardBody>
       </Card>

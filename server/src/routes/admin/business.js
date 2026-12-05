@@ -69,7 +69,7 @@ r.put('/nfc-cards/:id/components', wrap(async (req, res) => {
 }));
 /** paginated, searchable product list (the shop catalogue and items synced from order sources are different things); `all=1` keeps the full list for dropdowns */
 /* product categories (the dropdown on the product form) */
-r.use('/product-categories', crud(M.ProductCategory, { fields: ['name', 'sort', 'status'], booleans: ['status'], rules: { name: 'required|max:60' }, search: ['name'], order: [['sort', 'ASC'], ['name', 'ASC']],
+r.use('/product-categories', crud(M.ProductCategory, { fields: ['name', 'sort', 'status'], booleans: ['status'], rules: { name: 'required|max:60', sort: 'integer|minv:0' }, search: ['name'], order: [['sort', 'ASC'], ['name', 'ASC']],
   beforeSave: async (data, _req, row) => {
     _req._oldName = row?.name;
     if (data.name !== undefined) {

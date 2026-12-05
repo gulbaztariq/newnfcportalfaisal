@@ -169,10 +169,10 @@ export default function PortalLayout({ area }) {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('sidebar') === 'collapsed'; } catch { return false; } });
   const [mobile, setMobile] = useState(false);
   const [cmd, setCmd] = useState(false);
-  const [sub, setSub] = useState(area === 'user' ? null : undefined);
+  const [sub, setSub] = useState(undefined); // undefined while loading: the card shows the account, never a false "No plan"
   const [planFeatures, setPlanFeatures] = useState(null);
   const [canCreate, setCanCreate] = useState(true);
-  useEffect(() => { if (area === 'user') api.get('/user/features').then(({ data }) => { setPlanFeatures(data.data); setCanCreate(data.allowance ? data.allowance.can_create : true); }).catch(() => {}); }, [area, user?.id]);
+  useEffect(() => { if (area === 'user') api.get('/user/features').then(({ data }) => { setPlanFeatures(data.data); setCanCreate(data.allowance ? data.allowance.can_create : true); }).catch(() => setPlanFeatures(false)); }, [area, user?.id]);
   const menu = useMemo(() => (area === 'admin' ? adminMenu(user) : userMenu(user, planFeatures)), [area, user, planFeatures]);
   const items = useMemo(() => flatten(menu), [menu]);
   const home = area === 'admin' ? '/admin/dashboard' : '/user/dashboard';
@@ -217,7 +217,7 @@ export default function PortalLayout({ area }) {
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-md flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><MenuIcon className="!size-5" /></Button>
           <div className="hidden min-w-0 md:block">
-            <p className="text-xs text-muted-foreground">{current?.group || (area === 'admin' ? 'Admin' : 'Portal')}</p>
+            <p className="text-xs text-muted-foreground">{current?.group || (area === 'admin' ? 'Admin' : 'My account')}</p>
             <p className="truncate text-sm font-semibold">{current?.label || 'Overview'}</p>
           </div>
           <button type="button" aria-label="Search pages" onClick={() => setCmd(true)} className="ml-auto flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border bg-muted/60 text-sm sm:w-auto sm:min-w-0 sm:flex-1 sm:max-w-xs sm:justify-start sm:px-3 text-muted-foreground transition hover:border-primary/40 md:ml-8">

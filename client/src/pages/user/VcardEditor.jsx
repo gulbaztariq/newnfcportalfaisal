@@ -135,6 +135,7 @@ export default function VcardEditor() {
   const applyTemplate = (tid) => {
     const next = templates.find((t) => t.id === tid);
     if (!next || tid === v.template_id) return;
+    if (next.allowed !== true) { toast.error('This template is not in your plan', { description: 'Upgrade your plan to use it.' }); return; }
     const before = designOf(v);
     form.setValues((x) => ({ ...x, template_id: tid, theme: { ...(next.defaults || {}) } }));
     toast.success(`${next.name} applied`, { description: 'Your content is unchanged. Colours and fonts now follow this template.', action: { label: 'Undo', onClick: () => form.setValues((x) => ({ ...x, ...before })) } });

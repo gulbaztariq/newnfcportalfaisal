@@ -512,7 +512,8 @@ function validateFormats(values) {
   phone('twilio_sms_from', 'SMS sender number'); phone('twilio_whatsapp_from', 'WhatsApp sender number');
   if (has('default_country_code') && !/^[a-z]{2}$/i.test(v('default_country_code'))) errors.default_country_code = 'Default country must be a 2-letter country code, e.g. pk';
   if (has('phone_default_region') && !/^\+?[0-9]{1,4}$/.test(v('phone_default_region'))) errors.phone_default_region = 'Default calling code must be digits only, e.g. 92';
-  if (has('banner_url') && !v('banner_url').startsWith('/')) url('banner_url', 'Banner link'); url('leopards_base_url', 'Courier API address', { httpsOnly: true }); url('sms_http_url', 'SMS gateway address'); url('whatsapp_http_url', 'WhatsApp gateway address');
+  if (has('banner_url') && v('banner_url') && !v('banner_url').startsWith('/') && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(v('banner_url'))) errors.banner_url = 'Banner link must be a full web address starting with http:// or https://, or a page on this site like /register';
+  url('leopards_base_url', 'Courier API address', { httpsOnly: true }); url('sms_http_url', 'SMS gateway address'); url('whatsapp_http_url', 'WhatsApp gateway address');
   range('mail_port', 'SMTP port', 1, 65535, true); range('recaptcha_min_score', 'reCAPTCHA minimum score', 0, 1); range('leopards_default_weight', 'Default parcel weight', 0, 100000);
   if (has('mail_encryption') && !['', 'none', 'tls', 'ssl', 'starttls'].includes(v('mail_encryption').toLowerCase())) errors.mail_encryption = 'Choose an encryption type from the list';
   if (has('mail_host') && !(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(v('mail_host')) || v('mail_host').toLowerCase() === 'localhost')) errors.mail_host = 'SMTP host must be a host name such as smtp.example.com';
