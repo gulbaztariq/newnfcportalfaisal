@@ -20,6 +20,42 @@ const DESIGNS = {
   sweet: { name: 'Sweet', color: '#db2777', icon: 'ri-heart-3-fill', gift: 'ri-cake-3-fill' },
   fresh: { name: 'Fresh', color: '#16a34a', icon: 'ri-leaf-fill', gift: 'ri-gift-2-fill' },
 };
+/* ---- card theme: the owner's own colours, font, corners, stamp shape and section order ---- */
+const THEME_FONTS = {
+  system: { name: 'Modern', css: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" },
+  rounded: { name: 'Friendly', css: "ui-rounded,'Nunito','Trebuchet MS',system-ui,sans-serif" },
+  serif: { name: 'Classic serif', css: "Georgia,'Times New Roman',serif" },
+  elegant: { name: 'Elegant', css: "'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif" },
+  bold: { name: 'Bold', css: "'Arial Black','Helvetica Neue',Arial,sans-serif" },
+  mono: { name: 'Typewriter', css: "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" },
+};
+const THEME_CORNERS = { sharp: '6px', soft: '16px', round: '26px' };
+const THEME_STAMPS = { circle: '50%', rounded: '28%', square: '8%' };
+const SECTIONS = { reward: 'Your reward', stamps: 'Stamp grid', nearby: 'Nearby reminder', who: 'Customer and rewards used', rules: 'Programme rules', terms: 'Terms', info: 'Contact details and feedback' };
+const THEME_COLORS = ['bg', 'card', 'text', 'hero', 'hero_text'];
+const HEX = /^#[0-9a-f]{6}$/i;
+/** a clean theme from anything stored or sent; unknown values fall back to the default look. { errors } lists what was rejected. */
+function normTheme(raw, errors) {
+  let t = raw;
+  if (typeof t === 'string') { try { t = JSON.parse(t); } catch { t = {}; } }
+  if (!t || typeof t !== 'object') t = {};
+  const bad = (k, m) => { if (errors) errors[k] = m; };
+  const out = {};
+  for (const k of THEME_COLORS) { const v = t[k]; if (v === undefined || v === null || v === '') out[k] = null; else if (HEX.test(String(v))) out[k] = String(v).toLowerCase(); else { out[k] = null; bad(k, 'Colour must look like #e11d48'); } }
+  const pick = (k, set) => { const v = t[k]; if (v === undefined || v === null || v === '') return 'default'; if (Object.prototype.hasOwnProperty.call(set, v)) return v; bad(k, 'Choose one of the listed options'); return 'default'; };
+  out.font = pick('font', THEME_FONTS); out.corners = pick('corners', THEME_CORNERS); out.stamp = pick('stamp', THEME_STAMPS);
+  const seen = new Set(); const sections = [];
+  for (const x of Array.isArray(t.sections) ? t.sections : []) {
+    const id = typeof x === 'string' ? x : x && x.id; const show = typeof x === 'string' ? true : !(x && (x.show === false || x.show === 'false' || x.show === 0));
+    if (!Object.prototype.hasOwnProperty.call(SECTIONS, id)) { bad('sections', 'Unknown section'); continue; }
+    if (seen.has(id)) continue;
+    seen.add(id); sections.push({ id, show: id === 'stamps' ? true : show });
+  }
+  for (const id of Object.keys(SECTIONS)) if (!seen.has(id)) sections.push({ id, show: true });
+  out.sections = sections;
+  return out;
+}
+const themeOf = (p) => normTheme(p && p.theme);
 const designOf = (p) => DESIGNS[p && p.design] ? p.design : 'classic';
 
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -362,7 +398,7 @@ const cardView = (program, c) => ({
   name: c.name, phone: ident(program, c), stamps: available(program, c) ? program.stamps_required : c.stamps,
   rewards_ready: available(program, c), required: program.stamps_required, rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, birthday: c.birthday || null, consent: !!c.consent,
 });
-const programView = (p) => ({ stamp_image: p.branding && p.stamp_image ? p.stamp_image : null, reward_image: p.branding && p.reward_image ? p.reward_image : null, celebrate: !!p.branding, nearby: p.nearby_on && p.latitude != null && p.longitude != null ? { lat: Number(p.latitude), lng: Number(p.longitude), meters: p.nearby_meters || 300 } : null, contact_phone: p.contact_phone || null, whatsapp: p.whatsapp || null, address: p.address || null, hours: p.hours || null, offers: p.offers || null, birthday_bonus: p.birthday_bonus || 0, product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
+const programView = (p) => ({ theme: p.branding ? themeOf(p) : null, stamp_image: p.branding && p.stamp_image ? p.stamp_image : null, reward_image: p.branding && p.reward_image ? p.reward_image : null, celebrate: !!p.branding, nearby: p.nearby_on && p.latitude != null && p.longitude != null ? { lat: Number(p.latitude), lng: Number(p.longitude), meters: p.nearby_meters || 300 } : null, contact_phone: p.contact_phone || null, whatsapp: p.whatsapp || null, address: p.address || null, hours: p.hours || null, offers: p.offers || null, birthday_bonus: p.birthday_bonus || 0, product: p.product || null, reward_note: p.reward_note || null, expiry_note: p.expiry_note || null, refund_note: p.refund_note || null, design: designOf(p), id_mode: p.id_mode || 'phone', name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, color: p.color, logo: p.logo, message: p.message, terms: p.terms });
 
 /** the programme is live only while its owner's plan still includes stamp cards */
 async function liveProgram(slug) {
@@ -375,4 +411,4 @@ async function liveProgram(slug) {
   return program;
 }
 
-module.exports = { findExisting, customerLimit, customersOf, campaignLimit, branchLimit, staffLimit, brandingOn, BRANCH_CAP, STAFF_CAP, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { THEME_FONTS, THEME_CORNERS, THEME_STAMPS, SECTIONS, normTheme, themeOf, findExisting, customerLimit, customersOf, campaignLimit, branchLimit, staffLimit, brandingOn, BRANCH_CAP, STAFF_CAP, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };

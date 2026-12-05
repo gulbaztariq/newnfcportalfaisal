@@ -24,7 +24,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', stamp_image: p.stamp_image || '', reward_image: p.reward_image || '', latitude: p.latitude == null ? '' : Number(p.latitude), longitude: p.longitude == null ? '' : Number(p.longitude), nearby_on: !!p.nearby_on, nearby_meters: p.nearby_meters || 300, birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', stamp_image: p.stamp_image || '', reward_image: p.reward_image || '', latitude: p.latitude == null ? '' : Number(p.latitude), longitude: p.longitude == null ? '' : Number(p.longitude), nearby_on: !!p.nearby_on, nearby_meters: p.nearby_meters || 300, birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), theme: stamps.themeOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -96,6 +96,11 @@ async function saveProgram(req, res, { create = false } = {}) {
     else if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) errors.branches = 'Branch names must be different';
     else { const cap = await stamps.branchLimit(req.user.id); if (list.length > cap) errors.branches = `Your plan allows ${cap} branch${cap === 1 ? '' : 'es'}. Upgrade your loyalty plan for more.`; else branches = list; }
   }
+  let theme;
+  if (b.theme !== undefined) {
+    if (!(await stamps.brandingOn(req.user.id))) errors.theme = 'Custom card designs are not in your plan. Upgrade your loyalty plan to change colours, fonts and sections.';
+    else { const te = {}; theme = stamps.normTheme(b.theme, te); if (Object.keys(te).length) errors.theme = Object.values(te)[0]; }
+  }
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
     id_mode: mode, design,
@@ -104,6 +109,7 @@ async function saveProgram(req, res, { create = false } = {}) {
   };
   for (const k of ['product', 'reward_note', 'expiry_note', 'refund_note']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
   for (const k of ['contact_phone', 'whatsapp', 'address', 'hours', 'offers', 'winback_text']) if (b[k] !== undefined) data[k] = String(b[k]).trim() || null;
+  if (theme) data.theme = JSON.stringify(theme);
   data.birthday_bonus = bonus; data.winback_days = win;
   data.latitude = lat; data.longitude = lng; data.nearby_meters = meters; data.nearby_on = nearbyOn;
   if (b.notify_reward !== undefined) data.notify_reward = b.notify_reward === true || b.notify_reward === 'true' || b.notify_reward === 1;

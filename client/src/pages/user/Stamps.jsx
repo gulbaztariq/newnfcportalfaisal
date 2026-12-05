@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
 import api from '@/lib/api';
+import StampTheme, { themeOf } from './StampTheme';
 import { fmtDateTime } from '@/lib/format';
 import {
   PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, SwitchRow, ColorInput, Dialog, EmptyState, Skeleton, Badge, StatCard,
@@ -44,14 +45,14 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
   const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
   const save = async () => {
     if (!form.validate({ name: 'required|max:120', reward: 'required|max:160', message: 'max:300', terms: 'max:500' }, { name: 'Business name', reward: 'Reward' })) return;
     setSaving(true);
-    try { const data = await run((create ? api.post : api.put)(create ? '/user/stamps/campaigns' : '/user/stamps', { ...v, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
+    try { const data = await run((create ? api.post : api.put)(create ? '/user/stamps/campaigns' : '/user/stamps', { ...v, theme: meta.branding === false ? undefined : v.theme, branches: v.branches.split('\n').map((x) => x.trim()).filter(Boolean) })); form.set('pin', ''); onSaved(data); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); }
   };
   const num = (k) => ({ ...form.input(k), type: 'number', inputMode: 'numeric', onChange: (e) => form.set(k, e.target.value) });
   return (
@@ -87,6 +88,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
             <Field label="Terms" error={form.errors.terms} hint="Optional, shown under the card" className="sm:col-span-2"><Textarea {...form.input('terms')} rows={2} maxLength={500} placeholder="e.g. One stamp per bill of Rs 1,000 or more." /></Field>
           </CardBody>
         </Card>
+        <StampTheme value={v.theme} onChange={(t) => form.set('theme', t)} color={v.color} shape={DESIGNS[v.design]?.shape} branding={meta.branding !== false} />
         <Card>
           <CardHeader icon={Gift} title="Programme rules" description="Shown to customers on their card, so everyone knows how it works" />
           <CardBody className="grid gap-4 sm:grid-cols-2">

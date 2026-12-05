@@ -353,6 +353,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     contact_phone: T.STRING(30), whatsapp: T.STRING(30), address: T.STRING(200), hours: T.STRING(200), offers: T.STRING(500), // shown to customers on their card
     stamp_image: T.STRING(255), reward_image: T.STRING(255), // the owner's own stamp and reward pictures (plan feature stamp_branding)
     latitude: T.DECIMAL(9, 6), longitude: T.DECIMAL(9, 6), // where the shop is, for the 'you are close' nudge on the card page
+    theme: T.TEXT, // JSON: colours, font, corners, stamp shape and the order of the card's sections (plan feature stamp_branding)
     nearby_on: { type: T.BOOLEAN, defaultValue: false },
     nearby_meters: { type: T.INTEGER, defaultValue: 300 },
     birthday_bonus: { type: T.INTEGER, defaultValue: 0 }, // extra stamps on the customer's birthday visit (0 = off)
