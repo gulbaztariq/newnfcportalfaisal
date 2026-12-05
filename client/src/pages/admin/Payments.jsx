@@ -31,7 +31,7 @@ export function Subscriptions() {
           { key: 'plan', label: 'Plan', render: (s) => <div><p className="font-medium">{s.plan?.name}</p><p className="text-xs text-muted-foreground">{label(s.plan_frequency)}</p></div> },
           { key: 'amt', label: 'Paid', render: (s) => <div><p className="font-semibold">{money(s.payable_amount, s.plan?.currency)}</p>{Number(s.discount) > 0 && <p className="text-xs text-success">-{money(s.discount, s.plan?.currency)} coupon</p>}</div> },
           { key: 'type', label: 'Method', render: (s) => <Badge tone="outline">{label(s.payment_type || '-')}</Badge> },
-          { key: 'period', label: 'Period', render: (s) => <div className="text-xs"><p>{fmtDate(s.starts_at)}</p><p className="text-muted-foreground">→ {fmtDate(s.ends_at)}{s.trial_ends_at && ' (trial)'}</p></div> },
+          { key: 'period', label: 'Period', render: (s) => <div className="text-xs"><p>{s.starts_at ? fmtDate(s.starts_at) : <span className="text-muted-foreground">Starts on approval</span>}</p><p className="text-muted-foreground">→ {fmtDate(s.ends_at)}{s.trial_ends_at && ' (trial)'}</p></div> },
           { key: 'status', label: 'Status', render: (s) => (s.status === 'active' && new Date(s.ends_at) < new Date() ? <StatusBadge value="expired" /> : <StatusBadge value={s.status} />) },
           { key: '_a', label: '', className: 'text-right', render: (s) => <Actions><Action icon={CalendarClock} label="Change end date" tone="info" onClick={() => setEdit({ id: s.id, name: fullName(s.user), plan: s.plan?.name, ends_at: String(s.ends_at).slice(0, 10), notes: s.notes || '' })} /></Actions> },
         ]} />
