@@ -209,7 +209,7 @@ export default function PortalLayout({ area }) {
       <motion.div initial={false} animate={{ paddingLeft: collapsed ? 76 : 268 }} transition={{ type: 'spring', stiffness: 300, damping: 32 }} className="min-h-screen max-lg:!pl-0">
         {user.impersonating && (
           <div className="flex items-center justify-center gap-3 bg-linear-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-medium text-white">
-            <UserRoundX className="size-4" /> You are viewing the portal as {fullName(user)}.
+            <UserRoundX className="size-4" /> You are viewing the {area === 'admin' ? 'admin panel' : 'portal'} as {fullName(user)}.
             <button onClick={leave} className="cursor-pointer rounded-lg bg-white/20 px-2.5 py-1 text-xs font-semibold hover:bg-white/30">Back to {user.impersonator?.name}</button>
           </div>
         )}

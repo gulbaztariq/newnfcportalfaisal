@@ -93,8 +93,8 @@ export default function Users({ role = 'user' }) {
   const resend = (u) => run(api.post(`/admin/users/${u.id}/resend-verification`)).catch(() => {});
   const verify = async (u) => { await run(api.patch(`${endpoint}/${u.id}/verify-email`)).catch(() => {}); list.reload(); };
   const impersonate = async (u) => {
-    if (!(await confirm({ title: `Log in as ${fullName(u)}?`, description: 'You will see the portal exactly as this user does. Use the banner to come back.', confirmText: 'Impersonate', tone: 'primary' }))) return;
-    await run(api.post(`/admin/users/${u.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {});
+    if (!(await confirm({ title: `Log in as ${fullName(u)}?`, description: isAdmin ? 'You will see the admin panel exactly as this staff member does, with only their permissions. Use the banner to come back.' : 'You will see the portal exactly as this user does. Use the banner to come back.', confirmText: 'Impersonate', tone: 'primary' }))) return;
+    await run(api.post(`${endpoint}/${u.id}/impersonate`)).then(() => { window.location.href = isAdmin ? '/admin/dashboard' : '/user/dashboard'; }).catch(() => {});
   };
 
   const columns = [
@@ -121,7 +121,7 @@ export default function Users({ role = 'user' }) {
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
           {!isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
-          {!isAdmin && <Action icon={UserCog} label="Impersonate" tone="warning" onClick={() => impersonate(u)} />}
+          {(!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
           <Action icon={Send} label="Send invitation again (sets a new password link)" onClick={() => reinvite(u)} />
           {isAdmin && <Action icon={ShieldCheck} label="Reset authenticator (lost phone)" tone="warning" onClick={() => resetAuth(u)} />}
           {isAdmin && <Action icon={LogOut} label="Sign out of every device" tone="warning" onClick={() => signOut(u)} />}

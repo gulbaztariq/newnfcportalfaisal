@@ -326,16 +326,18 @@ module.exports = function usersRouter(role) {
       audit(req, 'organisation.import', 'user', owner.id, { created: result.created.length });
       res.json({ ...result, message: `${result.created.length} user(s) imported${result.errors.length ? `, ${result.errors.length} row(s) skipped` : ''}` });
     }));
-
-    r.post('/:id/impersonate', wrap(async (req, res) => {
-      const user = await User.scope('withSecrets').findOne({ where: { id: req.params.id, role: 'user' } });
-      if (!user) fail(404, 'Not found');
-      if (!user.is_active) fail(422, 'This user is deactivated');
-      if (!org.canSignIn(user)) fail(422, `This user is ${user.org_status} by their organisation`);
-      res.cookie(IMP_COOKIE, req.cookies[COOKIE], cookieOpts); // keep the admin session to come back
-      issueToken(res, user);
-      res.json({ message: `You are now logged in as ${user.fullName()}` });
-    }));
   }
+  /** the super admin sees the panel as this user (role 'user') or this staff member (admin role) does; the banner brings them back */
+  r.post('/:id/impersonate', wrap(async (req, res) => {
+    if (req.impersonator) fail(422, 'Go back to your own account first');
+    const user = await User.scope('withSecrets').findOne({ where: { id: req.params.id, role: roleWhere } });
+    if (!user) fail(404, 'Not found');
+    if (!user.is_active) fail(422, role === 'admin' ? 'This staff member is deactivated' : 'This user is deactivated');
+    if (role === 'user' && !org.canSignIn(user)) fail(422, `This user is ${user.org_status} by their organisation`);
+    audit(req, role === 'admin' ? 'staff.impersonate' : 'user.impersonate', 'user', user.id, { name: user.fullName() });
+    res.cookie(IMP_COOKIE, req.cookies[COOKIE], cookieOpts); // keep the admin session to come back
+    issueToken(res, user);
+    res.json({ message: `You are now logged in as ${user.fullName()}` });
+  }));
   return r;
 };
