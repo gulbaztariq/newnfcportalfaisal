@@ -436,7 +436,7 @@ export default function VcardEditor() {
             className="fixed inset-x-0 bottom-5 z-40 mx-auto flex w-[calc(100%-2rem)] max-w-md items-center justify-between gap-3 rounded-2xl bg-zinc-900 p-2 pl-5 text-white shadow-2xl dark:bg-white dark:text-zinc-900">
             <span className="flex items-center gap-2 text-sm font-medium"><span className="size-2 animate-pulse rounded-full bg-amber-400" />Unsaved changes</span>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" className="text-inherit hover:bg-white/10" onClick={() => { form.setValues(JSON.parse(snapshot)); setBgFile(null); }}>Discard</Button>
+              <Button size="sm" variant="ghost" className="text-inherit hover:bg-white/10" onClick={() => { form.setErrors({}); form.setValues(JSON.parse(snapshot)); setBgFile(null); setRev((n) => n + 1); }}>Discard</Button>
               <Button size="sm" onClick={save} loading={saving}><Save />Save</Button>
             </div>
           </motion.div>
