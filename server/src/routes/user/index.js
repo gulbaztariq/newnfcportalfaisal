@@ -77,11 +77,14 @@ r.get('/vcards', wrap(async (req, res) => {
 }));
 
 r.get('/vcards/templates', wrap(async (req, res) => {
-  // for one card: the plan of that card (a card on an activated link follows the link's plan); otherwise everything the user's plans include
+  // for one card: the plan of that card (a card on an activated link follows the link's plan); otherwise the account plan, which a new card follows
   let allowed; let features;
   const card = req.query.vcard ? await M.Vcard.findOne({ where: { id: Number(req.query.vcard) || 0, user_id: req.user.id } }) : null;
   if (card) { const sub = await links.subFor(card, req.user.id); allowed = sub?.plan?.templates?.map((t) => t.id) || []; features = sub?.plan?.features || {}; }
-  else { allowed = [...(await allowedTemplateIds(req))]; features = await featuresOf(req); }
+  else { // no card yet: a new card follows the account plan, so only that plan's templates can be picked (the create call checks the same list)
+    const sub = await subs.current(req.user.id);
+    allowed = sub?.plan?.templates?.map((t) => t.id) || []; features = await featuresOf(req);
+  }
   const all = await M.Template.findAll({ where: { status: true }, order: [['id', 'ASC']] });
   // gallery metadata (category, description, collection) lives in the catalogue, next to the layout itself
   const used = await M.Vcard.findAll({ attributes: ['template_id', [fn('COUNT', col('id')), 'n']], group: ['template_id'], raw: true });

@@ -63,7 +63,8 @@ Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and pho
 - **N31:** approving a cash payment now marks the invoice tied to that payment as paid (no extra payment line, so the Ledger is not double counted), whether or not automatic plan invoices are on.
 - **N6:** an order now gets its invoice the moment it is placed (before, only when it was confirmed). Deleting an unpaid order removes its invoice.
 - **N3:** orders can be deleted from the order page once cancelled or returned (Cancel, then Delete); nothing changed there. A pending order must be cancelled first, so the test order ORD-261207-D0E35F can be removed that way.
-- **9:** the subscribe dialog now shows the bank and wallet accounts from Finance > Accounts (active ones with details) when Settings > Invoices has no bank details.
+- **9:** the subscribe dialog now also shows the active bank and wallet accounts from Finance > Accounts that have their details written in the account note, when Settings > Invoices has no bank details. Checked live: the three accounts (Cash in hand, Bank account, JazzCash / Easypaisa) have empty notes and Settings > Invoices has no bank details, so the dialog still says details are missing. **Owner action:** enter the bank/wallet details in Settings > Invoices > Bank details (or in each account's note).
+- **INV-00005** (tied to payment #000001, approved before this fix) is still "Sent"; the fix applies to approvals from now on. Open the invoice and record the Rs 1,500 payment, or tell me to mark it paid.
 - **47:** a plan always needs an end date. The dialog now says so and has an "End today" button.
 
 **Not changed (data or content)**: States list (23), "90+ Templates" text (25, CMS content), Yearly/2-year label (Admin 10), currency symbol mix (Admin 9), SMTP (N12).

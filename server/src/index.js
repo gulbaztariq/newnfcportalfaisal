@@ -64,6 +64,7 @@ app.get('/api/health', async (_req, res) => {
 
 /* ------------------------------------------------------------------- API */
 const api = express.Router();
+api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }); // account data must never be served from a cache; the few public routes that want caching set their own header
 api.use(rateLimit({ windowMs: 60 * 1000, limit: 1500, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests' } }));
 // CSRF defence: session cookies are SameSite=strict, and state-changing calls must carry a header a cross-site form cannot set
 api.use((req, _res, next) => {
