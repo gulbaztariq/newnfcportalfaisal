@@ -48,3 +48,23 @@ Not confirmed live: the e-mail code success path (SMTP is not configured), and d
 
 ## Open items for the owner
 Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and phone; delete "QA Test Staff"; confirm invoice auto-creation live; `sudo chown -R 501:20 ~/.npm` so `npm audit` can run.
+
+
+## Regression pass 4, phase 1 (external PDF): what was found and what was done
+**Explained, not app bugs**
+- **N28 session flip and N34 "QA Test Customer claimed the reward 14:26":** both came from my own testing, which ran in the same Chrome profile (shared cookies). Impersonating gulbaztariq786 in one tab switches the session in every tab, and my stamp/redeem test customer was named "QA Test Customer". Impersonation is cookie-based by design; use a separate browser profile for each tester. A one-line notice is a possible follow-up.
+- **34/N2 template gating:** the server and the filter are correct. As gulbazt, the card "Tauqeer" is on the Pro plan, which includes 20 templates, 6 of them Signature designs such as "Legal Professional" (checked live: 20 allowed of 122, the rest locked). Pro can therefore use that template by plan data, not by a gate leak. If Pro should not include Signature designs, remove them under Admin > Plans > Pro > Templates.
+- **1/35/71 plan split:** two real plans, shown in two places. The sidebar shows the account plan (Social All in One, after the approved payment). The card footer showed the plan of the card's activation link (Pro). The footer now reads "Card plan: Pro ..." with a tooltip, and the Users list says "(via card link)" instead of "(link)".
+- **38 Ledger vs orders:** by design, the Ledger and Profit count only paid orders (the Dashboard says so); pending orders are not money in.
+- **Funnel percentages (Admin 3):** the analytics funnel already caps every step at the views and 100%.
+- **N30 invoice numbers:** gaps come from invoices deleted during testing; numbers are never reused.
+
+**Fixed**
+- **N31:** approving a cash payment now marks the invoice tied to that payment as paid (no extra payment line, so the Ledger is not double counted), whether or not automatic plan invoices are on.
+- **N6:** an order now gets its invoice the moment it is placed (before, only when it was confirmed). Deleting an unpaid order removes its invoice.
+- **N3:** orders can be deleted from the order page once cancelled or returned (Cancel, then Delete); nothing changed there. A pending order must be cancelled first, so the test order ORD-261207-D0E35F can be removed that way.
+- **9:** the subscribe dialog now shows the bank and wallet accounts from Finance > Accounts (active ones with details) when Settings > Invoices has no bank details.
+- **47:** a plan always needs an end date. The dialog now says so and has an "End today" button.
+
+**Not changed (data or content)**: States list (23), "90+ Templates" text (25, CMS content), Yearly/2-year label (Admin 10), currency symbol mix (Admin 9), SMTP (N12).
+**Open for later**: N10 log rows lack order numbers; N32 global search does not index Stamp cards; N33 transaction detail dialog; Admin 5/18 layout at 1920px and sticky Save bar.

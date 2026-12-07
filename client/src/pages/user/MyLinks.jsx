@@ -106,7 +106,7 @@ function LinkCard({ l, reload, ask }) {
       {l.target_url && <p className="mt-1 truncate text-xs text-muted-foreground">Opens {l.target_url}</p>}
       <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5"><Eye className="size-3.5" />{(l.vcard?.views ?? l.clicks ?? 0).toLocaleString()} {l.vcard ? 'views' : 'scans'}</span>
-        <span className="flex items-center gap-1.5" title="Plan and expiry of this link"><CalendarClock className="size-3.5" />{l.plan?.name || 'Plan'}{l.expires_at ? ` · until ${fmtDate(l.expires_at)}` : ''}</span>
+        <span className="flex items-center gap-1.5" title="The plan this card link was activated with. It can differ from the account plan in the sidebar."><CalendarClock className="size-3.5" />{l.plan?.name ? `Card plan: ${l.plan.name}` : 'Plan'}{l.expires_at ? ` · until ${fmtDate(l.expires_at)}` : ''}</span>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {l.state === 'details_pending' ? <Button size="sm" onClick={() => ask('details', l)}>Add details</Button> : (
