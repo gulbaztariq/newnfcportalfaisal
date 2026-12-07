@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Users, IdCard, UserX, EyeOff, Wallet, ArrowUpRight, Plus, LayoutTemplate, Package, Mail, Building2, Store, ShoppingBag, Truck, FileText, Boxes, TrendingUp } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { can } from '@/lib/perms';
 import { money, fmtDate, fullName } from '@/lib/format';
 import { PageHeader, StatCard, Card, CardHeader, CardBody, Segmented, UserCell, StatusBadge, EmptyState, Skeleton, ButtonLink, Reveal } from '@/components/ui';
 import { AreaTrend, Donut } from '@/components/ui/charts';
@@ -29,7 +30,7 @@ export default function Dashboard() {
   if (!d) return <><PageHeader title={`${greet}, ${user.first_name}`} description="Here's what's happening across your platform." /><Loading /></>;
   const { stats } = d;
   const fmtMoney = (v) => money(v, d.currency).replace(/\.00$/, '');
-  const income = d.income.labels.map((label, i) => ({ label, value: d.income.data[i] }));
+  const income = d.income ? d.income.labels.map((label, i) => ({ label, value: d.income.data[i] })) : [];
 
   return (
     <>
@@ -42,15 +43,15 @@ export default function Dashboard() {
         <Reveal className="mb-6">
           <Card className="overflow-hidden">
             <CardHeader icon={ShoppingBag} title="Business today" description="Orders, cash on delivery, invoices and stock at a glance"
-              actions={<ButtonLink as={Link} to="/admin/analytics" size="sm" variant="soft"><TrendingUp />Profit analytics</ButtonLink>} />
+              actions={can(user, 'finance.view') ? <ButtonLink as={Link} to="/admin/analytics" size="sm" variant="soft"><TrendingUp />Profit analytics</ButtonLink> : null} />
             <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 [ShoppingBag, 'Open orders', d.business.open_orders, `${d.business.today_orders} new today`, '/admin/orders'],
-                [Wallet, 'Order sales this month', money(Math.round(d.business.month_sales)).replace(/\.00$/, ''), `${d.business.month_orders} orders placed (paid or not)`, '/admin/orders'],
-                [Truck, 'COD to collect', money(Math.round(d.business.cod_pending)).replace(/\.00$/, ''), 'Dispatched, not settled', '/admin/finance/settlements'],
-                [FileText, 'Unpaid invoices', `Rs ${Math.round(d.business.unpaid_invoices).toLocaleString()}`, 'Outstanding balance', '/admin/invoices'],
+                d.business.month_sales !== null && [Wallet, 'Order sales this month', money(Math.round(d.business.month_sales)).replace(/\.00$/, ''), `${d.business.month_orders} orders placed (paid or not)`, '/admin/orders'],
+                d.business.cod_pending !== null && [Truck, 'COD to collect', money(Math.round(d.business.cod_pending)).replace(/\.00$/, ''), 'Dispatched, not settled', '/admin/finance/settlements'],
+                d.business.unpaid_invoices !== null && [FileText, 'Unpaid invoices', `Rs ${Math.round(d.business.unpaid_invoices).toLocaleString()}`, 'Outstanding balance', '/admin/invoices'],
                 ...(MODULES.inventory ? [[Boxes, 'Low stock', d.business.low_stock.length, d.business.low_stock.slice(0, 2).map((i) => i.name).join(', ') || 'All good', '/admin/inventory']] : []),
-              ].map(([I, l, v, h, to]) => (
+              ].filter(Boolean).map(([I, l, v, h, to]) => (
                 <Link key={l} to={to} className="group rounded-2xl border border-border p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-soft">
                   <I className="size-5 text-primary" />
                   <p className="mt-3 text-xs text-muted-foreground">{l}</p>
@@ -76,21 +77,21 @@ export default function Dashboard() {
       {/* platform-wide card analytics: every card on the platform */}
       <section className="mt-10"><AnalyticsDashboard endpoint="/admin/dashboard/card-analytics" admin embedded /></section>
 
-      <div className="mt-10 grid gap-6 xl:grid-cols-3">
-        <Reveal className="xl:col-span-2">
+      {(d.income || d.plans) && <div className="mt-10 grid gap-6 xl:grid-cols-3">
+        {d.income && <Reveal className="xl:col-span-2">
           <Card className="h-full">
             <CardHeader icon={Wallet} title="Subscription income" description="Paid plan payments over the last 12 months. Shop order sales are shown in Order sales and Profit analytics."
               actions={<div className="text-right"><p className="text-xs text-muted-foreground">Plan payments received</p><p className="font-display text-2xl font-bold">{money(stats.income, d.currency)}</p></div>} />
             <CardBody><AreaTrend data={income} name="Income" format={fmtMoney} height={300} /></CardBody>
           </Card>
-        </Reveal>
-        <Reveal delay={0.1}>
+        </Reveal>}
+        {d.plans && <Reveal delay={0.1}>
           <Card className="h-full">
             <CardHeader icon={Package} title="Plans by users" description="Active subscriptions per plan" />
             <CardBody>{d.plans.some((p) => p.total) ? <><Donut data={d.plans.map((p) => ({ name: p.name, value: p.total }))} center="subscribers" /><ul className="mt-3 space-y-1 text-sm">{d.plans.map((p) => <li key={p.name} className="flex justify-between gap-3"><span className="truncate text-muted-foreground">{p.name}</span><b className="tabular-nums">{p.total}</b></li>)}</ul></> : <EmptyState icon={Package} title="No subscriptions yet" />}</CardBody>
           </Card>
-        </Reveal>
-      </div>
+        </Reveal>}
+      </div>}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Reveal className="xl:col-span-2">
@@ -121,7 +122,7 @@ export default function Dashboard() {
               <p className="text-sm text-white/70">Quick actions</p>
               <h3 className="mt-1 font-display text-2xl font-bold">Keep things moving</h3>
               <div className="mt-6 grid gap-2">
-                {[[LayoutTemplate, 'Manage templates', '/admin/templates'], [IdCard, 'Review Profiles', '/admin/profiles'], [Wallet, 'Approve cash payments', '/admin/cash-payments'], [Mail, 'Send an e-mail', '/admin/send-email']].map(([I, l, to]) => (
+                {[[LayoutTemplate, 'Manage templates', '/admin/templates', 'vcards'], [IdCard, 'Review Profiles', '/admin/profiles', 'vcards'], [Wallet, 'Approve cash payments', '/admin/cash-payments', 'payments'], [Mail, 'Send an e-mail', '/admin/send-email', 'email']].filter(([,,, m]) => can(user, `${m}.view`)).map(([I, l, to]) => (
                   <Link key={to} to={to} className="group flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm font-medium backdrop-blur transition hover:bg-white/20">
                     <I className="size-4" />{l}<ArrowUpRight className="ml-auto size-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>

@@ -28,7 +28,8 @@ const richText = (html) => sanitizeHtml(html || '', {
 });
 
 /* =============================================================== dashboard */
-r.get('/dashboard', wrap(async (_req, res) => {
+r.get('/dashboard', wrap(async (req, res) => {
+  const perms = require('../../services/permissions'); const may = (m) => perms.can(req.user, `${m}.view`);
   const [organisations, stores] = await Promise.all([M.User.count({ where: { is_organisation: true } }), M.WhatsappStore.count()]);
   const [activeUsers, inactiveUsers, activeVcards, inactiveVcards, income] = await Promise.all([
     M.User.count({ where: { role: 'user', is_active: true } }),
@@ -66,12 +67,16 @@ r.get('/dashboard', wrap(async (_req, res) => {
     open_orders: openOrders, today_orders: todayOrders, month_sales: monthOrders.reduce((a, o) => a + Number(o.amount), 0), month_orders: monthOrders.length,
     cod_pending: Number(codPending || 0), unpaid_invoices: unpaid.reduce((a, i) => a + Number(i.total) - Number(i.paid_amount), 0), low_stock: low,
   };
+  // money and plan figures only for staff who may see them (Finance, Invoices, Plans); the rest see the operational numbers
+  if (!may('finance')) { business.month_sales = null; business.month_orders = null; business.cod_pending = null; }
+  if (!may('invoices')) business.unpaid_invoices = null;
   res.json({
     business,
-    stats: { activeUsers, inactiveUsers, activeVcards, inactiveVcards, income: Number(income || 0), organisations, stores },
-    plans: plans.map((p) => ({ name: p.name, total: byPlan[p.id] || 0 })),
-    income: { labels: months.map((m) => m.format('MMM YY')), data: incomeByMonth },
-    recent, currency,
+    stats: { activeUsers, inactiveUsers, activeVcards, inactiveVcards, income: may('finance') ? Number(income || 0) : null, organisations, stores },
+    plans: may('plans') ? plans.map((p) => ({ name: p.name, total: byPlan[p.id] || 0 })) : null,
+    income: may('finance') ? { labels: months.map((m) => m.format('MMM YY')), data: incomeByMonth } : null,
+    recent: may('users') ? recent : { day: [], week: [], month: [] }, currency,
+    allowed: { finance: may('finance'), plans: may('plans'), invoices: may('invoices'), users: may('users') },
   });
 }));
 async function defaultCurrency() {
