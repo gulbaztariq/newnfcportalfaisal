@@ -1,0 +1,1 @@
+function e(e,t){if(!e)return!1;let n=e.permissions;if(n==null)return!0;let[r,i]=t.split(`.`);return n.includes(t)||i===`view`&&n.includes(`${r}.manage`)}export{e as t};
