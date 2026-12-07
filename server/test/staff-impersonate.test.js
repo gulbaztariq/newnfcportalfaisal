@@ -27,3 +27,15 @@ test('only active staff can be impersonated; plain users are not reachable throu
   await M.User.update({ is_active: false }, { where: { id: staff.id } });
   assert.equal((await sa.post(`/api/admin/admins/${staff.id}/impersonate`, {})).status, 422);
 });
+
+test('the saved admin session is renewed when impersonation starts, so coming back works after a long stay', async () => {
+  await M.User.update({ is_active: true }, { where: { id: staff.id } });
+  const jwt = require('jsonwebtoken'); const cfg = require('../src/config');
+  const before = Math.floor(Date.now() / 1000);
+  assert.equal((await sa.post(`/api/admin/admins/${staff.id}/impersonate`, {})).status, 200);
+  const saved = sa.cookies().vc_admin_session; assert.ok(saved);
+  const { exp, iat } = jwt.verify(saved, cfg.jwtSecret);
+  assert.ok(iat >= before - 2 && exp - iat === 8 * 3600, 'a new 8 hour token');
+  assert.equal((await sa.post('/api/auth/leave-impersonation', {})).status, 200);
+  assert.equal((await sa.get('/api/auth/me')).body.user.role, 'super_admin');
+});

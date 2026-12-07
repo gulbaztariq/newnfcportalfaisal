@@ -349,7 +349,7 @@ module.exports = function usersRouter(role) {
     if (!user.is_active) fail(422, role === 'admin' ? 'This staff member is deactivated' : 'This user is deactivated');
     if (role === 'user' && !org.canSignIn(user)) fail(422, `This user is ${user.org_status} by their organisation`);
     audit(req, role === 'admin' ? 'staff.impersonate' : 'user.impersonate', 'user', user.id, { name: user.fullName() });
-    res.cookie(IMP_COOKIE, req.cookies[COOKIE], cookieOpts); // keep the admin session to come back
+    issueToken(res, req.user, IMP_COOKIE); // keep a fresh admin session to come back to: the old one may be nearly used up after a long stay as someone else
     issueToken(res, user);
     res.json({ message: `You are now logged in as ${user.fullName()}` });
   }));
