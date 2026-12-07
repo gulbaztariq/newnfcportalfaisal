@@ -58,7 +58,7 @@ app.use('/uploads', (_req, res, next) => { res.set('X-Content-Type-Options', 'no
 
 /* ------------------------------------------------------------------- API */
 const api = express.Router();
-api.use(rateLimit({ windowMs: 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests' } }));
+api.use(rateLimit({ windowMs: 60 * 1000, limit: 1500, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests' } }));
 // CSRF defence: session cookies are SameSite=strict, and state-changing calls must carry a header a cross-site form cannot set
 api.use((req, _res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
