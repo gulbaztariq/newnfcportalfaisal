@@ -58,17 +58,17 @@ function strike(ip, weight = 1) {
   const cur = e && now - e.first < WINDOW ? e : { n: 0, first: now };
   cur.n += weight;
   strikes.set(ip, cur);
-  if (cur.n >= 80) { banned.set(ip, now + 30 * 60 * 1000); strikes.delete(ip); console.warn(`[security] temporarily banned ${ip}`); }
+  if (cur.n >= 150) { banned.set(ip, now + 10 * 60 * 1000); strikes.delete(ip); console.warn(`[security] temporarily banned ${ip}`); }
   if (strikes.size > 100000) strikes.clear();
 }
 /** Express middleware: rejects banned IPs, adds strikes for 401/403/404 floods and 429s */
 function ipGuard(req, res, next) {
   const until = banned.get(req.ip);
-  if (until && until > Date.now()) { res.set('Retry-After', '1800'); return res.status(429).json({ message: 'Too many requests. Try again later.' }); }
+  if (until && until > Date.now()) { res.set('Retry-After', String(Math.ceil((until - Date.now()) / 1000))); return res.status(429).json({ message: 'Too many requests. Try again later.' }); }
   if (until) banned.delete(req.ip);
   res.on('finish', () => {
-    if (res.statusCode === 429) strike(req.ip, 1);
-    else if (res.statusCode === 401 || res.statusCode === 403) strike(req.ip, 1);
+    // 429s are never struck (being limited must not lead to a ban), and the session check every visitor makes is not an attack
+    if (res.statusCode === 401 || res.statusCode === 403) { if (!/^\/api\/auth\/me\/?$/.test(req.originalUrl.split('?')[0])) strike(req.ip, 1); }
     else if (res.statusCode === 404 && /\.(php|asp|env|git|sql|bak)|wp-|admin\.php/i.test(req.path)) strike(req.ip, 4); // scanners
   });
   next();

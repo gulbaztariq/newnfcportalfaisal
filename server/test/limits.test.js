@@ -44,12 +44,12 @@ test('LOAD: 300 concurrent page + API requests, no errors, reasonable latency', 
 });
 test('LOAD: one IP hammering the API gets limited, the server stays responsive for others', async () => {
   const statuses = {};
-  for (let b = 0; b < 8; b++) await Promise.all(Array.from({ length: 100 }, async () => { const r = await fetch(`${ctx.base}/api/public/settings`, { headers: { 'X-Forwarded-For': '10.70.0.1' } }); await r.arrayBuffer(); statuses[r.status] = (statuses[r.status] || 0) + 1; })); // batches: the test client cannot open 800 sockets at once
+  for (let b = 0; b < 18; b++) await Promise.all(Array.from({ length: 100 }, async () => { const r = await fetch(`${ctx.base}/api/public/settings`, { headers: { 'X-Forwarded-For': '10.70.0.1' } }); await r.arrayBuffer(); statuses[r.status] = (statuses[r.status] || 0) + 1; })); // batches: the test client cannot open 800 sockets at once
   assert.ok(statuses[429] > 0, JSON.stringify(statuses));
   assert.equal((await fetch(`${ctx.base}/api/public/settings`, { headers: { 'X-Forwarded-For': '10.70.0.2' } })).status, 200);
 });
 test('scanner paths get the IP banned (.env, .git, wp-login, phpmyadmin style probes)', async () => {
-  for (let i = 0; i < 25; i++) await fetch(`${ctx.base}/wp-admin/setup-config.php`, { headers: { 'X-Forwarded-For': '10.80.0.1' } });
+  for (let i = 0; i < 40; i++) await fetch(`${ctx.base}/wp-admin/setup-config.php`, { headers: { 'X-Forwarded-For': '10.80.0.1' } });
   const r = await fetch(`${ctx.base}/api/public/settings`, { headers: { 'X-Forwarded-For': '10.80.0.1' } }); assert.equal(r.status, 429);
   assert.equal((await fetch(`${ctx.base}/api/public/settings`, { headers: { 'X-Forwarded-For': '10.80.0.9' } })).status, 200);
 });
