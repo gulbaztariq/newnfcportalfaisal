@@ -69,3 +69,17 @@ Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and pho
 
 **Not changed (data or content)**: States list (23), "90+ Templates" text (25, CMS content), Yearly/2-year label (Admin 10), currency symbol mix (Admin 9), SMTP (N12).
 **Open for later**: N10 log rows lack order numbers; N32 global search does not index Stamp cards; N33 transaction detail dialog; Admin 5/18 layout at 1920px and sticky Save bar.
+
+## Regression pass 4, phase 2 (user panel PDF): what was found and what was done
+**Fixed and live**
+- N35/N37: new cards offer only the account plan's templates; the editor gallery follows the card's own plan.
+- N38: all API responses are `Cache-Control: no-store` (stale renders after navigation).
+- Funnel text separator ("2" + "13%" no longer reads as 213%); invoice item shows the plan term ("2 years").
+- 39/N23: the map embed is now checked before saving, with a clear message on the Media tab field.
+
+**Not app bugs / owner decisions**
+- N36 misread; N39 Imunify360 page in the preview is a host (Namecheap) bot check, not app code.
+- N40: Standard and Social All in One are both Rs 1,500 / 2 years in the plan data; change under Admin > Plans if wrong.
+- Currency default USD, trailing "-" placeholders and bank list in Settings > Payments come from account data and settings the owner fills in.
+
+**Still open (cosmetic, later)**: N41 "View website" while signed in, N42 stacked toasts, N43 QR download toast, Quick-actions pill overlap, preview staleness after Remove/Discard, N33 transaction detail dialog, N32 global search for Stamp/Orders, N10 order numbers in log rows.
