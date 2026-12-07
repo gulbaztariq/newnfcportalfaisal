@@ -9,7 +9,7 @@ Not completed: user, restaurant-role and staff-role phases (blocked by rate limi
 ## Medium
 - M1. Several admin routes silently redirect to the dashboard: `/admin/vendors`, `/admin/inventory`, `/admin/inventory/movements`, `/admin/purchases`. Either the modules are disabled or the routes are missing; show a message instead of a silent redirect.
 - M2. Aliases redirect without notice (`nfc-cards`→products, `nfc-orders`→orders, `categories`→product-categories, `guest-customers` and `contact-tags`→orders, `cms/front-settings`→cms/settings). Fine, but menus should link to the final URL.
-- M3. `/api/health` returns 404, so there is no uptime check endpoint.
+- M3. FIXED: `GET /api/health` now returns `{"status":"ok"}` (503 if the database is down).
 - M4. `LOAD` test (limits.test.js) fails on p95 latency (6444 ms vs target); suite is 591/592.
 - M5. `/admin/templates` shows skeletons for a long time.
 
@@ -29,8 +29,8 @@ Not completed: user, restaurant-role and staff-role phases (blocked by rate limi
 - User pages: 26 of 26 pages load as the restaurant test user, no errors. `/user/organisation` redirects to the dashboard (module off).
 - Restaurant module (stamps/reviews) validation: missing/bad phone, empty/long staff name, bad role, short PIN, duplicate PIN, bad review URL and bad look are all rejected with clear 422 messages. Staff create/delete works.
 - Staff role (manager "QA Test Staff", perms dashboard/orders/vcards/shortlinks/inventory/users view): plans, transactions, invoices, settings, admins, finance, subscriptions, create admin, db-upgrade, unban and impersonating a super admin are all 403. Leaving impersonation returns to super admin.
-- **New issue S1 (low):** a manager without settings access can still read `GET /admin/security/bans` (200), which lists banned IPs. Reads should need the same permission as the unban.
-- **New issue S2 (low):** `GET /admin/logs` returns 404 (route is not at that path); verify the audit log page's API path.
+- **S1 FIXED and live:** (was)  a manager without settings access can still read `GET /admin/security/bans` (200), which lists banned IPs. Reads should need the same permission as the unban.
+- **S2 not an issue:** the Logs page uses `/admin/activity-logs`; `/admin/logs` is only the page URL.
 - Not exercised: stamp/redeem on a real customer (no test customer was created; the phone check rejected the numbers tried), PIN login for loyalty staff, file uploads, payment gateways, email sending.
 
 ## Not tested yet
