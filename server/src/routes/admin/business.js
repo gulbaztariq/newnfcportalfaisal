@@ -44,8 +44,8 @@ const today = () => dayjs().format('YYYY-MM-DD');
 
 /* ============================================================== meta */
 r.get('/roles/meta', (_req, res) => res.json({ modules: perms.ADMIN_MODULES, defaults: { manager: perms.DEFAULTS.manager, supervisor: perms.DEFAULTS.supervisor } }));
-r.get('/security/bans', (_req, res) => res.json({ data: security.bannedList() }));
-r.delete('/security/bans/:ip', (req, res) => { security.unban(req.params.ip); res.json({ message: 'IP unbanned' }); });
+r.get('/security/bans', isSuperAdmin, (_req, res) => res.json({ data: security.bannedList() }));
+r.delete('/security/bans/:ip', isSuperAdmin, (req, res) => { security.unban(req.params.ip); res.json({ message: 'IP unbanned' }); });
 
 /* ============================================================== products (shop) */
 const PRODUCT_FIELDS = ['name', 'description', 'price', 'status', 'slug', 'category', 'sku', 'short_description', 'compare_price', 'customization_price', 'size_label', 'variants', 'featured', 'show_in_shop', 'sort', 'weight_grams', 'extra_cost', 'track_stock', 'plan_id', 'product_kind', 'discount_type', 'discount_value', 'sample_price', 'wholesale_tiers', 'no_wholesale_tiers', 'tags_per_unit', 'order_source_id', 'manage_stock', 'stock_qty', 'low_stock_threshold', 'allow_backorder'];
