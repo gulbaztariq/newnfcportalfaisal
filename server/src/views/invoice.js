@@ -105,7 +105,7 @@ ${preview ? '' : `<div class="bar"><button class="p" id="print">Print / Save as 
   ${tpl === 'elegant' ? '<div class="rule"></div>' : ''}
   ${inv.status === 'paid' ? '<div class="stamp">PAID</div>' : ''}
   <div class="meta">
-    <div><div class="up muted">Billed to</div><div class="v"><b>${esc(inv.customer_name)}</b>${inv.customer_company ? `<br>${esc(inv.customer_company)}` : ''}${inv.customer_address ? `<br>${nl(inv.customer_address)}` : ''}${inv.customer_phone ? `<br>${esc(inv.customer_phone)}` : ''}${inv.customer_email ? `<br>${esc(inv.customer_email)}` : ''}</div></div>
+    <div><div class="up muted">Billed to</div><div class="v"><b>${esc(String(inv.customer_name || '').replace(/(\s+[-.])+\s*$/, '').trim())}</b>${inv.customer_company ? `<br>${esc(inv.customer_company)}` : ''}${inv.customer_address ? `<br>${nl(inv.customer_address)}` : ''}${inv.customer_phone ? `<br>${esc(inv.customer_phone)}` : ''}${inv.customer_email ? `<br>${esc(inv.customer_email)}` : ''}</div></div>
     <div><div class="up muted">Issued</div><div class="v"><b>${d(inv.issue_date)}</b></div><div class="up muted" style="margin-top:14px">Due</div><div class="v"><b>${d(inv.due_date)}</b></div></div>
     <div style="text-align:right"><div class="up muted">Amount due</div><div class="v"><b style="font-size:22px">${money(balance, cur)}</b></div><span class="pill" style="background:${sc}">${label}</span></div>
   </div>
