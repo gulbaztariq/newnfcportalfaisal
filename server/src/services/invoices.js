@@ -95,11 +95,22 @@ async function fromOrder(orderId, userId) {
   }, userId);
 }
 
+/** an invoice that belongs to a payment is marked paid when that payment is approved. No payment line is added: the payment is already in the Ledger as the transaction, a line would count the money twice */
+async function settleFromTransaction(inv, txId) {
+  const t = await M().Transaction.findByPk(txId);
+  if (!t || t.status !== 'paid') return inv;
+  if (r2(Number(inv.total) - Number(inv.paid_amount || 0)) > 0) {
+    await inv.update({ paid_amount: inv.total });
+    await inv.update({ status: statusOf(inv) });
+  }
+  return inv;
+}
+
 /** Invoice for a paid subscription transaction (idempotent) */
 async function fromTransaction(txId, userId) {
   const { Invoice, Transaction, Subscription, Plan, Currency, User } = M();
   const existing = await Invoice.findOne({ where: { transaction_id: txId } });
-  if (existing) return existing;
+  if (existing) return settleFromTransaction(existing, txId);
   const t = await Transaction.findByPk(txId, { include: [User, { model: Subscription, include: [{ model: Plan, include: [Currency] }] }] });
   if (!t) throw new HttpError(404, 'Transaction not found');
   const plan = t.subscription?.plan;
@@ -214,4 +225,4 @@ async function pdf(inv) {
   });
 }
 
-module.exports = { TEMPLATES, nextNumber, totals, statusOf, create, fromOrder, fromTransaction, addPayment, pdf };
+module.exports = { TEMPLATES, nextNumber, totals, statusOf, create, fromOrder, fromTransaction, settleFromTransaction, addPayment, pdf };

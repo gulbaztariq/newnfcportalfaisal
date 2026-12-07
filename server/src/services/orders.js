@@ -197,6 +197,7 @@ async function create(data, q) {
   if (order.email && !(await isDummyEmail(order.email))) mail.sendTemplate('order_placed', order.email, { name: order.name, order: order.order_number, total: `${s.shop_currency_icon || 'Rs'} ${Number(order.amount).toLocaleString('en-US')}`, payment: order.is_cod ? 'Cash on delivery' : order.payment_type, track_url: `${appUrl}/track/${order.order_number}?t=${order.access_token}` }).catch(() => {});
   messaging.orderEvent('order_placed', order).catch(() => {});
   messaging.orderEvent('admin_order_placed', order).catch(() => {});
+  if ((await settings.get('invoice_auto_orders')) !== '0') await require('./invoices').fromOrder(order.id).catch((e) => console.error('[invoice]', e.message)); // the invoice exists from the moment the order is placed
   require('./extras').slack('nfc_order', `New order ${order.order_number} from ${order.name} (${order.city || '-'}) - ${order.amount}`).catch?.(() => {});
   return order;
 }

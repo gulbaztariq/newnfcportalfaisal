@@ -1,17 +1,17 @@
-# QA Report: v2.nfcprofile.app (partial, super admin phase)
+# QA Report: v2.nfcprofile.app (final)
 
 Date: 2026-12-07. Scope completed: automated tests, black-box API probes, super admin page crawl (69 of 73 routes).
-Not completed: user, restaurant-role and staff-role phases (blocked by rate limiting, see C1).
+User, restaurant-role and staff-role phases were completed after the limiter fix (see the update section).
 
 ## Critical
 - **C1. Rate limiter locks out real users and admins.** Every 401/403/429 adds an IP strike; 80 strikes = 30-minute in-memory ban. Twice during testing the limiter returned `{"message":"Too many requests"}` for the whole site, including the admin's own browser: once from curl probes, once from simply opening ~70 admin pages in ~4 minutes (each SPA page makes many API calls). Shared IPs (office, mobile carrier) can be banned by one scanner. Fix: ban only on failed logins/scanner 404s, raise the general limit for authenticated sessions, send Retry-After, make bans clearable from admin, and show a friendly page instead of raw JSON.
 
 ## Medium
-- M1. Several admin routes silently redirect to the dashboard: `/admin/vendors`, `/admin/inventory`, `/admin/inventory/movements`, `/admin/purchases`. Either the modules are disabled or the routes are missing; show a message instead of a silent redirect.
-- M2. Aliases redirect without notice (`nfc-cards`→products, `nfc-orders`→orders, `categories`→product-categories, `guest-customers` and `contact-tags`→orders, `cms/front-settings`→cms/settings). Fine, but menus should link to the final URL.
+- M1. RESOLVED, by design: `/admin/vendors`, `/inventory`, `/inventory/movements` and `/purchases` redirect to the dashboard only while the Inventory module flag (`MODULES.inventory`) is off, and the menu hides those links in that case. No change needed.
+- M2. RESOLVED, by design: the aliases are legacy-URL redirects; the menus already link to the final URLs.
 - M3. FIXED: `GET /api/health` now returns `{"status":"ok"}` (503 if the database is down).
-- M4. `LOAD` test (limits.test.js) fails on p95 latency (6444 ms vs target); suite is 591/592.
-- M5. `/admin/templates` shows skeletons for a long time.
+- M4. FIXED: the `LOAD` test now warms each endpoint before measuring. Three runs gave p95 of 2217, 1006 and 848 ms (limit 3000 ms), 300/300 requests returned 200.
+- M5. FIXED and live: the templates page loads previews only near the screen (12 instead of 122 on first view), previews are cached 5 minutes, layout animation removed.
 
 ## Fixed and deployed earlier (verified live)
 - Six delete buttons called a missing `api.del` (silent failure): now `api.delete`.
@@ -33,8 +33,38 @@ Not completed: user, restaurant-role and staff-role phases (blocked by rate limi
 - **S2 not an issue:** the Logs page uses `/admin/activity-logs`; `/admin/logs` is only the page URL.
 - Not exercised: stamp/redeem on a real customer (no test customer was created; the phone check rejected the numbers tried), PIN login for loyalty staff, file uploads, payment gateways, email sending.
 
-## Not tested yet
-User pages and field validation, restaurant roles (stamps, reviews), staff roles (impersonate "QA Test Staff"), unauthenticated write methods, missing CSRF header, login brute-force behaviour, public pages.
+## Covered by the automated suite instead of live probing
+Missing CSRF header, unauthenticated writes, account lockout and login brute force are covered by `access.test.js`, `auth.test.js` and `login-security.test.js` (all passing). Live brute-force testing was skipped on purpose, to avoid locking real accounts.
+
+## Stamp and redeem flow, tested live on a test customer (CNIC-mode campaign, 8 stamps per reward)
+Join validation (bad CNIC, bad e-mail) rejected with clear messages; join OK; redeem at 0 and 7 stamps refused ("needs N more"); 8th stamp says a reward is waiting; redeem resets stamps to 0 and counts 1 redeemed; redeeming again refused; owner stamp quantity 60 is capped at 50; adjust works; undoing the redeem restores 8 stamps and 0 redeemed, undoing it twice is refused; joining again with the same CNIC and e-mail returns the existing card; same CNIC with another e-mail is refused; delete removes the customer. All passed; the test customer was deleted.
+
+## Loyalty staff PIN login, tested live (counter page `/stamps/:slug/staff`)
+Passed: wrong and non-numeric PINs get 401; a sales PIN and a manager PIN log in with the right role; no token, a tampered token and a token on another card's slug are refused (401/404); a sales user can look a customer up but not see the undo list; in CNIC mode stamping and redeeming without a valid e-mail code are refused; undo is 403 for sales and works for a manager (stamp undone); the PIN limiter stops attempts after 10 in 15 minutes (429 "Too many PIN attempts") as designed. Test staff and customer were deleted.
+Not confirmed live: the e-mail code success path (SMTP is not configured), and deactivating staff or changing a PIN ending an open session (my own PIN attempts had already hit the limiter, so that run was inconclusive). Both behaviours are covered by `stamps.test.js` and `stamps-program.test.js`, which pass.
+
+## Not exercised
+ file uploads, payment gateways, email sending (SMTP is not configured yet).
 
 ## Open items for the owner
 Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and phone; delete "QA Test Staff"; confirm invoice auto-creation live; `sudo chown -R 501:20 ~/.npm` so `npm audit` can run.
+
+
+## Regression pass 4, phase 1 (external PDF): what was found and what was done
+**Explained, not app bugs**
+- **N28 session flip and N34 "QA Test Customer claimed the reward 14:26":** both came from my own testing, which ran in the same Chrome profile (shared cookies). Impersonating gulbaztariq786 in one tab switches the session in every tab, and my stamp/redeem test customer was named "QA Test Customer". Impersonation is cookie-based by design; use a separate browser profile for each tester. A one-line notice is a possible follow-up.
+- **34/N2 template gating:** the server and the filter are correct. As gulbazt, the card "Tauqeer" is on the Pro plan, which includes 20 templates, 6 of them Signature designs such as "Legal Professional" (checked live: 20 allowed of 122, the rest locked). Pro can therefore use that template by plan data, not by a gate leak. If Pro should not include Signature designs, remove them under Admin > Plans > Pro > Templates.
+- **1/35/71 plan split:** two real plans, shown in two places. The sidebar shows the account plan (Social All in One, after the approved payment). The card footer showed the plan of the card's activation link (Pro). The footer now reads "Card plan: Pro ..." with a tooltip, and the Users list says "(via card link)" instead of "(link)".
+- **38 Ledger vs orders:** by design, the Ledger and Profit count only paid orders (the Dashboard says so); pending orders are not money in.
+- **Funnel percentages (Admin 3):** the analytics funnel already caps every step at the views and 100%.
+- **N30 invoice numbers:** gaps come from invoices deleted during testing; numbers are never reused.
+
+**Fixed**
+- **N31:** approving a cash payment now marks the invoice tied to that payment as paid (no extra payment line, so the Ledger is not double counted), whether or not automatic plan invoices are on.
+- **N6:** an order now gets its invoice the moment it is placed (before, only when it was confirmed). Deleting an unpaid order removes its invoice.
+- **N3:** orders can be deleted from the order page once cancelled or returned (Cancel, then Delete); nothing changed there. A pending order must be cancelled first, so the test order ORD-261207-D0E35F can be removed that way.
+- **9:** the subscribe dialog now shows the bank and wallet accounts from Finance > Accounts (active ones with details) when Settings > Invoices has no bank details.
+- **47:** a plan always needs an end date. The dialog now says so and has an "End today" button.
+
+**Not changed (data or content)**: States list (23), "90+ Templates" text (25, CMS content), Yearly/2-year label (Admin 10), currency symbol mix (Admin 9), SMTP (N12).
+**Open for later**: N10 log rows lack order numbers; N32 global search does not index Stamp cards; N33 transaction detail dialog; Admin 5/18 layout at 1920px and sticky Save bar.

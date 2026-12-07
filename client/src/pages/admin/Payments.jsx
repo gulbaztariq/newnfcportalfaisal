@@ -40,8 +40,8 @@ export function Subscriptions() {
         footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save} disabled={!edit?.ends_at || edit.ends_at < new Date().toISOString().slice(0, 10)}>Save</Button></>}>
         {edit && (
           <div className="space-y-4">
-            <Field label="End date" hint="Required. To end the plan now, pick today's date." error={edit.ends_at && edit.ends_at < new Date().toISOString().slice(0, 10) ? 'The end date cannot be in the past' : undefined}><Input type="date" min={new Date().toISOString().slice(0, 10)} value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
-            <div className="flex flex-wrap gap-2">{[1, 2, 3, 5].map((y) => <Button key={y} size="sm" variant="soft" onClick={() => add(y)}>+{y} year{y > 1 ? 's' : ''}</Button>)}</div>
+            <Field label="End date" hint="A plan always has an end date. It cannot be left empty: use End today to stop it now, or the buttons below to extend it." error={edit.ends_at && edit.ends_at < new Date().toISOString().slice(0, 10) ? 'The end date cannot be in the past' : undefined}><Input type="date" min={new Date().toISOString().slice(0, 10)} value={edit.ends_at} onChange={(e) => setEdit({ ...edit, ends_at: e.target.value })} /></Field>
+            <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setEdit({ ...edit, ends_at: new Date().toISOString().slice(0, 10) })}>End today</Button>{[1, 2, 3, 5].map((y) => <Button key={y} size="sm" variant="soft" onClick={() => add(y)}>+{y} year{y > 1 ? 's' : ''}</Button>)}</div>
             <Field label="Notes"><Textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
           </div>
         )}

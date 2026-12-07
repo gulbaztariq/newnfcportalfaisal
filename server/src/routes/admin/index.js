@@ -328,7 +328,13 @@ r.patch('/transactions/:id/status', wrap(async (req, res) => {
   const user = await M.User.findByPk(t.user_id);
   if (user) mail.sendTemplate('payment_status', user.email, { amount: t.amount, status: req.body.status === 'paid' ? 'approved' : 'rejected' }).catch(() => {});
   if (req.body.status === 'paid') extras.slack('payment', `Manual payment of ${t.amount} approved for ${user?.email}`);
-  if (req.body.status === 'paid' && t.purpose === 'subscription' && (await settings.get('invoice_auto_subscriptions')) !== '0') require('../../services/invoices').fromTransaction(t.id).catch((e) => console.error('[invoice]', e.message));
+  if (req.body.status === 'paid') {
+    const inv = require('../../services/invoices');
+    // an invoice already tied to this payment is marked paid whatever the setting; a new one is only made when plan invoices are automatic
+    const linked = await M.Invoice.findOne({ where: { transaction_id: t.id } });
+    if (linked) await inv.settleFromTransaction(linked, t.id).catch((e) => console.error('[invoice]', e.message));
+    else if (t.purpose === 'subscription' && (await settings.get('invoice_auto_subscriptions')) !== '0') inv.fromTransaction(t.id).catch((e) => console.error('[invoice]', e.message));
+  }
   res.json({ message: req.body.status === 'paid' ? 'Payment approved' : 'Payment rejected' });
 }));
 
