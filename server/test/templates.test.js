@@ -257,7 +257,7 @@ test('accounts are saved through the card editor API: unlimited, cleaned, empty 
 
 test('template previews show Pakistani demo people, one fixed person per template', async () => {
   const c = client(ctx.base);
-  const names = ['Sarah', 'Zayn', 'Rayaan', 'Ayaan', 'Ibrahim', 'Zara', 'Maya', 'Aaliyah', 'Sophia', 'Jasmine'];
+  const names = ['Sarah', 'Zayn', 'Rayaan', 'Ayaan', 'Ibrahim', 'Zara', 'Maya', 'Aaliyah', 'Sophia', 'Jasmine', 'Hamza'];
   const seen = new Set();
   for (const t of TEMPLATES.slice(0, 25)) {
     const a = await c.get(`/t/preview/${t.slug}`);

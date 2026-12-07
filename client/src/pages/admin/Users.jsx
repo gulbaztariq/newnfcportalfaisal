@@ -9,6 +9,7 @@ import { GenerateLinksDialog, ResetMoveDialog, StateBadge, kindLabel } from './L
 import { cn } from '@/lib/cn';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { can } from '@/lib/perms';
 import { fmtDate, fmtDateTime, fullName, label } from '@/lib/format';
 import PermissionMatrix from '@/components/PermissionMatrix';
 import StaffRoles from './StaffRoles';
@@ -35,6 +36,7 @@ function SectionTitle({ icon: Icon, title, hint }) {
 
 export default function Users({ role = 'user' }) {
   const { user: me } = useAuth();
+  const canManage = can(me, 'users.manage'); // view-only staff see the list and details, not the actions that change users
   const isAdmin = role === 'admin';
   const endpoint = isAdmin ? '/admin/admins' : '/admin/users';
   const singular = isAdmin ? 'Staff member' : 'User';
@@ -125,14 +127,14 @@ export default function Users({ role = 'user' }) {
       key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
-          {!isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
-          {!isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
-          {(!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
-          <Action icon={Send} label="Send invitation again (sets a new password link)" onClick={() => reinvite(u)} />
+          {canManage && !isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
+          {canManage && !isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
+          {canManage && (!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
+          {canManage && <Action icon={Send} label="Send invitation again (sets a new password link)" onClick={() => reinvite(u)} />}
           {isAdmin && <Action icon={ShieldCheck} label="Reset authenticator (lost phone)" tone="warning" onClick={() => resetAuth(u)} />}
           {isAdmin && <Action icon={LogOut} label="Sign out of every device" tone="warning" onClick={() => signOut(u)} />}
-          <Action icon={Pencil} label="Edit" tone="info" onClick={() => openForm(u)} />
-          <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(u)} />
+          {canManage && <Action icon={Pencil} label="Edit" tone="info" onClick={() => openForm(u)} />}
+          {canManage && <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(u)} />}
         </Actions>
       )),
     },
@@ -141,9 +143,9 @@ export default function Users({ role = 'user' }) {
   return (
     <>
       <PageHeader title={isAdmin ? 'Staff & roles' : 'Users'} description={isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
-        {!isAdmin && <ExportMenu what="users" base="/api/admin/export" />}
+        {!isAdmin && canManage && <ExportMenu what="users" base="/api/admin/export" />}
         {!isAdmin && MODULES.organisation && <Button variant="outline" onClick={() => openForm(null, true)}><Building2 />Add organisation</Button>}
-        <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>
+        {canManage && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>}
       </PageHeader>
       {isAdmin && <div className="mb-5"><Segmented id="staff-tab" value={tab} onChange={setTab} options={[{ value: 'staff', label: 'Staff' }, { value: 'roles', label: `Roles${roles ? ` (${roles.length})` : ''}` }]} /></div>}
       {isAdmin && tab === 'roles' && meta && <StaffRoles roles={roles} modules={meta.modules} reload={() => { loadRoles(); list.reload(); }} />}
@@ -154,7 +156,7 @@ export default function Users({ role = 'user' }) {
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Deactivated' }]} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search name or e-mail..." />
       </>}>
-        <DataTable loading={list.loading} rows={list.rows} columns={columns} selected={selected} onSelect={isAdmin ? undefined : setSelected}
+        <DataTable loading={list.loading} rows={list.rows} columns={columns} selected={selected} onSelect={isAdmin || !canManage ? undefined : setSelected}
           empty={<EmptyState icon={isAdmin ? ShieldCheck : UsersIcon} title={`No ${isAdmin ? 'admins' : 'users'} found`} action={<Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>} />} />
       </TableCard>
       </div>

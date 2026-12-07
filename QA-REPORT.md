@@ -98,3 +98,19 @@ Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and pho
 - N48 stale lists: API responses are `no-store` (deployed in phase 2); if it still shows, send the time so the server log can be checked.
 - N51 QA Test Restaurant account: its card is Active but its owner has no plan, so "currently unavailable" is expected; the sign-in problem is the N44 sender.
 - Template gating on the stamp card design ("Steakhouse Noir") is not plan-gated by design; the restaurant plan includes the designs.
+
+## Regression pass 4, phase 4 (staff role PDF): what was found and what was done
+**Fixed**
+- **N56 dashboard scope:** the dashboard API now returns money and plan figures only to staff with the matching permission: order sales and COD (Finance), unpaid invoices (Invoices), subscription income and chart (Finance), plans by users (Plans), recent registrations (Users). Hidden numbers are not sent at all, and the cards disappear.
+- **N55 hidden pages linked:** quick actions are filtered by permission (templates and profiles: Profiles; cash payments: Payments; send e-mail: E-mail); Profit analytics shows only with Finance.
+- **N61 user row actions:** Impersonate, Delete, Assign plan, Edit, Send invitation, Add user, bulk delete and the export are shown only with Users manage. Test `supervisor-scope.test.js` confirms that the server already refuses all of them for view-only staff (403).
+- **N57 funnel text** is now one string, "3 (16% of previous step)", so a screen reader or text capture cannot glue the count onto the percentage.
+- **N58:** executive-style templates (CEO, CXO, founder, chief) now show an executive sample person instead of the lawyer.
+- **N59:** the profile list now says "Not public: owner has no active plan" (or "owner is inactive") in place of the small "Plan expired" label.
+
+**Not app bugs / owner decisions**
+- **N52 "Manager":** the label is the staff role name. The account's role is a custom role called Manager in Staff & roles; rename it there if it should read Supervisor.
+- **N53 authenticator enrolment:** intended. Staff sign-in requires an authenticator app (Settings > Security: "Require authenticator for staff"); turn it off there to exempt staff.
+- **N54 stale first render:** API responses are `no-store` since phase 2; not reproducible from the code.
+- **N60 order sources stall:** the summary query is light; the stall looks like a slow first request on the shared host. Not reproducible.
+- Order ORD-261207-D0E35F is now Confirmed with invoice INV-00008 (a test footprint of the staff test); cancel and delete the order to remove it.
