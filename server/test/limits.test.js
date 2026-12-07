@@ -34,6 +34,7 @@ test('checkout flood is capped per IP', async () => {
 test('LOAD: 300 concurrent page + API requests, no errors, reasonable latency', async () => {
   const paths = ['/api/shop/products', '/api/public/settings', '/api/public/directory', '/api/shop/products'];
   const times = []; const statuses = {};
+  for (const p of paths) await (await fetch(ctx.base + p, { headers: { 'X-Forwarded-For': '10.60.250.1' } })).arrayBuffer(); // warm up: the first request of each kind builds caches and would count as a slow outlier
   await Promise.all(Array.from({ length: 300 }, async (_, i) => {
     const t0 = performance.now(); const r = await fetch(ctx.base + paths[i % paths.length], { headers: { 'X-Forwarded-For': `10.60.${(i >> 8) & 255}.${(i % 250) + 1}` } });
     await r.arrayBuffer(); times.push(performance.now() - t0); statuses[r.status] = (statuses[r.status] || 0) + 1;
