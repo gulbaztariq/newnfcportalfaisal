@@ -39,8 +39,12 @@ Missing CSRF header, unauthenticated writes, account lockout and login brute for
 ## Stamp and redeem flow, tested live on a test customer (CNIC-mode campaign, 8 stamps per reward)
 Join validation (bad CNIC, bad e-mail) rejected with clear messages; join OK; redeem at 0 and 7 stamps refused ("needs N more"); 8th stamp says a reward is waiting; redeem resets stamps to 0 and counts 1 redeemed; redeeming again refused; owner stamp quantity 60 is capped at 50; adjust works; undoing the redeem restores 8 stamps and 0 redeemed, undoing it twice is refused; joining again with the same CNIC and e-mail returns the existing card; same CNIC with another e-mail is refused; delete removes the customer. All passed; the test customer was deleted.
 
+## Loyalty staff PIN login, tested live (counter page `/stamps/:slug/staff`)
+Passed: wrong and non-numeric PINs get 401; a sales PIN and a manager PIN log in with the right role; no token, a tampered token and a token on another card's slug are refused (401/404); a sales user can look a customer up but not see the undo list; in CNIC mode stamping and redeeming without a valid e-mail code are refused; undo is 403 for sales and works for a manager (stamp undone); the PIN limiter stops attempts after 10 in 15 minutes (429 "Too many PIN attempts") as designed. Test staff and customer were deleted.
+Not confirmed live: the e-mail code success path (SMTP is not configured), and deactivating staff or changing a PIN ending an open session (my own PIN attempts had already hit the limiter, so that run was inconclusive). Both behaviours are covered by `stamps.test.js` and `stamps-program.test.js`, which pass.
+
 ## Not exercised
-Loyalty staff PIN login (customer-side phone mode), file uploads, payment gateways, email sending (SMTP is not configured yet).
+ file uploads, payment gateways, email sending (SMTP is not configured yet).
 
 ## Open items for the owner
 Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and phone; delete "QA Test Staff"; confirm invoice auto-creation live; `sudo chown -R 501:20 ~/.npm` so `npm audit` can run.
