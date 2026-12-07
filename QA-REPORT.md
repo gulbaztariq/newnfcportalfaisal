@@ -36,8 +36,11 @@ User, restaurant-role and staff-role phases were completed after the limiter fix
 ## Covered by the automated suite instead of live probing
 Missing CSRF header, unauthenticated writes, account lockout and login brute force are covered by `access.test.js`, `auth.test.js` and `login-security.test.js` (all passing). Live brute-force testing was skipped on purpose, to avoid locking real accounts.
 
+## Stamp and redeem flow, tested live on a test customer (CNIC-mode campaign, 8 stamps per reward)
+Join validation (bad CNIC, bad e-mail) rejected with clear messages; join OK; redeem at 0 and 7 stamps refused ("needs N more"); 8th stamp says a reward is waiting; redeem resets stamps to 0 and counts 1 redeemed; redeeming again refused; owner stamp quantity 60 is capped at 50; adjust works; undoing the redeem restores 8 stamps and 0 redeemed, undoing it twice is refused; joining again with the same CNIC and e-mail returns the existing card; same CNIC with another e-mail is refused; delete removes the customer. All passed; the test customer was deleted.
+
 ## Not exercised
-Stamp/redeem on a real customer, loyalty staff PIN login, file uploads, payment gateways, email sending (SMTP is not configured yet).
+Loyalty staff PIN login (customer-side phone mode), file uploads, payment gateways, email sending (SMTP is not configured yet).
 
 ## Open items for the owner
 Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and phone; delete "QA Test Staff"; confirm invoice auto-creation live; `sudo chown -R 501:20 ~/.npm` so `npm audit` can run.
