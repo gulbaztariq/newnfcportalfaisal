@@ -277,7 +277,7 @@ export function QrTab({ v, form, locked, vcardId, alias, rev }) {
           <div className="rounded-3xl border border-border bg-white p-4 shadow-soft"><img key={rev} src={`/api/user/vcards/${vcardId}/qrcode?size=400&inline=1&r=${rev}`} alt="QR code" className="mx-auto aspect-square w-full" /></div>
           <div className="mt-3 grid gap-2">
             <Button variant="outline" size="sm" onClick={() => downloadQrPng(vcardId, alias, q.size || 600)}><Download />PNG</Button>
-            <ButtonLink href={`/api/user/vcards/${vcardId}/qrcode?format=svg`} variant="outline" size="sm"><Download />SVG (print)</ButtonLink>
+            <ButtonLink href={`/api/user/vcards/${vcardId}/qrcode?format=svg`} onClick={() => toast.success('QR code (SVG) download started')} variant="outline" size="sm"><Download />SVG (print)</ButtonLink>
           </div>
         </div>
       </CardBody>

@@ -417,7 +417,7 @@ r.post('/orders', wrap(async (req, res) => {
   let madeLinks = null;
   if (linkSpecs.length) { madeLinks = []; for (const sp of linkSpecs) madeLinks.push(...(await links.generate({ ...sp, orderedFor: user?.id || null, orderId: o.id }))); }
   const renewed = await orders.applyRenewal(o); // paid renewals extend the subscription right away
-  security.audit(req, 'order.create', 'nfc_order', o.id, { type, account: account?.created || undefined, renewed: renewed ? renewed.ends_at : undefined });
+  security.audit(req, 'order.create', 'nfc_order', o.id, { number: o.order_number, type, account: account?.created || undefined, renewed: renewed ? renewed.ends_at : undefined });
   res.status(201).json({ data: o, account, links: madeLinks ? madeLinks.map((l) => ({ ...l.toJSON(), short_url: shortlinks.shortUrl(l.code), state: links.stateOf(l) })) : null, tags: tags ? tags.map((t) => ({ id: t.id, code: t.code, url: contacttags.url(t), manage_url: contacttags.manageUrl(t) })) : null, renewed: renewed ? { ends_at: renewed.ends_at } : null, guest: guest ? { id: guest.id, name: guest.name } : null, message: `Order ${o.order_number} created${renewed ? `. Plan renewed until ${dayjs(renewed.ends_at).format('DD MMM YYYY')}` : ''}` });
 }));
 
@@ -659,7 +659,7 @@ r.patch('/orders/:id', wrap(async (req, res) => {
     validate(req.body, { order_status: `in:${orders.ALL_STATUSES.join(',')}` });
     await orders.setStatus(o, req.body.order_status, { actor: req.user, note: req.body.note, vendorId: req.body.stock_vendor_id ? Number(req.body.stock_vendor_id) : undefined });
   }
-  security.audit(req, 'order.update', 'nfc_order', o.id, { status: req.body.order_status });
+  security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, status: req.body.order_status });
   res.json({ data: o, message: 'Order updated' });
 }));
 r.delete('/orders/:id', wrap(async (req, res) => {

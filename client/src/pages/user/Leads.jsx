@@ -120,7 +120,7 @@ function GoogleContacts() {
   if (st === false) return null;
   return (
     <Card className="mb-6">
-      <CardHeader icon={Users} title={<span className="flex items-center gap-2">Google Contacts{st.connected && <Badge tone="success">Connected</Badge>}</span>} description="Every new lead is added to your Google Contacts, so it is on your phone straight away." />
+      <CardHeader icon={Users} title={<span className="flex items-center gap-2">Google Contacts{st.connected && <Badge tone="success">Connected</Badge>}</span>} description={st.connected ? 'Every new lead is added to your Google Contacts, so it is on your phone straight away.' : 'Add new leads to your Google Contacts automatically.'} />
       <CardBody className="space-y-3">
         {!st.configured ? <p className="text-sm text-muted-foreground">Google Contacts sync is not available yet. Please contact support to have it switched on.</p> : !st.connected ? (
           <><p className="text-sm text-muted-foreground">You choose the Google account and can disconnect any time. Leads are added to your Google Contacts; your existing contacts are never read.</p><Button onClick={connect} loading={busy}>Connect Google</Button></>
