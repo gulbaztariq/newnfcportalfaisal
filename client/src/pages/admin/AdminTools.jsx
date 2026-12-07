@@ -194,7 +194,7 @@ function ActivityLog() {
 /** everything a super admin does, by e-mail. Only super admins can open this; entries cannot be edited or deleted. */
 function SuperAdminLog() {
   const list = useList('/admin/super-admin-log');
-  const detail = (l) => { const m = l.meta || {}; const parts = [m.path, ...Object.entries(m.values || {}).map(([k, v]) => `${k}: ${v}`), m.changed?.length ? `changed: ${m.changed.join(', ')}` : null].filter(Boolean).join(' · '); return parts || '-'; };
+  const detail = (l) => { const m = l.meta || {}; const parts = [m.number, m.path, ...Object.entries(m.values || {}).map(([k, v]) => `${k}: ${v}`), m.changed?.length ? `changed: ${m.changed.join(', ')}` : null].filter(Boolean).join(' · '); return parts || '-'; };
   return (
     <TableCard title="Super admin activity" list={list} toolbar={<SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Action e.g. user.delete" />}>
       <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={History} title="No super admin activity yet" />} columns={[
