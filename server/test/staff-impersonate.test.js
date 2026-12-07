@@ -39,3 +39,12 @@ test('the saved admin session is renewed when impersonation starts, so coming ba
   assert.equal((await sa.post('/api/auth/leave-impersonation', {})).status, 200);
   assert.equal((await sa.get('/api/auth/me')).body.user.role, 'super_admin');
 });
+
+test('staff below super admin cannot read or clear the banned IP list', async () => {
+  await M.User.update({ is_active: true }, { where: { id: staff.id } });
+  assert.equal((await sa.get('/api/admin/security/bans')).status, 200);
+  assert.equal((await sa.post(`/api/admin/admins/${staff.id}/impersonate`, {})).status, 200);
+  assert.equal((await sa.get('/api/admin/security/bans')).status, 403);
+  assert.equal((await sa.del('/api/admin/security/bans/1.2.3.4')).status, 403);
+  assert.equal((await sa.post('/api/auth/leave-impersonation', {})).status, 200);
+});
