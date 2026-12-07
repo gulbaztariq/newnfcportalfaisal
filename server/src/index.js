@@ -56,6 +56,12 @@ app.use(express.static(config.publicDir, { index: false, maxAge: config.isProd ?
 app.use('/uploads', (_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff').set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"); next(); },
   express.static(config.uploadDir, { maxAge: config.isProd ? '7d' : 0, fallthrough: false }));
 
+/* uptime check for monitors: answers before the API limiter, reports only ok / down, nothing about the setup */
+app.get('/api/health', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try { await sequelize.query('SELECT 1'); res.json({ status: 'ok' }); } catch { res.status(503).json({ status: 'down' }); }
+});
+
 /* ------------------------------------------------------------------- API */
 const api = express.Router();
 api.use(rateLimit({ windowMs: 60 * 1000, limit: 1500, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests' } }));

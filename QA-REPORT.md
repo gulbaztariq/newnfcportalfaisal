@@ -9,7 +9,7 @@ Not completed: user, restaurant-role and staff-role phases (blocked by rate limi
 ## Medium
 - M1. Several admin routes silently redirect to the dashboard: `/admin/vendors`, `/admin/inventory`, `/admin/inventory/movements`, `/admin/purchases`. Either the modules are disabled or the routes are missing; show a message instead of a silent redirect.
 - M2. Aliases redirect without notice (`nfc-cards`→products, `nfc-orders`→orders, `categories`→product-categories, `guest-customers` and `contact-tags`→orders, `cms/front-settings`→cms/settings). Fine, but menus should link to the final URL.
-- M3. `/api/health` returns 404, so there is no uptime check endpoint.
+- M3. FIXED: `GET /api/health` now returns `{"status":"ok"}` (503 if the database is down).
 - M4. `LOAD` test (limits.test.js) fails on p95 latency (6444 ms vs target); suite is 591/592.
 - M5. `/admin/templates` shows skeletons for a long time.
 
