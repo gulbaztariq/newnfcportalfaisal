@@ -76,8 +76,11 @@ export default function VcardEditor() {
   // unsaved text, links and accounts, sent to the live preview while typing
   const pvContent = useMemo(() => {
     const x = form.values;
-    const pick = ['first_name', 'last_name', 'occupation', 'job_title', 'company', 'description', 'email', 'region_code', 'phone', 'alternative_email', 'alternative_phone', 'location', 'location_url', 'name', 'social_links', 'custom_links', 'bank_accounts', 'payment_links', 'business_hours'];
-    return data ? Object.fromEntries(pick.filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) : null;
+    const pick = ['first_name', 'last_name', 'occupation', 'job_title', 'company', 'description', 'email', 'region_code', 'phone', 'alternative_email', 'alternative_phone', 'location', 'location_url', 'name', 'menu_title', 'menu_desc', 'social_links', 'custom_links', 'bank_accounts', 'payment_links', 'business_hours'];
+    if (!data) return null;
+    const out = Object.fromEntries(pick.filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
+    for (const k of ['profile_image', 'cover_image']) if (data[k] && !x[k]) out[`${k}_removed`] = true; // removed here, not saved yet
+    return out;
   }, [form.values, data]);
   const [pvSection, setPvSection] = useState('top');
   const [copying, setCopying] = useState(null);
@@ -418,7 +421,7 @@ export default function VcardEditor() {
       </div>
 
       {/* phones and tablets: preview in a bottom sheet */}
-      <button type="button" onClick={() => setMobilePv(true)} className={cn('fixed right-4 z-30 flex cursor-pointer items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-glow xl:hidden', dirty ? 'bottom-24' : 'bottom-5')}><Smartphone className="size-4" />Preview</button>
+      <button type="button" onClick={() => setMobilePv(true)} className={cn('fixed left-4 z-30 flex cursor-pointer items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-glow xl:hidden', dirty ? 'bottom-24' : 'bottom-5')}><Smartphone className="size-4" />Preview</button>
       <AnimatePresence>
         {mobilePv && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-end bg-zinc-950/60 backdrop-blur-sm xl:hidden" onClick={() => setMobilePv(false)}>

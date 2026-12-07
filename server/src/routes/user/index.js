@@ -140,6 +140,7 @@ const DRAFT_TEXT = { first_name: 100, last_name: 100, occupation: 150, job_title
 function draftContent(b, features) {
   const out = {};
   for (const [k, n] of Object.entries(DRAFT_TEXT)) if (b[k] !== undefined) out[k] = k === 'description' ? String(b[k] ?? '').slice(0, n) : cutStr(b[k], n) || null;
+  for (const k of ['profile_image', 'cover_image']) if (b[`${k}_removed`] === true) out[k] = null;
   if (b.location_url) out.location_url = /^https?:\/\//i.test(String(b.location_url)) ? cutStr(b.location_url, 500) : null;
   if (b.social_links && typeof b.social_links === 'object') out.social_links = cleanSocial(b.social_links);
   if (features.custom_links && Array.isArray(b.custom_links)) out.custom_links = cleanCustomLinks(b.custom_links);
