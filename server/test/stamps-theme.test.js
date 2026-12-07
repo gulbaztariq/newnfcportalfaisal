@@ -50,3 +50,10 @@ test('without the branding feature the standard look is kept and a theme cannot 
   assert.equal((await p.put('/api/user/stamps', body({ theme: { bg: '#000000' } }))).status, 422);
   const view = stamps.programView(await M.StampProgram.findByPk(prog.id)); assert.equal(view.theme, null);
 });
+
+test('a theme read back from the server (unset choices come back as "default") can be saved again', async () => {
+  assert.equal((await o.put('/api/user/stamps', body({ theme: { bg: '#111111' } }))).status, 200);
+  const th = stamps.normTheme({ bg: '#111111' });
+  assert.equal(th.corners, 'default');
+  assert.equal((await o.put('/api/user/stamps', body({ theme: th }))).status, 200);
+});

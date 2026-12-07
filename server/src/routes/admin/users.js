@@ -178,7 +178,9 @@ module.exports = function usersRouter(role) {
       const owner = await User.findByPk(user.organisation_id, { attributes: ['id', 'first_name', 'last_name', 'email'] });
       organisation = { member_of: owner, name: (await Organisation.findOne({ where: { owner_id: user.organisation_id }, attributes: ['name'] }))?.name || owner?.fullName() };
     }
-    res.json({ data: { ...user.toJSON(), vcards, subscription, link_plans, organisation_profile: organisation } });
+    const loyalty_subscription = await require('../../models').Subscription.findOne({ where: { user_id: user.id, kind: 'loyalty', status: 'active' }, order: [['id', 'DESC']] });
+    const loyaltyPlan = loyalty_subscription ? await Plan.findByPk(loyalty_subscription.plan_id, { attributes: ['id', 'name'] }) : null;
+    res.json({ data: { ...user.toJSON(), vcards, subscription, loyalty_subscription: loyalty_subscription ? { ...loyalty_subscription.toJSON(), plan: loyaltyPlan } : null, link_plans, organisation_profile: organisation } });
   }));
 
   r.post('/', upload, wrap(async (req, res) => {

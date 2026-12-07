@@ -22,7 +22,8 @@ async function sendLoginCode(user, { resend = false } = {}) {
   if (resend && user.login_otp_hash && wait > 0) throw new HttpError(429, `Please wait ${wait} seconds before requesting another code`);
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await user.update({ login_otp_hash: otpHash(`${user.id}:${code}`), login_otp_expires_at: new Date(Date.now() + minutes * 60 * 1000), login_otp_attempts: 0 });
-  await mail.sendTemplate('login_code', user.email, { name: user.first_name, code, minutes });
+  const send = () => mail.sendTemplate('login_code', user.email, { name: user.first_name, code, minutes });
+  try { await send(); } catch (e) { console.error('[login code] first try failed:', e.message); await new Promise((r) => setTimeout(r, 1200)); await send(); } // shared mail servers drop a connection now and then: one retry before telling the user
 }
 /** true when the code matches; burns the code after 5 wrong tries or on success */
 async function checkLoginCode(user, code) {

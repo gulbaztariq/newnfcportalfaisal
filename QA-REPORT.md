@@ -83,3 +83,18 @@ Bank details in Settings > Invoices; SMTP; gulbazt subscription end date and pho
 - Currency default USD, trailing "-" placeholders and bank list in Settings > Payments come from account data and settings the owner fills in.
 
 **Still open (cosmetic, later)**: N41 "View website" while signed in, N42 stacked toasts, N43 QR download toast, Quick-actions pill overlap, preview staleness after Remove/Discard, N33 transaction detail dialog, N32 global search for Stamp/Orders, N10 order numbers in log rows.
+
+## Regression pass 4, phase 3 (restaurant / loyalty PDF): what was found and what was done
+**Fixed**
+- **N47 (critical) campaign create/save failed with "Choose one of the listed options":** reproduced in a test. The card theme read back from the server uses "default" for unset font, corners and stamp shape, and saving rejected "default". It is now accepted, so creating a campaign, adding a branch and saving settings work.
+- **N49 threshold:** the toast "has a reward waiting" now appears only when that stamp completes a reward; later stamps say a reward is still waiting. Stamps past the target carry over by design (8 redeemed from 9 leaves 1).
+- **N50 search dialog** closes first, then navigates.
+- **N46 plan split:** the admin user detail page now also shows the Loyalty plan (name and dates), not only the card plan.
+- **Earn/redeem rules:** the public card always shows a "How it works" line (stamps needed and reward); the owner's rule notes appear below it.
+- **N44 OTP sender (intermittent):** the e-mail send is retried once before reporting a failure. The 500 itself could not be reproduced: it needs the server log from the time of the failure.
+- **Regression found by the full suite and fixed:** my phase 2 change made the new-card template list empty for users whose plan comes only from an activated link (now falls back to the link plan).
+
+**Not reproduced / by design**
+- N48 stale lists: API responses are `no-store` (deployed in phase 2); if it still shows, send the time so the server log can be checked.
+- N51 QA Test Restaurant account: its card is Active but its owner has no plan, so "currently unavailable" is expected; the sign-in problem is the N44 sender.
+- Template gating on the stamp card design ("Steakhouse Noir") is not plan-gated by design; the restaurant plan includes the designs.
