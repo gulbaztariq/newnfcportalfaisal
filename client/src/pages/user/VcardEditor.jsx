@@ -84,7 +84,7 @@ export default function VcardEditor() {
   useEffect(() => { setPvSection({ basic: 'top', social: 'social', links: 'links', services: 'services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', payments: 'payments', hours: 'hours', qr: 'qr', menu: 'menu', media: 'embeds' }[tab] || null); }, [tab]);
 
   const load = async () => {
-    const [{ data: d }, { data: t }] = await Promise.all([api.get(`/user/vcards/${id}`), api.get('/user/vcards/templates')]);
+    const [{ data: d }, { data: t }] = await Promise.all([api.get(`/user/vcards/${id}`), api.get(`/user/vcards/templates?vcard=${id}`)]);
     const v = { ...d.data, password: '', theme: d.data.theme || {}, social_links: d.data.social_links || {}, custom_links: d.data.custom_links || [], business_hours: d.data.business_hours || {}, sections: d.data.sections || {}, section_order: d.data.section_order || [], section_titles: d.data.section_titles || {}, iframes: d.data.iframes || [], payment_links: d.data.payment_links || [], bank_accounts: d.data.bank_accounts || [], qr_settings: d.data.qr_settings || {}, appointment_settings: d.data.appointment_settings || {}, extras: d.data.extras || {} };
     setData(d.data); setFeatures(d.features); setTemplates(t.data); setSchema(t.schema || null); form.setValues(v); setSnapshot(JSON.stringify(v));
   };

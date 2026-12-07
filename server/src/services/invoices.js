@@ -95,6 +95,13 @@ async function fromOrder(orderId, userId) {
   }, userId);
 }
 
+/** how long a plan runs, in words: a plan with a custom length says that (730 days = 2 years), not its billing label */
+function planTerm(plan) {
+  const d = Number(plan.custom_duration_days);
+  if (d > 0) { if (d % 365 === 0) return `${d / 365} year${d / 365 > 1 ? 's' : ''}`; if (d % 30 === 0) return `${d / 30} month${d / 30 > 1 ? 's' : ''}`; return `${d} days`; }
+  return plan.frequency;
+}
+
 /** an invoice that belongs to a payment is marked paid when that payment is approved. No payment line is added: the payment is already in the Ledger as the transaction, a line would count the money twice */
 async function settleFromTransaction(inv, txId) {
   const t = await M().Transaction.findByPk(txId);
@@ -118,7 +125,7 @@ async function fromTransaction(txId, userId) {
   const total = Number(t.amount);
   return create({
     type: 'subscription', transaction_id: t.id, user_id: t.user_id, customer_name: t.user ? `${t.user.first_name} ${t.user.last_name}` : 'Customer', customer_email: t.user?.email,
-    items: [{ description: plan ? `${plan.name} plan (${plan.frequency})` : 'Subscription', quantity: 1, unit_price: r2(total - tax + Number(t.subscription?.discount || 0)) }],
+    items: [{ description: plan ? `${plan.name} plan (${planTerm(plan)})` : 'Subscription', quantity: 1, unit_price: r2(total - tax + Number(t.subscription?.discount || 0)) }],
     discount: t.subscription?.discount || 0, tax_name: plan?.tax_name || 'Tax', tax_rate: plan?.tax_rate || 0,
     paid_amount: t.status === 'paid' ? total : 0, currency_code: plan?.currency?.currency_code, currency_icon: plan?.currency?.currency_icon,
     issue_date: dayjs(t.created_at).format('YYYY-MM-DD'),

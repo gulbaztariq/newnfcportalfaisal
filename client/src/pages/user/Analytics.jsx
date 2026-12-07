@@ -146,7 +146,7 @@ function Funnel({ steps }) {
         const prev = i ? steps[i - 1].value : null;
         return (
           <li key={s.name}>
-            <div className="mb-1 flex items-baseline justify-between text-sm"><span className="font-medium">{s.name}</span><span className="tabular-nums text-muted-foreground">{nf.format(s.value)}{i > 0 && prev > 0 ? <span className="ml-2 text-xs">{Math.min(100, Math.round((s.value / prev) * 100))}% of previous step</span> : null}{s.raw > s.value ? <span className="ml-2 text-xs">({nf.format(s.raw)} actions in total)</span> : null}</span></div>
+            <div className="mb-1 flex items-baseline justify-between text-sm"><span className="font-medium">{s.name}</span><span className="tabular-nums text-muted-foreground">{nf.format(s.value)}{i > 0 && prev > 0 ? <span className="ml-2 text-xs"><span aria-hidden="true">&middot; </span>{Math.min(100, Math.round((s.value / prev) * 100))}% of previous step</span> : null}{s.raw > s.value ? <span className="ml-2 text-xs">({nf.format(s.raw)} actions in total)</span> : null}</span></div>
             <div className="h-7 overflow-hidden rounded-lg bg-muted"><motion.div className="flex h-full items-center rounded-lg px-2 text-[11px] font-semibold text-white" style={{ background: CHART_COLORS[i % CHART_COLORS.length], minWidth: s.value ? 28 : 0 }} initial={{ width: 0 }} animate={{ width: `${(s.value / top) * 100}%` }} transition={{ delay: i * 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>{s.value > 0 && s.value / top > 0.12 ? `${Math.round((s.value / top) * 100)}%` : ''}</motion.div></div>
           </li>
         );
