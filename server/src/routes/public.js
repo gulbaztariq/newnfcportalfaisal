@@ -369,7 +369,7 @@ pages.get('/t/preview/:slug', wrap(async (req, res) => {
   const demo = demoFor(req.params.slug, tpl.profession); const SAMPLE = sampleFor(demo);
   const services = demo.services.map(([name, description]) => ({ name, description }));
   const testimonials = [{ name: demo.by[0], description: demo.by[1] }];
-  res.set('X-Robots-Tag', 'noindex');
+  res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'private, max-age=300'); // the admin template grid opens dozens of these at once; a repeat visit reuses them
   setCsp(res);
   // ?full=1 shows the quick-action bar and a sample gallery (the picker thumbnails leave them out)
   const full = req.query.full === '1';

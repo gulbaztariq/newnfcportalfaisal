@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, CopyPlus, Plus } from 'lucide-react';
@@ -11,10 +11,18 @@ import { PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Ac
 /** Live, scaled preview of a template or profile */
 export function Preview({ src, title, scale = 0.62, className }) {
   const [loaded, setLoaded] = useState(false);
+  const [near, setNear] = useState(false); // the page is only fetched once the card is close to the screen: 100+ templates would otherwise load at once
+  const box = useRef(null);
+  useEffect(() => {
+    const el = box.current; if (!el) return undefined;
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '300px' });
+    io.observe(el); return () => io.disconnect();
+  }, []);
   return (
-    <div className={cn('tpl-box', className)} style={{ '--tpl-scale': scale }}>
+    <div ref={box} className={cn('tpl-box', className)} style={{ '--tpl-scale': scale }}>
       {!loaded && <div className="skeleton absolute inset-0 rounded-none" />}
-      <iframe src={src} title={title} loading="lazy" inert scrolling="no" onLoad={() => setLoaded(true)} className={cn('tpl-frame transition-opacity duration-500', loaded ? 'opacity-100' : 'opacity-0')} />
+      {near && <iframe src={src} title={title} inert scrolling="no" onLoad={() => setLoaded(true)} className={cn('tpl-frame transition-opacity duration-500', loaded ? 'opacity-100' : 'opacity-0')} />}
     </div>
   );
 }
@@ -38,7 +46,7 @@ export function Templates() {
       ) : !shown.length ? <Card><EmptyState icon={LayoutTemplate} title="No templates match" /></Card> : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.map((t, i) => (
-            <motion.div key={t.id} layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.4) }}>
+            <motion.div key={t.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.4) }}>
               <Card hover className={cn('group overflow-hidden', !t.status && 'opacity-60')}>
                 <div className="relative">
                   <Preview src={`/t/preview/${t.slug}`} title={t.name} />
