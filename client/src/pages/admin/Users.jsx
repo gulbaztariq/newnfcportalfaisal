@@ -263,7 +263,14 @@ export function UserDetail() {
                 <div className="mt-5 h-2 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (days / 365) * 100)}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-500" /></div>
                 <p className="mt-2 text-xs text-muted-foreground">{days} days remaining</p>
               </>
-            ) : <EmptyState icon={Package} title="No plan of their own" description={u.link_plans?.length ? undefined : 'No active subscription'} />}
+            ) : <EmptyState icon={Package} title="No plan of their own" description={u.link_plans?.length || u.loyalty_subscription ? undefined : 'No active subscription'} />}
+            {u.loyalty_subscription && (
+              <div className={sub ? 'mt-5 border-t border-border pt-4' : 'mt-2'}>
+                <p className="text-xs font-medium text-muted-foreground uppercase">Loyalty plan</p>
+                <p className="font-display text-lg font-bold">{u.loyalty_subscription.plan?.name}</p>
+                <p className="text-sm text-muted-foreground">{fmtDate(u.loyalty_subscription.starts_at)} → {fmtDate(u.loyalty_subscription.ends_at)}</p>
+              </div>
+            )}
             {u.link_plans?.length > 0 && (
               <div className={sub ? 'mt-5 border-t border-border pt-4' : 'mt-2'}>
                 <p className="mb-2 text-[13px] font-medium">Plans from activated links</p>

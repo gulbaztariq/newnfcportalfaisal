@@ -89,6 +89,7 @@ const dots = (card, d, p = {}) => Array.from({ length: card.required }, (_, i) =
 
 function rules(p) {
   const rows = [];
+  if (p.stamps_required && p.reward) rows.push(['ri-medal-line', 'How it works', `Collect ${p.stamps_required} stamps to get ${p.reward}`]);
   if (p.product) rows.push(['ri-shopping-bag-3-line', 'Earn a stamp with', p.product]);
   if (p.reward_note) rows.push(['ri-gift-2-line', 'About the reward', p.reward_note]);
   if (p.expiry_note) rows.push(['ri-time-line', 'Expiry', p.expiry_note]);

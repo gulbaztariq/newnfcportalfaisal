@@ -146,7 +146,7 @@ function CommandPalette({ open, setOpen, items }) {
               {[...new Set(items.map((i) => i.group))].map((g) => (
                 <Command.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:uppercase">
                   {items.filter((i) => i.group === g).map((i) => (
-                    <Command.Item key={i.to} value={`${i.group} ${i.label}`} onSelect={() => { navigate(i.to); setOpen(false); }}
+                    <Command.Item key={i.to} value={`${i.group} ${i.label}`} onSelect={() => { setOpen(false); setTimeout(() => navigate(i.to), 0); }}
                       className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm data-[selected=true]:bg-primary-soft data-[selected=true]:text-primary">
                       <i.icon className="size-4" />{i.label}<CornerDownLeft className="ml-auto size-3.5 opacity-0 [[data-selected=true]_&]:opacity-60" />
                     </Command.Item>

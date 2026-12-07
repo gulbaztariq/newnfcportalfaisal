@@ -82,7 +82,7 @@ r.get('/vcards/templates', wrap(async (req, res) => {
   const card = req.query.vcard ? await M.Vcard.findOne({ where: { id: Number(req.query.vcard) || 0, user_id: req.user.id } }) : null;
   if (card) { const sub = await links.subFor(card, req.user.id); allowed = sub?.plan?.templates?.map((t) => t.id) || []; features = sub?.plan?.features || {}; }
   else { // no card yet: a new card follows the account plan, so only that plan's templates can be picked (the create call checks the same list)
-    const sub = await subs.current(req.user.id);
+    const sub = await links.userPlan(req.user.id); // own plan, else the best plan of the card links they activated
     allowed = sub?.plan?.templates?.map((t) => t.id) || []; features = await featuresOf(req);
   }
   const all = await M.Template.findAll({ where: { status: true }, order: [['id', 'ASC']] });

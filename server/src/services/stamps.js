@@ -42,7 +42,7 @@ function normTheme(raw, errors) {
   const bad = (k, m) => { if (errors) errors[k] = m; };
   const out = {};
   for (const k of THEME_COLORS) { const v = t[k]; if (v === undefined || v === null || v === '') out[k] = null; else if (HEX.test(String(v))) out[k] = String(v).toLowerCase(); else { out[k] = null; bad(k, 'Colour must look like #e11d48'); } }
-  const pick = (k, set) => { const v = t[k]; if (v === undefined || v === null || v === '') return 'default'; if (Object.prototype.hasOwnProperty.call(set, v)) return v; bad(k, 'Choose one of the listed options'); return 'default'; };
+  const pick = (k, set) => { const v = t[k]; if (v === undefined || v === null || v === '' || v === 'default') return 'default'; if (Object.prototype.hasOwnProperty.call(set, v)) return v; bad(k, 'Choose one of the listed options'); return 'default'; };
   out.font = pick('font', THEME_FONTS); out.corners = pick('corners', THEME_CORNERS); out.stamp = pick('stamp', THEME_STAMPS);
   const seen = new Set(); const sections = [];
   for (const x of Array.isArray(t.sections) ? t.sections : []) {
@@ -232,7 +232,7 @@ async function addStamps(program, customer, qty, { by = 'staff', note, staff } =
   await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'stamp', qty: n, by, note: note ? String(note).slice(0, 200) : null, ...who(staff) });
   if (bonus) await M().StampEvent.create({ program_id: program.id, customer_id: customer.id, type: 'bonus', qty: bonus, by, note: 'Birthday bonus', ...who(staff) });
   if (!before && available(program, customer) > 0) require('./stampnotify').rewardReady(program, customer).catch(() => {});
-  return { added: n, bonus, reward_ready: available(program, customer) > 0 };
+  return { added: n, bonus, reward_ready: available(program, customer) > 0, reward_new: !before && available(program, customer) > 0 };
 }
 /** rewards a customer can claim now: stamps beyond the ones already spent on redeemed rewards */
 const available = (program, c) => Math.max(0, Math.floor(c.stamps / program.stamps_required));

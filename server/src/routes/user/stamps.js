@@ -157,7 +157,7 @@ r.post('/stamps/customers/:id/stamp', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
   const p = await mustHave(req); const c = await customerOf(req, p);
   const out = await stamps.addStamps(p, c, req.body.qty, { by: 'owner', note: req.body.note, staff: { name: 'Owner' } });
-  res.json({ message: out.reward_ready ? `Stamp added. ${c.name || 'This customer'} has a reward waiting` : 'Stamp added', data: customerRow(p, await c.reload()) });
+  res.json({ message: out.reward_new ? `Stamp added. ${c.name || 'This customer'} has a reward waiting` : out.reward_ready ? 'Stamp added (a reward is still waiting to be given)' : 'Stamp added', data: customerRow(p, await c.reload()) });
 }));
 r.post('/stamps/customers/:id/redeem', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
