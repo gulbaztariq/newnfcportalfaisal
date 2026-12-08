@@ -156,11 +156,13 @@ function AddLinkDialog({ order, onClose, onDone }) {
 /** more cards / products on an order that already exists; a product with a plan can get its links right away */
 function AddItemsDialog({ order, onClose, onDone }) {
   const [meta, setMeta] = useState(null);
-  const [lines, setLines] = useState([{ key: 1, p: null, variant: '', quantity: 1, price: '', link: false }]);
+  const [lines, setLines] = useState([{ key: 1, p: null, variant: '', quantity: 1, price: '', link: { on: false, users: [] } }]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { api.get('/admin/orders-meta').then(({ data }) => setMeta(data)); }, []);
   const cur = meta?.currency || 'Rs';
+  const usersOf = (l) => Array.from({ length: Math.max(1, Number(l.quantity) || 1) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
+  const setUser = (l, i, patch) => { const raw = usersOf(l); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'review') raw[i].plan_id = ''; set(l.key, { link: { ...l.link, users: raw } }); };
   const sellable = (p) => (p?.variants || []).filter((v) => v.enabled !== false);
   const set = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const search = (q) => { const t = q.trim().toLowerCase(); return Promise.resolve((meta?.products || []).filter((p) => !t || `${p.name} ${p.sku || ''} ${p.category || ''}`.toLowerCase().includes(t)).slice(0, 200)); };
@@ -168,10 +170,13 @@ function AddItemsDialog({ order, onClose, onDone }) {
     const valid = lines.filter((l) => l.p);
     if (!valid.length) { setErr('Choose a product'); return; }
     if (valid.some((l) => sellable(l.p).length && !l.variant)) { setErr('Choose an option for every product'); return; }
-    setBusy(true); setErr('');
+    setErr('');
+    setBusy(true);
     try {
       const items = valid.map((l) => ({ product_id: l.p.id, variant: l.variant, quantity: l.quantity, unit_price: l.price === '' ? undefined : l.price }));
-      const links = valid.filter((l) => l.link && l.p.plan_id).flatMap((l) => Array.from({ length: Math.max(1, Number(l.quantity) || 1) }, () => ({ kind: 'vcard', plan_id: l.p.plan_id })));
+      const linkLines = valid.filter((l) => l.link.on);
+      if (linkLines.some((l) => usersOf(l).some((u) => u.kind !== 'review' && !u.plan_id))) { setErr('Choose a plan for every link that needs one'); setBusy(false); return; }
+      const links = linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), name: u.name.trim() || undefined, price: u.price === '' ? undefined : u.price })));
       const { data } = await api.post(`/admin/orders/${order.id}/add-items`, { items, links });
       toast.success(data.message); onDone();
     } catch (e) { setErr(e.errors ? Object.values(e.errors)[0] : e.message); } finally { setBusy(false); }
@@ -184,7 +189,7 @@ function AddItemsDialog({ order, onClose, onDone }) {
           <div key={l.key} className="space-y-3 rounded-2xl border border-border p-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <SearchSelect value={l.p} onChange={(x) => set(l.key, { p: x, variant: (sellable(x)[0]?.name) || '', price: '', link: false })} search={search} placeholder={`Select a product (${meta.products.length} available)...`} empty="No product found"
+                <SearchSelect value={l.p} onChange={(x) => set(l.key, { p: x, variant: (sellable(x)[0]?.name) || '', price: '', link: { on: false, users: [] } })} search={search} placeholder={`Select a product (${meta.products.length} available)...`} empty="No product found"
                   renderItem={(x) => <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate font-medium">{x.name}</p><p className="truncate text-xs text-muted-foreground">{x.plan ? `Plan: ${x.plan.name}` : x.category || ''}</p></div><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{cur} {Number(x.price).toLocaleString('en-US')}</span></div>}
                   renderValue={(x) => <div className="min-w-0"><p className="truncate font-medium">{x.name}</p><p className="truncate text-xs text-muted-foreground">{x.plan ? `Plan: ${x.plan.name}` : x.category || ''}</p></div>} />
               </div>
@@ -195,12 +200,31 @@ function AddItemsDialog({ order, onClose, onDone }) {
                 {sellable(l.p).length > 0 && <Field label="Option"><Select value={l.variant} onChange={(v) => set(l.key, { variant: v })} options={sellable(l.p).map((v) => ({ value: v.name, label: v.name }))} /></Field>}
                 <Field label="Quantity"><Input type="number" min="1" value={l.quantity} onChange={(e) => set(l.key, { quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
                 <Field label="Price per piece" hint="Empty = normal price"><Input type="text" inputMode="decimal" autoComplete="off" value={l.price} placeholder={String(Number(l.p.price))} onChange={(e) => set(l.key, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
-                {l.p.plan && <div className="flex flex-wrap items-center gap-3 sm:col-span-3"><Badge tone="primary"><IdCard className="size-3" />Plan: {l.p.plan.name}</Badge><SwitchRow title="Create a link for each piece" description="One profile link per card, with this plan. The plan price is added to the order." checked={l.link} onChange={(v) => set(l.key, { link: v })} /></div>}
+                {l.p.plan && <div className="sm:col-span-3"><Badge tone="primary"><IdCard className="size-3" />Plan: {l.p.plan.name}</Badge></div>}
+                <div className="space-y-3 border-t border-border pt-3 sm:col-span-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-sm font-semibold">Create links for users</p><p className="text-xs text-muted-foreground">One user = one card = one link, to write on the NFC card or print as a QR code. The plan price is added to the order.</p></div>
+                    <Segmented id={`lk-${l.key}`} value={l.link.on ? 'yes' : 'no'} onChange={(v) => set(l.key, { link: { ...l.link, on: v === 'yes' } })} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
+                  </div>
+                  {l.link.on && usersOf(l).map((u, k) => {
+                    const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
+                    return (
+                      <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_6rem]">
+                        <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`}><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
+                        <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={[{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }]} /></Field>
+                        {u.kind !== 'review'
+                          ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${cur} ${Number(x.price).toLocaleString('en-US')}` }))} /></Field>
+                          : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
+                        {u.kind !== 'review' ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field> : <span />}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
         ))}
-        {meta && <Button size="sm" variant="outline" onClick={() => setLines((ls) => [...ls, { key: Math.max(...ls.map((x) => x.key)) + 1, p: null, variant: '', quantity: 1, price: '', link: false }])}><Plus />Add another product</Button>}
+        {meta && <Button size="sm" variant="outline" onClick={() => setLines((ls) => [...ls, { key: Math.max(...ls.map((x) => x.key)) + 1, p: null, variant: '', quantity: 1, price: '', link: { on: false, users: [] } }])}><Plus />Add another product</Button>}
         {err && <p className="text-sm text-danger">{err}</p>}
       </div>
     </Dialog>
