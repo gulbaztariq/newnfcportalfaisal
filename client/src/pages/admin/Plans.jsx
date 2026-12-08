@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { money, label, formatDays } from '@/lib/format';
 import { PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Select, Switch, Badge, Segmented, Skeleton, EmptyState, Tip, useForm, run, confirm } from '@/components/ui';
 
-import { FEATURE_LABELS } from '@/lib/features';
+import { FEATURE_LABELS, CARD_FEATURE_LABELS, LOYALTY_FEATURES } from '@/lib/features';
 import { DESIGNS as STAMP_DESIGNS } from '../user/Stamps';
 const ALL_DESIGNS = Object.keys(STAMP_DESIGNS);
 
@@ -32,7 +32,7 @@ export default function Plans() {
       {!rows ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-96 rounded-3xl" />)}</div> : !rows.length ? <Card><EmptyState icon={Package} title={kind === 'loyalty' ? 'No loyalty plans yet' : 'No plans yet'} description={kind === 'loyalty' ? 'Create one, for example "Starter: up to 100 customers".' : undefined} /></Card> : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {rows.map((p, i) => {
-            const feats = Object.entries(FEATURE_LABELS).filter(([k]) => p.features?.[k]);
+            const feats = Object.entries(kind === 'loyalty' ? Object.fromEntries(Object.entries(LOYALTY_FEATURES).map(([k, [l]]) => [k, l])) : CARD_FEATURE_LABELS).filter(([k]) => p.features?.[k]);
             return (
               <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
                 <Card hover className={cn('relative flex h-full flex-col p-6', p.is_default && 'border-beam border-transparent', !p.status && 'opacity-60')}>
@@ -79,7 +79,7 @@ export function PlanForm() {
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [qs] = useSearchParams();
-  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', stamp_designs: ALL_DESIGNS, max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
+  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', stamp_designs: ALL_DESIGNS, max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: qs.get('kind') === 'loyalty' ? { stamp_cards: true, google_reviews: true, stamp_branding: true } : {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
   useEffect(() => {
     api.get('/admin/lookups').then(({ data }) => setLookups(data));
     if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, max_branches: data.data.max_branches ?? 0, max_staff: data.data.max_staff ?? 0, stamp_designs: data.data.stamp_designs?.length ? data.data.stamp_designs : ALL_DESIGNS, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) })).catch(() => setMissing(true));
@@ -90,7 +90,7 @@ export function PlanForm() {
   const toggleTpl = (tid) => form.set('template_ids', v.template_ids.includes(tid) ? v.template_ids.filter((x) => x !== tid) : [...v.template_ids, tid]);
   const save = async () => { setSaving(true); try { await run(id ? api.put(`/admin/plans/${id}`, v) : api.post('/admin/plans', v)); navigate('/admin/plans'); } catch (e) { form.setErrors(e.errors); } finally { setSaving(false); } };
   const loyalty = v.kind === 'loyalty';
-  const allOn = Object.keys(FEATURE_LABELS).every((k) => v.features[k]);
+  const allOn = Object.keys(CARD_FEATURE_LABELS).every((k) => v.features[k]);
   return (
     <>
       <Link to="/admin/plans" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All plans</Link>
@@ -135,11 +135,25 @@ export function PlanForm() {
               </div>
             </CardBody>
           </Card>
+          {loyalty && <Card>
+            <CardHeader title="Features" description="What owners on this loyalty plan can use" />
+            <CardBody className="grid gap-2">
+              {Object.entries(LOYALTY_FEATURES).map(([k, [l, hint]]) => {
+                const locked = k === 'stamp_cards'; const on = locked || !!v.features[k];
+                return (
+                  <label key={k} className={cn('flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition', locked ? 'cursor-default' : 'cursor-pointer', on ? 'border-primary/40 bg-primary-soft/60' : 'border-border hover:bg-muted/50')}>
+                    <span><span className="font-medium">{l}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
+                    <Switch size="sm" checked={on} disabled={locked} onChange={(x) => form.set('features', { ...v.features, [k]: x })} />
+                  </label>
+                );
+              })}
+            </CardBody>
+          </Card>}
           {!loyalty && <Card>
             <CardHeader title="Features" description="What users on this plan can use"
-              actions={<Button size="xs" variant="outline" onClick={() => form.set('features', Object.fromEntries(Object.keys(FEATURE_LABELS).map((k) => [k, !allOn])))}>{allOn ? 'Clear all' : 'Select all'}</Button>} />
+              actions={<Button size="xs" variant="outline" onClick={() => form.set('features', Object.fromEntries(Object.keys(CARD_FEATURE_LABELS).map((k) => [k, !allOn])))}>{allOn ? 'Clear all' : 'Select all'}</Button>} />
             <CardBody className="grid gap-2 sm:grid-cols-2">
-              {Object.entries(FEATURE_LABELS).map(([k, l]) => (
+              {Object.entries(CARD_FEATURE_LABELS).map(([k, l]) => (
                 <label key={k} className={cn('flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm transition', v.features[k] ? 'border-primary/40 bg-primary-soft/60' : 'border-border hover:bg-muted/50')}>
                   {l}<Switch size="sm" checked={!!v.features[k]} onChange={(x) => form.set('features', { ...v.features, [k]: x })} />
                 </label>

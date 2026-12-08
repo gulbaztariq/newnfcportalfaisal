@@ -37,3 +37,16 @@ test('every card design has a public sample card; an unknown design is not found
   for (const d of Object.keys(require('../src/services/stamps').DESIGNS)) { const r = await anon.get(`/stamps/preview/${d}`); assert.equal(r.status, 200, d); assert.ok(r.text.includes('Sample Restaurant')); }
   assert.equal((await anon.get('/stamps/preview/nope')).status, 404);
 });
+
+test('plan features: loyalty plans choose their own (stamp cards always on); business card plans cannot carry them', async () => {
+  const cur = (await M.Currency.findOne()) || (await M.Currency.create({ currency_name: 'Rupee', currency_icon: 'Rs', currency_code: 'PKR' }));
+  const loy = { name: 'Feat loyalty', kind: 'loyalty', currency_id: cur.id, price: 500, frequency: 'monthly', max_customers: 10 };
+  assert.ok([200, 201].includes((await admin.post('/api/admin/plans', { ...loy, features: { google_reviews: false, stamp_branding: true } })).status));
+  const lp = await M.Plan.findOne({ where: { name: 'Feat loyalty' } });
+  assert.equal(lp.features.stamp_cards, true); assert.equal(lp.features.google_reviews, false); assert.equal(lp.features.stamp_branding, true);
+  const tpl = (await M.Template.findOne()) || (await M.Template.create({ name: 'T', slug: `t-${Date.now()}`, status: true }));
+  const cards = { name: 'Feat cards', kind: 'cards', currency_id: cur.id, price: 900, frequency: 'monthly', no_of_vcards: 1, template_ids: [tpl.id] };
+  assert.ok([200, 201].includes((await admin.post('/api/admin/plans', { ...cards, features: { analytics: true, stamp_cards: true, google_reviews: true, stamp_branding: true } })).status));
+  const cp = await M.Plan.findOne({ where: { name: 'Feat cards' } });
+  assert.equal(cp.features.analytics, true); assert.equal(cp.features.stamp_cards, false); assert.equal(cp.features.google_reviews, false); assert.equal(cp.features.stamp_branding, false);
+});
