@@ -122,7 +122,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, se
             <Field label="About the reward" error={form.errors.reward_note} hint="What it includes and any limits" className="sm:col-span-2"><Input {...form.input('reward_note')} maxLength={300} placeholder="e.g. One regular coffee, dine-in only" /></Field>
             <Field label="Expiry rule" error={form.errors.expiry_note} hint="Optional. Say when stamps or the reward expire, if they do." className="sm:col-span-2"><Input {...form.input('expiry_note')} maxLength={300} placeholder="e.g. Stamps expire 6 months after your last visit" /></Field>
             <Field label="Refund rule" error={form.errors.refund_note} hint="What happens to a stamp when a purchase is refunded" className="sm:col-span-2"><Input {...form.input('refund_note')} maxLength={300} placeholder="e.g. A refunded purchase loses its stamp" /></Field>
-            <Field label="Branches" error={form.errors.branches} hint={`One per line, up to ${meta.branch_limit || 10}. Each staff account can be tied to a branch, and stamps are recorded with it.`} className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
+            <Field label="Branches" error={form.errors.branches} hint={`One per line, up to ${meta.branch_limit || 10}. You can also add branches with their city and address in the Branches tab. Each staff account can be tied to a branch, and stamps are recorded with it.`} className="sm:col-span-2"><Textarea value={v.branches} onChange={(e) => form.set('branches', e.target.value)} rows={3} placeholder={'Gulberg\nDHA'} /></Field>
           </CardBody>
         </Card>
         <Card>
@@ -609,6 +609,7 @@ export default function UserStamps() {
           <Stamp className="size-3.5" />{c.name}{!c.status && <span className="text-xs text-muted-foreground">(paused)</span>}
         </button>
       ))}
+      <Button size="sm" variant="outline" onClick={() => { setCreating(false); setTab('branches'); }}><MapPin />Branches</Button>
       {canAdd
         ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />New campaign</Button>
         : <span className="text-xs text-muted-foreground">Your plan allows {d.campaign_limit} campaign{d.campaign_limit === 1 ? '' : 's'}. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade</Link> to run more.</span>}
@@ -620,7 +621,7 @@ export default function UserStamps() {
       {header}
       {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
       {switcher}
-      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, ...(d.can_analytics === false ? [] : [{ value: 'analytics', label: 'Analytics', icon: BarChart3 }]), { value: 'branches', label: 'Branches', icon: MapPin }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
+      <div className="mb-5 max-w-full overflow-x-auto pb-1"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, ...(d.can_analytics === false ? [] : [{ value: 'analytics', label: 'Analytics', icon: BarChart3 }]), { value: 'branches', label: 'Branches', icon: MapPin }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
       {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
       {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
       {tab === 'analytics' && <Analytics key={cid} />}
