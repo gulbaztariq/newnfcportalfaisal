@@ -306,7 +306,9 @@ r.post('/stamps/branches/:id/staff', wrap(async (req, res) => {
 const staffShape = (a) => ({ id: a.id, name: a.name, role: a.role, branch: a.branch || '', active: !!a.active, created_at: a.created_at });
 r.get('/stamps/staff', wrap(async (req, res) => {
   const p = await mustHave(req);
-  res.json({ data: (await M.StampStaff.findAll({ where: { program_id: p.id }, order: [['id', 'ASC']] })).map(staffShape), branches: stamps.branchesOf(p) });
+  await syncBranches(req.user.id);
+  const names = (await M.StampBranch.findAll({ where: { user_id: req.user.id }, order: [['id', 'ASC']] })).map((b) => b.name);
+  res.json({ data: (await M.StampStaff.findAll({ where: { program_id: p.id }, order: [['id', 'ASC']] })).map(staffShape), branches: names });
 }));
 async function staffInput(req, p, existing) {
   const b = req.body; const errors = {};
@@ -315,7 +317,10 @@ async function staffInput(req, p, existing) {
   const role = b.role === undefined ? (existing?.role || 'sales') : String(b.role);
   if (!['sales', 'manager'].includes(role)) errors.role = 'Choose Salesperson or Branch manager';
   const branch = b.branch === undefined ? (existing?.branch || '') : String(b.branch || '').trim();
-  if (branch && !stamps.branchesOf(p).includes(branch)) errors.branch = 'Choose one of your branches (add it in Settings first)';
+  if (branch && !stamps.branchesOf(p).includes(branch)) { // a branch of the account joins this campaign when staff are tied to it
+    const mine = await M.StampBranch.findOne({ where: { user_id: req.user.id, name: branch } });
+    if (mine) { const next = JSON.stringify([...stamps.branchesOf(p), mine.name]); await p.update({ branches: next }); } else errors.branch = 'Choose one of your branches (add it in the Branches tab first)';
+  }
   if (b.pin) { if (!stamps.validPin(b.pin)) errors.pin = 'The PIN must be 4 to 8 digits'; else if (await stamps.pinTaken(p, b.pin, existing?.id)) errors.pin = 'This PIN is already used by someone else. Choose another.'; }
   else if (!existing) errors.pin = 'Choose a PIN of 4 to 8 digits';
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);

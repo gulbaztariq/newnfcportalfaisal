@@ -41,3 +41,16 @@ test('another owner cannot see or change my branches', async () => {
   assert.equal((await x.put(`/api/user/stamps/branches/${b.id}`, { name: 'Hijack' })).status, 404);
   assert.equal((await x.del(`/api/user/stamps/branches/${b.id}`)).status, 404);
 });
+
+test('staff added from the Staff tab can be tied to any branch of the account', async () => {
+  const c = await o.post('/api/user/stamps/campaigns', camp('Second'));
+  assert.equal(c.status, 200, c.text.slice(0, 200));
+  const b = await M.StampBranch.findOne({ where: { user_id: owner.id, name: 'Third' } });
+  const h = { 'X-Campaign': String(c.body.program.id) };
+  const list = await o.get('/api/user/stamps/staff', h); assert.ok(list.body.branches.includes('Third'), 'the Staff tab offers every branch of the account');
+  const st = await o.post('/api/user/stamps/staff', { name: 'Sara', role: 'sales', branch: 'Third', pin: '7391' }, h);
+  assert.equal(st.status, 200, st.text.slice(0, 200)); assert.equal(st.body.data.branch, 'Third');
+  assert.ok(JSON.parse((await M.StampProgram.findByPk(c.body.program.id)).branches).includes('Third'), 'the branch joined the campaign');
+  assert.equal((await o.post('/api/user/stamps/staff', { name: 'Zed', branch: 'Nowhere', pin: '7392' }, h)).status, 422);
+  assert.ok(b);
+});
