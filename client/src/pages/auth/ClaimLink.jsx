@@ -42,7 +42,7 @@ export default function ClaimLink() {
     if (info.kind !== 'vcard' && !f.url.trim()) bad.url = info.kind === 'review' ? 'Paste the Google review link' : 'Enter the web address';
     if (Object.keys(bad).length) { setErr(bad); toast.error(Object.values(bad)[0]); return; }
     setBusy(true);
-    try { await api.post(`/public/links/${code}/claim/start`, { email: f.email }); setStep(1); toast.success('We e-mailed you a code'); } catch (e) { fail(e); } finally { setBusy(false); }
+    try { await api.post(`/public/links/${code}/claim/start`, { email: f.email }); setStep(1); setF((p) => ({ ...p, code: '' })); toast.success('We e-mailed you a code'); } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const verify = async () => {
     setBusy(true);
