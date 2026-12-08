@@ -143,6 +143,9 @@ function infoPanel(p, c) {
   if (p.address) rows.push(['ri-map-pin-line', 'Find us', esc(p.address)]);
   if (p.contact_phone) rows.push(['ri-phone-line', 'Call', `<a href="tel:${esc(String(p.contact_phone).replace(/[^\d+]/g, ''))}">${esc(p.contact_phone)}</a>`]);
   if (p.whatsapp) rows.push(['ri-whatsapp-line', 'WhatsApp', `<a href="https://wa.me/${esc(String(p.whatsapp).replace(/\D/g, ''))}" rel="noopener">Message ${esc(p.name)}</a>`]);
+  const SOC = { instagram: 'ri-instagram-line', facebook: 'ri-facebook-circle-line', tiktok: 'ri-tiktok-line', youtube: 'ri-youtube-line', x: 'ri-twitter-x-line', website: 'ri-global-line' };
+  const soc = Object.entries(p.social_links || {}).filter(([k, u]) => SOC[k] && /^https?:\/\//i.test(u));
+  if (soc.length) rows.push(['ri-links-line', 'Follow us', soc.map(([k, u]) => `<a href="${esc(u)}" rel="noopener nofollow" target="_blank" aria-label="${esc(k)}" style="margin-right:12px;font-size:20px"><i class="${SOC[k]}"></i></a>`).join('')]);
   const list = rows.length ? `<ul style="list-style:none;margin:0 0 4px;padding:0;display:grid;gap:9px;font-size:14px">${rows.map(([i, t, x]) => `<li style="display:flex;gap:9px"><i class="${i}" style="color:var(--p);margin-top:2px"></i><span><b>${t}:</b> ${x}</span></li>`).join('')}</ul>` : '';
   const bday = p.birthday_bonus > 0 ? `Tell us your birthday and get ${p.birthday_bonus} bonus stamp${p.birthday_bonus > 1 ? 's' : ''} on your birthday visit.` : 'Optional: tell us your birthday.';
   return `<div class="panel sep">${list}

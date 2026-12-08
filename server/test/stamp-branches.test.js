@@ -54,3 +54,25 @@ test('staff added from the Staff tab can be tied to any branch of the account', 
   assert.equal((await o.post('/api/user/stamps/staff', { name: 'Zed', branch: 'Nowhere', pin: '7392' }, h)).status, 422);
   assert.ok(b);
 });
+
+test('loyalty plans carry analytics and social links; the owner sees them on the card; loyalty-only owners need the plan feature', async () => {
+  const st = require('../src/services/stamps');
+  const mk = (n, f) => M.Plan.create({ name: n, kind: 'loyalty', price: 5, frequency: 'yearly', no_of_vcards: 0, custom_duration_days: 365, max_customers: 10, max_campaigns: 2, features: { stamp_cards: true, ...f } });
+  const withIt = await mk('Loyalty With', { analytics: true, social_links: true }); const without = await mk('Loyalty Without', {});
+  const a = await makeUser({}); await subs.activate(a.id, withIt); const b = await makeUser({}); await subs.activate(b.id, without);
+  const ca = client(ctx.base); await ca.post('/api/auth/login', { email: a.email, password: 'Passw0rd!x' });
+  const cb = client(ctx.base); await cb.post('/api/auth/login', { email: b.email, password: 'Passw0rd!x' });
+  const body = (extra) => ({ name: 'Cafe', reward: 'Free', stamps_required: 3, max_per_visit: 1, cooldown_minutes: 0, pin: '1357', design: 'classic', ...extra });
+  const sa = await ca.put('/api/user/stamps', body({ social_links: { instagram: 'instagram.com/cafe', bogus: 'x', facebook: '' } })); assert.equal(sa.status, 200, sa.text.slice(0, 200));
+  assert.deepEqual(sa.body.program.social_links, { instagram: 'https://instagram.com/cafe' });
+  assert.equal((await ca.get('/api/user/stamps')).body.can_social, true);
+  assert.equal((await ca.get('/api/user/stamps/analytics')).status, 200);
+  const anon = client(ctx.base); const jn = await anon.post(`/stamps/${sa.body.program.slug}/join`, { name: 'Z', phone: '0300 2222222' }); assert.equal(jn.status, 200);
+  const page = await anon.get(`/stamps/${sa.body.program.slug}/c/${jn.body.token}`); assert.ok(page.text.includes('https://instagram.com/cafe'), 'shown on the customer card');
+  const sb = await cb.put('/api/user/stamps', body({ social_links: { instagram: 'instagram.com/cafe' } })); assert.equal(sb.status, 200);
+  assert.deepEqual(sb.body.program.social_links, {}, 'ignored without the feature');
+  assert.equal((await cb.get('/api/user/stamps')).body.can_analytics, false);
+  assert.equal((await cb.get('/api/user/stamps/analytics')).status, 422);
+  const f = await cb.get('/api/user/features'); assert.equal(f.body.loyalty_only, true);
+  assert.equal(st.DESIGNS.classic.name, 'Classic');
+});

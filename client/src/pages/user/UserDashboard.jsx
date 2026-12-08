@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { MessageSquareText, Sparkles, Plus, ArrowUpRight, Nfc, Pencil, ChevronDown } from 'lucide-react';
+import { Stamp, MessageSquareText, Sparkles, Plus, ArrowUpRight, Nfc, Pencil, ChevronDown } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime } from '@/lib/format';
@@ -14,16 +14,45 @@ import { LinkCards } from './MyLinks';
 export default function UserDashboard() {
   useEffect(() => { document.title = 'Dashboard'; }, []);
   const [canCreate, setCanCreate] = useState(true);
-  useEffect(() => { api.get('/user/features').then(({ data }) => setCanCreate(data.allowance ? data.allowance.can_create : true)).catch(() => {}); }, []);
+  const [loyaltyOnly, setLoyaltyOnly] = useState(null); // null until known
+  useEffect(() => { api.get('/user/features').then(({ data }) => { setCanCreate(data.allowance ? data.allowance.can_create : true); setLoyaltyOnly(!!data.loyalty_only); }).catch(() => setLoyaltyOnly(false)); }, []);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [d, setD] = useState(null);
   const [scope, setScope] = useState('mine');
   const isCompany = !!user.is_organisation || ['manager', 'supervisor'].includes(user.company_role);
   useEffect(() => { api.get('/user/dashboard').then((r) => setD(r.data)); }, []);
-  if (!d) return <div className="space-y-6"><Skeleton className="h-44 rounded-3xl" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div></div>;
+  if (!d || loyaltyOnly === null) return <div className="space-y-6"><Skeleton className="h-44 rounded-3xl" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div></div>;
   const sub = d.subscription;
   const days = sub ? (sub.ends_at ? Math.max(0, Math.ceil((new Date(sub.ends_at) - Date.now()) / 864e5)) : 36500) : 0;
+  if (loyaltyOnly) {
+    return (
+      <>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="relative mb-8 overflow-hidden rounded-3xl bg-zinc-950 p-6 text-white md:p-8">
+          <div className="absolute -top-24 -right-10 size-80 rounded-full bg-violet-600/50 blur-[100px]" />
+          <div className="absolute -bottom-24 left-1/3 size-72 rounded-full bg-fuchsia-600/40 blur-[100px]" />
+          <div className="relative">
+            <p className="text-sm text-white/60">Welcome back</p>
+            <h1 className="mt-1 font-display text-3xl font-bold md:text-4xl">Hey {user.first_name} 👋</h1>
+            <p className="mt-2 max-w-md text-white/65">Run your stamp cards, see your customers and reward them. Everything for your loyalty programme is in Stamp cards.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <WelcomeGuide userId={user.id} />
+              <ButtonLink as={Link} to="/user/stamps" variant="white"><Stamp />Open stamp cards</ButtonLink>
+              <ButtonLink as={Link} to="/user/plans" className="border border-white/20 bg-white/10 text-white hover:bg-white/20">Plans & billing</ButtonLink>
+            </div>
+          </div>
+        </motion.div>
+        <Reveal>
+          <Card className="relative max-w-md overflow-hidden p-6">
+            <Sparkles className="size-6 text-primary" />
+            <p className="mt-3 font-display text-xl font-bold">{sub?.plan?.name ? `${sub.plan.name} plan` : 'Your loyalty plan'}</p>
+            {sub?.ends_at && <p className="text-sm text-muted-foreground">{sub.linked ? 'Valid until' : 'Renews on'} {fmtDate(sub.ends_at)}</p>}
+            <ButtonLink as={Link} to="/user/stamps" variant="soft" className="mt-5 w-full">Go to stamp cards <ArrowUpRight /></ButtonLink>
+          </Card>
+        </Reveal>
+      </>
+    );
+  }
     return (
     <>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="relative mb-8 overflow-hidden rounded-3xl bg-zinc-950 p-6 text-white md:p-8">

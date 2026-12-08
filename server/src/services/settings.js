@@ -2,6 +2,7 @@ const { Setting } = require('../models');
 
 /** Every configurable key with its default value. Secrets are never sent to the browser in public payloads. */
 const DEFAULTS = {
+  loyalty_basics_done: '', // set once loyalty plans have been given analytics and social links (see dbsync)
   // general
   app_name: 'NFC Profile', email: '', phone: '', region_code: '1', address: '',
   app_logo: '/brand/logo-mark.svg', dashboard_logo: '/brand/logo-mark.svg',

@@ -45,7 +45,21 @@ async function safeSync(log = () => {}) {
   if (tpl) added.push(`${tpl} new template(s)`);
   const moved = await alignSubscriptionKinds();
   if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
+  if (await loyaltyBasics()) added.push('loyalty plans: analytics and social links switched on');
   return added;
+}
+
+/** loyalty plans gained analytics and social links as options: plans made before get them on, once (later choices are kept) */
+async function loyaltyBasics() {
+  const settings = require('./settings');
+  if ((await settings.get('loyalty_basics_done')) === '1') return 0;
+  const { Plan } = require('../models');
+  let n = 0;
+  for (const plan of await Plan.findAll({ where: { kind: 'loyalty' } })) {
+    await plan.update({ features: { ...(plan.features || {}), analytics: true, social_links: true } }); n += 1;
+  }
+  await settings.set({ loyalty_basics_done: '1' });
+  return n;
 }
 
 /** stamp_programs.user_id used to be unique (one programme per account); campaigns need several. Drops only that old index, once. */

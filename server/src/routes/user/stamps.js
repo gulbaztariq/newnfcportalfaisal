@@ -5,7 +5,7 @@ const QRCode = require('qrcode');
 const { Op } = require('sequelize');
 const M = require('../../models');
 const { wrap, fail, validate, paginate, paged } = require('../../utils/http');
-const { requireFeature, featuresOf } = require('./helpers');
+const { requireFeature, featuresOf, isLoyaltyOnly } = require('./helpers');
 const stamps = require('../../services/stamps');
 const { appUrl } = require('../../config');
 const { makeUpload, fileUrl, removeFile } = require('../../middleware/upload');
@@ -24,7 +24,7 @@ async function customerOf(req, program) {
   return c;
 }
 const urls = (p) => ({ public_url: `${appUrl}/stamps/${p.slug}`, staff_url: `${appUrl}/stamps/${p.slug}/staff` });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', stamp_image: p.stamp_image || '', reward_image: p.reward_image || '', latitude: p.latitude == null ? '' : Number(p.latitude), longitude: p.longitude == null ? '' : Number(p.longitude), nearby_on: !!p.nearby_on, nearby_meters: p.nearby_meters || 300, birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), theme: stamps.themeOf(p), ...urls(p) });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, reward: p.reward, stamps_required: p.stamps_required, max_per_visit: p.max_per_visit, cooldown_minutes: p.cooldown_minutes, color: p.color, message: p.message, terms: p.terms, product: p.product || '', reward_note: p.reward_note || '', expiry_note: p.expiry_note || '', refund_note: p.refund_note || '', branches: stamps.branchesOf(p), social_links: p.social_links || {}, contact_phone: p.contact_phone || '', whatsapp: p.whatsapp || '', address: p.address || '', hours: p.hours || '', offers: p.offers || '', stamp_image: p.stamp_image || '', reward_image: p.reward_image || '', latitude: p.latitude == null ? '' : Number(p.latitude), longitude: p.longitude == null ? '' : Number(p.longitude), nearby_on: !!p.nearby_on, nearby_meters: p.nearby_meters || 300, birthday_bonus: p.birthday_bonus || 0, notify_reward: !!p.notify_reward, winback_days: p.winback_days || 0, winback_text: p.winback_text || '', status: p.status, has_pin: !!p.pin_hash, id_mode: p.id_mode || 'phone', design: stamps.designOf(p), theme: stamps.themeOf(p), ...urls(p) });
 const customerRow = (p, c) => ({ id: c.id, name: c.name, phone: /^\d+$/.test(c.phone) ? c.phone : null, ident: stamps.ident(p, c), email: c.email || null, stamps: c.stamps, rewards_ready: stamps.available(p, c), rewards_redeemed: c.rewards_redeemed, total_stamps: c.total_stamps, last_stamp_at: c.last_stamp_at, created_at: c.created_at });
 
 r.get('/stamps', wrap(async (req, res) => {
@@ -45,6 +45,7 @@ r.get('/stamps', wrap(async (req, res) => {
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
     campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit, branding: await stamps.brandingOn(req.user.id), designs: await stamps.allowedDesigns(req.user.id),
+    can_analytics: !(await isLoyaltyOnly(req.user.id)) || !!(await featuresOf(req)).analytics, can_social: !!(await featuresOf(req)).social_links,
     branch_limit: await (async () => { const l = await stamps.branchLimit(req.user.id); return l === Infinity ? null : l; })(), staff_limit: await (async () => { const l = await stamps.staffLimit(req.user.id); return l === Infinity ? null : l; })(),
     room: await (async () => { const l = await stamps.customerLimit(req.user.id); const used = await stamps.customersOf(req.user.id); return { limit: l === Infinity ? null : l, used, full: used >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
@@ -102,6 +103,7 @@ async function saveProgram(req, res, { create = false } = {}) {
     if (!(await stamps.brandingOn(req.user.id))) errors.theme = 'Custom card designs are not in your plan. Upgrade your loyalty plan to change colours, fonts and sections.';
     else { const te = {}; theme = stamps.normTheme(b.theme, te); if (Object.keys(te).length) errors.theme = Object.values(te)[0]; }
   }
+  const social = b.social_links !== undefined && (await featuresOf(req)).social_links ? cleanSocials(b.social_links, errors) : null;
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
   const data = {
     id_mode: mode, design,
@@ -114,6 +116,7 @@ async function saveProgram(req, res, { create = false } = {}) {
   data.birthday_bonus = bonus; data.winback_days = win;
   data.latitude = lat; data.longitude = lng; data.nearby_meters = meters; data.nearby_on = nearbyOn;
   if (b.notify_reward !== undefined) data.notify_reward = b.notify_reward === true || b.notify_reward === 'true' || b.notify_reward === 1;
+  if (social) data.social_links = social;
   if (branches) data.branches = JSON.stringify(branches);
   if (b.status !== undefined) data.status = b.status === true || b.status === 'true' || b.status === 1 || b.status === '1';
   if (b.pin) data.pin_hash = stamps.hashPin(b.pin);
@@ -202,10 +205,23 @@ r.get('/stamps/feedback', wrap(async (req, res) => {
   res.json({ total, average: avg === null ? null : Math.round(avg * 10) / 10, data: rows.map((f) => ({ id: f.id, rating: f.rating, message: f.message, at: f.created_at })) });
 }));
 r.get('/stamps/analytics', wrap(async (req, res) => {
+  if (await isLoyaltyOnly(req.user.id)) await requireFeature(req, 'analytics', 'Analytics');
   const p = await mustHave(req);
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   res.json(await stamps.analytics(p, days));
 }));
+
+const SOCIALS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', website: 'Website' };
+/** the networks shown on the customer's card: empty ones are dropped, a bare address gets https://, anything else is refused */
+function cleanSocials(o, errors) {
+  const out = {};
+  for (const [k, raw] of Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) {
+    if (!SOCIALS[k] || !raw || !String(raw).trim()) continue;
+    let u = String(raw).trim().slice(0, 300); if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+    try { const x = new URL(u); if (!/^[^\s/]+\.[a-z]{2,}$/i.test(x.hostname)) throw new Error('bad'); out[k] = u; } catch { errors[`social_${k}`] = `${SOCIALS[k]}: enter a full web address, like https://instagram.com/yourname`; }
+  }
+  return out;
+}
 
 /* ---- branches: shop locations (name, city, address, phone). Campaigns list the branches they run at, staff belong to one. */
 /** every branch name a campaign lists exists as a branch of the account (older campaigns typed names in Settings) */

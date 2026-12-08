@@ -196,7 +196,8 @@ const planBody = (b) => {
     d.stamp_designs = d.kind === 'loyalty' && picked && picked.length && picked.length < keys.length ? picked : null;
   }
   if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
-    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || (LOYALTY_ONLY.includes(f) && (b.features?.[f] === undefined || toBool(b.features[f])))])); // stamp cards are always on; the others default on
+    const LOYALTY_OPTIONS = [...LOYALTY_ONLY, 'analytics', 'social_links']; // what a loyalty plan can switch on; analytics and social links are shared with card plans
+    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || (LOYALTY_OPTIONS.includes(f) && (b.features?.[f] === undefined || toBool(b.features[f])))])); // stamp cards are always on; the others default on
     d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
   }
   return d;

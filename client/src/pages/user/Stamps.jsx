@@ -56,7 +56,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, se
   const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || (Array.isArray(meta.designs) && !meta.designs.includes('classic') ? meta.designs[0] : 'classic'), color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || seed?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || (Array.isArray(meta.designs) && !meta.designs.includes('classic') ? meta.designs[0] : 'classic'), color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || seed?.branches || []).join('\n'), social_links: { ...(program?.social_links || {}) }, contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -127,6 +127,16 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, se
             <Field label="Address" error={form.errors.address}><Input {...form.input('address')} maxLength={200} placeholder="e.g. 12 Main Boulevard, Lahore" /></Field>
             <Field label="Phone" error={form.errors.contact_phone}><Input {...form.input('contact_phone')} type="tel" placeholder="0300 1234567" /></Field>
             <Field label="WhatsApp number" error={form.errors.whatsapp} hint="With country code, e.g. +92 300 1234567"><Input {...form.input('whatsapp')} type="tel" placeholder="+92 300 1234567" /></Field>
+                      {meta.can_social && (
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-sm font-medium">Social links</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[['instagram', 'Instagram', 'instagram.com/yourshop'], ['facebook', 'Facebook', 'facebook.com/yourshop'], ['tiktok', 'TikTok', 'tiktok.com/@yourshop'], ['youtube', 'YouTube', 'youtube.com/@yourshop'], ['x', 'X', 'x.com/yourshop'], ['website', 'Website', 'yourshop.com']].map(([k, l, ph]) => (
+                    <Field key={k} label={l} error={form.errors[`social_${k}`]}><Input value={v.social_links?.[k] || ''} onChange={(e) => form.set('social_links', { ...v.social_links, [k]: e.target.value })} placeholder={ph} /></Field>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -604,7 +614,7 @@ export default function UserStamps() {
       {header}
       {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
       {switcher}
-      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'analytics', label: 'Analytics', icon: BarChart3 }, { value: 'branches', label: 'Branches', icon: MapPin }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
+      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, ...(d.can_analytics === false ? [] : [{ value: 'analytics', label: 'Analytics', icon: BarChart3 }]), { value: 'branches', label: 'Branches', icon: MapPin }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
       {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
       {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
       {tab === 'analytics' && <Analytics key={cid} />}
