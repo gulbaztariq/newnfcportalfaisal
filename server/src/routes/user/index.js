@@ -27,7 +27,7 @@ r.use(requireRole('user'), companyWorkspace);
 const org = require('../../services/organisation');
 // organisation members whose organisation locked card management
 const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
-const { trackStorage, removeOwned, requireFeature, featuresOf, allowedTemplateIds } = require('./helpers');
+const { trackStorage, removeOwned, requireFeature, featuresOf, allowedTemplateIds, isLoyaltyOnly } = require('./helpers');
 const cardfeatures = require('../../services/cardfeatures');
 const { render: renderCard, vcardCsp } = require('../../views/templates/render');
 const { TEMPLATES: CATALOG, CATEGORIES, metaOf } = require('../../views/templates/catalog');
@@ -506,8 +506,11 @@ r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, re
 
 /* analytics dashboard: every card of this user, or one (?vcard=id) */
 /** what the signed-in owner's plans include (the menu hides the rest) */
-r.get('/features', wrap(async (req, res) => { const al = await subs.vcardAllowance(req.user.id); const up = await links.userPlan(req.user.id); const cardPlan = !!up && up.plan?.kind !== 'loyalty'; const loyaltyOnly = !cardPlan && (!!(await subs.loyalty(req.user.id)) || up?.plan?.kind === 'loyalty'); // a restaurant on a loyalty plan alone: stamp cards, no profiles
-  res.json({ data: await featuresOf(req), loyalty_only: loyaltyOnly, allowance: { used: al.used, limit: loyaltyOnly ? 0 : al.limit, can_create: loyaltyOnly ? false : al.canCreate } }); }));
+r.get('/features', wrap(async (req, res) => {
+  const al = await subs.vcardAllowance(req.user.id);
+  const loyaltyOnly = await isLoyaltyOnly(req.user.id); // a restaurant on a loyalty plan alone: stamp cards, no profiles
+  res.json({ data: await featuresOf(req), loyalty_only: loyaltyOnly, allowance: { used: al.used, limit: loyaltyOnly ? 0 : al.limit, can_create: loyaltyOnly ? false : al.canCreate } });
+}));
 r.get('/analytics', wrap(async (req, res) => {
   await requireFeature(req, 'analytics', 'Analytics');
   const mine = await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id', 'name', 'url_alias', 'status'], order: [['id', 'ASC']], raw: true });

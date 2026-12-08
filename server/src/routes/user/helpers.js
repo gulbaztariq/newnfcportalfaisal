@@ -62,8 +62,14 @@ async function featuresOf(req) {
   }
   return req._features;
 }
+/** an owner on a loyalty plan alone (own subscription or via an activated link): stamp cards, no business card plan */
+async function isLoyaltyOnly(userId) {
+  const up = await require('../../services/links').userPlan(userId);
+  if (up && up.plan?.kind !== 'loyalty') return false;
+  return !!(await subs.loyalty(userId)) || up?.plan?.kind === 'loyalty';
+}
 async function requireFeature(req, key, label) {
   if (!(await featuresOf(req))[key]) fail(422, `${label} is not included in your plan. Upgrade to unlock it.`);
 }
 
-module.exports = { trackStorage, removeOwned, ownVcardOf, featuresOf, requireFeature, allowedTemplateIds };
+module.exports = { isLoyaltyOnly, trackStorage, removeOwned, ownVcardOf, featuresOf, requireFeature, allowedTemplateIds };

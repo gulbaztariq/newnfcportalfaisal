@@ -15,6 +15,10 @@ export const LOYALTY_FEATURES = {
   stamp_cards: ['Stamp cards', 'Run stamp card campaigns, customers, staff and rewards (always included)'],
   google_reviews: ['Google reviews page', 'A review page with QR code and private feedback'],
   stamp_branding: ['Custom stamp designs', 'Own colours, fonts, section order, stamp and reward pictures'],
+  analytics: ['Analytics', 'Stamp, customer and branch analytics for the owner'],
+  social_links: ['Social links', 'Instagram, Facebook, TikTok and more shown on the customer\'s card'],
 };
+/* the ones only loyalty plans have: business card plans never carry them (analytics and social links are shared) */
+const LOYALTY_EXCLUSIVE = ['stamp_cards', 'google_reviews', 'stamp_branding'];
 /* business card plans: everything except the loyalty features, which belong to loyalty plans */
-export const CARD_FEATURE_LABELS = Object.fromEntries(Object.entries(FEATURE_LABELS).filter(([k]) => !(k in LOYALTY_FEATURES)));
+export const CARD_FEATURE_LABELS = Object.fromEntries(Object.entries(FEATURE_LABELS).filter(([k]) => !LOYALTY_EXCLUSIVE.includes(k)));

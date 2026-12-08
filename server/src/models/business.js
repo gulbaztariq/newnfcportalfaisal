@@ -350,6 +350,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     expiry_note: T.STRING(300), // the owner's own expiry rule, shown to customers
     refund_note: T.STRING(300), // what happens to stamps when a purchase is refunded
     branches: T.TEXT, // JSON array of branch names
+    social_links: json('social_links', {}), // { instagram: url, ... } shown on the customer's card (plan feature social_links)
     contact_phone: T.STRING(30), whatsapp: T.STRING(30), address: T.STRING(200), hours: T.STRING(200), offers: T.STRING(500), // shown to customers on their card
     stamp_image: T.STRING(255), reward_image: T.STRING(255), // the owner's own stamp and reward pictures (plan feature stamp_branding)
     latitude: T.DECIMAL(9, 6), longitude: T.DECIMAL(9, 6), // where the shop is, for the 'you are close' nudge on the card page
