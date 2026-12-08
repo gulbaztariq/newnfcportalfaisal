@@ -18,7 +18,7 @@ async function client() {
 }
 
 /** One structured-output call; returns the parsed JSON object. */
-async function generateJson(system, prompt, schema, maxTokens = 4000, effort = 'low') {
+async function generateJson(system, prompt, schema, maxTokens = 4000, effort = 'low', docs = []) {
   const c = await client();
   let response;
   try {
@@ -29,7 +29,7 @@ async function generateJson(system, prompt, schema, maxTokens = 4000, effort = '
       fallbacks: 'default',
       output_config: { effort, format: { type: 'json_schema', schema } },
       system,
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: docs.length ? [...docs.map((d) => ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.toString('base64') } })), { type: 'text', text: prompt }] : prompt }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) throw new HttpError(422, 'The Anthropic API key is invalid');
@@ -104,4 +104,13 @@ Return the front side, the back side and a one-sentence description of the conce
   return r;
 }
 
-module.exports = { vcardDraft, describe, cardDesign, MODEL };
+/** A restaurant menu PDF (text or scanned) read into categories and items with prices and diet tags */
+function menuFromPdf(pdf) {
+  const item = { type: 'object', additionalProperties: false, required: ['name', 'price', 'desc', 'tags'], properties: { name: str('Dish name exactly as printed'), price: str('Price as printed, with currency if shown, e.g. "Rs. 550"; empty if none'), desc: str('Short description or what it comes with, empty if none'), tags: { type: 'array', items: { type: 'string', enum: ['Vegetarian', 'Vegan', 'Halal', 'Gluten', 'Dairy'] }, description: 'Only tags the menu itself states or shows' } } };
+  return generateJson('You read restaurant and shop menus and turn them into structured data. Copy names and prices exactly as printed; never invent dishes, prices or tags. Keep the menu\'s own language and order.', 'Read this menu PDF. Return every category with its items. If a dish has several sizes or variants with different prices (for example "Zinger Burger" and "With Fries"), list each as its own item with its own price, naming the variant clearly. Skip page numbers, addresses and opening hours.', {
+    type: 'object', additionalProperties: false, required: ['categories'],
+    properties: { categories: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'items'], properties: { name: str('Category name'), items: { type: 'array', items: item } } } } },
+  }, 16000, 'low', [pdf]);
+}
+
+module.exports = { menuFromPdf, vcardDraft, describe, cardDesign, MODEL };

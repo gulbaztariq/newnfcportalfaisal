@@ -32,10 +32,11 @@ function client(base) {
   let cookies = {};
   const ip = `10.${(ipSeq >> 16) & 255}.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`; // each client = its own IP so per-IP limiters do not leak between tests
   const call = async (method, path, body, headers = {}) => {
+    const form = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetch(base + path, {
       method, redirect: 'manual',
-      headers: { 'X-Forwarded-For': ip, 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/json', Cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; '), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'X-Forwarded-For': ip, 'X-Requested-With': 'XMLHttpRequest', ...(form ? {} : { 'Content-Type': 'application/json' }), Cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; '), ...headers },
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
     for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); const k = kv.slice(0, i); const v = kv.slice(i + 1); if (v) cookies[k] = v; else delete cookies[k]; }
     const text = await res.text(); let json; try { json = JSON.parse(text); } catch { json = undefined; }
