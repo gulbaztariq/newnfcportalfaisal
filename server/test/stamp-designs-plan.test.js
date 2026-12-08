@@ -50,3 +50,11 @@ test('plan features: loyalty plans choose their own (stamp cards always on); bus
   const cp = await M.Plan.findOne({ where: { name: 'Feat cards' } });
   assert.equal(cp.features.analytics, true); assert.equal(cp.features.stamp_cards, false); assert.equal(cp.features.google_reviews, false); assert.equal(cp.features.stamp_branding, false);
 });
+
+test('a loyalty plan held through an activated link restricts designs too', async () => {
+  const st = require('../src/services/stamps');
+  const u = await makeUser({});
+  assert.equal((await st.allowedDesigns(u.id)).length, Object.keys(st.DESIGNS).length, 'no plan: everything');
+  await M.ShortLink.create({ code: `ld${Date.now()}`, kind: 'vcard', user_id: u.id, plan_id: plan.id, claimed_at: new Date(), status: true });
+  assert.deepEqual(await st.allowedDesigns(u.id), ['cafe', 'grill']);
+});
