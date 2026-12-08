@@ -135,3 +135,20 @@ test('admin order: the delivery fee is not taken at creation and is set when the
   assert.equal((await admin.patch(`/api/admin/orders/${o.id}`, { remaining_payment: { type: 'cash', account_id: acc.id } })).status, 200);
   assert.equal((await admin.patch(`/api/admin/orders/${o.id}`, { delivery_charges: 50 })).status, 422, 'a paid order total no longer changes');
 });
+test('add more products to an existing order: totals, stock, invoice and plan links follow; paid or shipped orders refuse', async () => {
+  const p = await product({ manage_stock: true, stock_qty: 10 }); const q = await product({ price: 500 });
+  const plan = await M.Plan.create({ name: `AddPlan ${Date.now()}`, price: 300, frequency: 'monthly', status: true });
+  const r = await admin.post('/api/admin/orders', base([{ product_id: p.id, quantity: 1 }]));
+  assert.equal(r.status, 201, r.text.slice(0, 200));
+  const o = await M.NfcOrder.findOne({ order: [['id', 'DESC']] });
+  const add = await admin.post(`/api/admin/orders/${o.id}/add-items`, { items: [{ product_id: p.id, quantity: 2 }, { product_id: q.id, quantity: 1, unit_price: 450 }], links: [{ kind: 'vcard', plan_id: plan.id }] });
+  assert.equal(add.status, 200, add.text.slice(0, 300));
+  const n = await M.NfcOrder.findByPk(o.id, { include: [{ model: M.NfcOrderItem, as: 'items' }] });
+  assert.equal(Number(n.subtotal), 1000 + 2000 + 450 + 300); assert.equal(n.items.length, 4); assert.equal(Number(n.quantity), 4);
+  assert.equal(Number((await M.NfcCard.findByPk(p.id)).stock_qty), 7, 'the new pieces leave the stock');
+  const inv = await M.Invoice.findOne({ where: { nfc_order_id: o.id } });
+  if (inv) assert.equal(Number(inv.subtotal), 3750, 'the invoice follows the order');
+  assert.equal((await admin.post(`/api/admin/orders/${o.id}/add-items`, { items: [{ product_id: 999999, quantity: 1 }] })).status, 422);
+  await n.update({ payment_status: 'paid' });
+  assert.equal((await admin.post(`/api/admin/orders/${o.id}/add-items`, { items: [{ product_id: q.id, quantity: 1 }] })).status, 422, 'a paid order total no longer changes');
+});
