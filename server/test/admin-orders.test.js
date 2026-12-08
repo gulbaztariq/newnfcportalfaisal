@@ -168,3 +168,14 @@ test('bulk delete: orders go with their invoices; their guest and registered cus
   assert.equal(await M.User.count({ where: { id: keep.id } }), 1, 'a customer with another order is kept');
   assert.equal((await admin.post('/api/admin/orders/bulk-delete', { ids: [] })).status, 422);
 });
+test('deleting an order (one or several) puts the product stock back, once; a cancelled order is not given back twice', async () => {
+  const p = await product({ manage_stock: true, stock_qty: 10 });
+  const mk = async (qty) => { const r = await admin.post('/api/admin/orders', base([{ product_id: p.id, quantity: qty }])); assert.equal(r.status, 201, r.text.slice(0, 200)); return M.NfcOrder.findOne({ order: [['id', 'DESC']] }); };
+  const stockNow = async () => Number((await M.NfcCard.findByPk(p.id)).stock_qty);
+  const a = await mk(3); assert.equal(await stockNow(), 7);
+  assert.equal((await admin.del(`/api/admin/orders/${a.id}`)).status, 200); assert.equal(await stockNow(), 10, 'single delete gives the pieces back');
+  const b = await mk(2); const c = await mk(4); assert.equal(await stockNow(), 4);
+  assert.equal((await admin.patch(`/api/admin/orders/${c.id}`, { order_status: 'cancelled' })).status, 200); assert.equal(await stockNow(), 8, 'cancel gives back');
+  assert.equal((await admin.post('/api/admin/orders/bulk-delete', { ids: [b.id, c.id] })).status, 200);
+  assert.equal(await stockNow(), 10, 'bulk delete gives back the open order and does not repeat the cancelled one');
+});
