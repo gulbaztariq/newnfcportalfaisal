@@ -84,3 +84,21 @@ test('the owner can delete the review page with its ratings and notes', async ()
   assert.equal(await M.ReviewPage.count({ where: { user_id: owner.id } }), 0); assert.equal(await M.ReviewRating.count({ where: { page_id: pg.id } }), 0);
   assert.equal((await anon.get(`/review/${pg.slug}`)).status, 404); assert.equal((await o.del('/api/user/reviews')).status, 404);
 });
+
+test('4 and 5 stars go straight to Google; a logo replaces the star mark', async () => {
+  const plan2 = await M.Plan.create({ name: 'Reviews plan 2', price: 10, frequency: 'yearly', no_of_vcards: 1, custom_duration_days: 365, features: { google_reviews: true } });
+  const u = await makeUser({}); await subs.activate(u.id, plan2);
+  const ou = client(ctx.base); await ou.post('/api/auth/login', { email: u.email, password: 'Passw0rd!x' });
+  const sv = await ou.put('/api/user/reviews', { name: 'Logo Cafe', google_url: G }); assert.equal(sv.status, 200);
+  const sl = sv.body.page.slug;
+  const page = await anon.get(`/review/${sl}`);
+  assert.ok(page.text.includes('if(n>=4){done(n);go();'), 'the page sends 4 and 5 stars to the Google link');
+  assert.ok(page.text.includes(`GOOGLE=${JSON.stringify(G)}`));
+  assert.ok(page.text.includes('ri-star-smile-fill'), 'no logo yet: the star mark');
+  await M.ReviewPage.update({ logo: '/uploads/reviews/abc.png' }, { where: { slug: sl } });
+  const withLogo = await anon.get(`/review/${sl}`);
+  assert.ok(withLogo.text.includes('<img src="/uploads/reviews/abc.png"') && !withLogo.text.includes('ri-star-smile-fill'));
+  assert.equal((await ou.get('/api/user/reviews')).body.page.logo, '/uploads/reviews/abc.png');
+  const rm = await ou.del('/api/user/reviews/logo'); assert.equal(rm.status, 200); assert.equal(rm.body.page.logo, '');
+  assert.equal((await anon.post('/review/' + sl + '/rate', { stars: 5 })).status, 200, 'the rating is still recorded before the redirect');
+});

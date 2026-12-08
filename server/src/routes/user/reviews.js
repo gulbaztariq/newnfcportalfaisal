@@ -8,10 +8,12 @@ const { wrap, fail, validate, paginate, paged } = require('../../utils/http');
 const { requireFeature, featuresOf } = require('./helpers');
 const reviews = require('../../services/reviews');
 const { appUrl } = require('../../config');
+const { makeUpload, fileUrl, removeFile } = require('../../middleware/upload');
+const logoUpload = makeUpload('reviews', { maxMb: 2 }).single('image');
 
 const r = express.Router();
 const pageOf = (req) => M.ReviewPage.findOne({ where: { user_id: req.user.id } });
-const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline, thank_you: p.thank_you, color: p.color, look: p.look || null, private_enabled: !!p.private_enabled, status: p.status, public_url: `${appUrl}/review/${p.slug}` });
+const shape = (p) => ({ id: p.id, name: p.name, slug: p.slug, google_url: p.google_url, headline: p.headline, logo: p.logo || '', thank_you: p.thank_you, color: p.color, look: p.look || null, private_enabled: !!p.private_enabled, status: p.status, public_url: `${appUrl}/review/${p.slug}` });
 const feedbackRow = (f) => ({ id: f.id, stars: f.stars, message: f.message, name: f.name, contact: f.contact, status: f.status, created_at: f.created_at });
 
 /** the 15 premium restaurant looks, shared by the review page and the stamp card */
@@ -62,10 +64,26 @@ r.put('/reviews', wrap(async (req, res) => {
   res.json({ message: 'Your review page is ready', page: shape(created) });
 }));
 
+/** the business logo shown at the top of the review page */
+r.post('/reviews/logo', logoUpload, wrap(async (req, res) => {
+  await requireFeature(req, 'google_reviews', 'The Google reviews page');
+  const p = await pageOf(req);
+  if (!p) { if (req.file) removeFile(fileUrl('reviews', req.file)); fail(404, 'Save your review page first, then add the logo'); }
+  if (!req.file) fail(422, 'Choose a picture', { image: 'Choose a picture' });
+  removeFile(p.logo);
+  await p.update({ logo: fileUrl('reviews', req.file) });
+  res.json({ message: 'Logo saved', page: shape(p) });
+}));
+r.delete('/reviews/logo', wrap(async (req, res) => {
+  const p = await pageOf(req); if (!p) fail(404, 'You have no review page');
+  removeFile(p.logo); await p.update({ logo: null });
+  res.json({ message: 'Logo removed', page: shape(p) });
+}));
+
 /** remove the review page with its ratings and private notes */
 r.delete('/reviews', wrap(async (req, res) => {
   const p = await pageOf(req); if (!p) fail(404, 'You have no review page');
-  await M.ReviewFeedback.destroy({ where: { page_id: p.id } }); await M.ReviewRating.destroy({ where: { page_id: p.id } }); await p.destroy();
+  await M.ReviewFeedback.destroy({ where: { page_id: p.id } }); await M.ReviewRating.destroy({ where: { page_id: p.id } }); removeFile(p.logo); await p.destroy();
   res.json({ message: 'Review page deleted' });
 }));
 

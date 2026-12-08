@@ -434,6 +434,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   const ReviewPage = sequelize.define('review_page', {
     user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one review page per account
     name: { type: T.STRING(120), allowNull: false },
+    logo: T.STRING(255), // the business logo shown on the review page instead of the star mark
     slug: { type: T.STRING(60), allowNull: false, unique: true }, // public: /review/{slug}
     google_url: { type: T.STRING(500), allowNull: false },
     headline: T.STRING(160),
