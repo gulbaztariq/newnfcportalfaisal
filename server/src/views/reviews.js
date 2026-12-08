@@ -29,6 +29,7 @@ input,textarea{width:100%;padding:13px;border-radius:14px;border:1.5px solid var
 .thanks{text-align:center}.thanks .big{font-size:44px;line-height:1}.thanks h2{margin:8px 0 4px;font-size:21px}.thanks p{color:var(--muted);font-size:15px;margin-bottom:16px}
 .msg{padding:12px 14px;border-radius:14px;font-size:14px;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 .hp{position:absolute;left:-9999px;opacity:0}.foot{margin-top:16px;text-align:center;font-size:12px;color:var(--muted)}.foot a{color:inherit;font-weight:600}
+.skip{display:block;text-align:center;margin-top:4px;padding:8px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:underline}.skip:hover{color:var(--tx)}
 .fine{margin-top:14px;text-align:center;color:var(--muted);font-size:12px}
 `;
 const color = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#f59e0b');
@@ -50,9 +51,9 @@ function page({ page: p, tag, app, nonce }) {
 <div><label for="m">Your message</label><textarea id="m" maxlength="1500" placeholder="What went wrong? How can we put it right?"></textarea></div>
 <div><label for="nm">Your name (optional)</label><input id="nm" maxlength="100" autocomplete="name"></div>
 <div><label for="ct">Phone or e-mail, if you want a reply (optional)</label><input id="ct" maxlength="120" autocomplete="off"></div>
-<button class="btn pri" id="send" type="submit"><i class="ri-send-plane-fill"></i>Send privately</button>
+<button class="btn pri" id="send" type="submit"><i class="ri-send-plane-fill"></i>Send</button>
 <div id="e2" class="msg" role="alert" hidden></div></form></div>
-<a class="btn" id="skip" href="${esc(p.google_url)}" target="_blank" rel="noopener"><i class="ri-google-fill"></i>No, skip to Google review</a></div>
+<a class="skip" id="skip" href="${esc(p.google_url)}" target="_blank" rel="noopener">No, skip to Google review</a></div>
 
 <div id="s3" class="thanks" hidden><div class="big" id="emo">🙏</div><h2 id="t3">Thank you!</h2><p id="p3">${esc(p.thank_you || 'Your rating means a lot to us.')}</p>
 <a class="btn pri" id="g" href="${esc(p.google_url)}" target="_blank" rel="noopener"><i class="ri-google-fill"></i>Share this on Google</a>
