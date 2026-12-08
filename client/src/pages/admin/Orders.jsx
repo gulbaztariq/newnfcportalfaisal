@@ -209,13 +209,15 @@ function AddItemsDialog({ order, onClose, onDone }) {
                   {l.link.on && usersOf(l).map((u, k) => {
                     const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
                     return (
-                      <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_6rem]">
+                      <div key={k} className="grid items-start gap-3 rounded-2xl border border-border p-3 sm:grid-cols-2">
                         <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`}><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
                         <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={[{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }]} /></Field>
+                        <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-[1fr_9rem]">
                         {u.kind !== 'review'
                           ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${cur} ${Number(x.price).toLocaleString('en-US')}` }))} /></Field>
                           : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
                         {u.kind !== 'review' ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field> : <span />}
+                                              </div>
                       </div>
                     );
                   })}
