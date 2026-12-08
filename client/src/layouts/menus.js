@@ -95,7 +95,7 @@ export const adminMenu = (user) => filterMenu([
   },
 ], (perm) => (perm === 'super' ? user?.role === 'super_admin' : !perm || can(user, `${perm}.view`)));
 
-export const userMenu = (user, features) => hideByPlan(filterMenu([
+export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
   { group: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/user/dashboard', perm: 'vcards' }, { label: 'Analytics', icon: BarChart3, to: '/user/analytics', perm: 'vcards' }, ...(MODULES.organisation && (user?.is_organisation || ['manager', 'supervisor'].includes(user?.company_role)) ? [{ label: 'Company analytics', icon: Building2, to: '/user/company-analytics', perm: 'analytics' }] : [])] },
   {
     group: 'My Cards', items: [
@@ -135,11 +135,14 @@ export const userMenu = (user, features) => hideByPlan(filterMenu([
       { label: 'Profile', icon: UserCircle, to: '/user/profile' },
     ],
   },
-], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`)), features);
+], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`)), features, loyaltyOnly);
 
 /** menu entries whose feature is not in the owner's plans are hidden (the server refuses them as well) */
 const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/stamps': 'stamp_cards', '/user/reviews': 'google_reviews', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
-function hideByPlan(groups, features) {
+/** a restaurant on a loyalty plan alone has stamp cards, reviews and billing: no profiles or card tools */
+const LOYALTY_HIDDEN = new Set(['/user/links', '/user/profiles', '/user/short-links', '/user/nfc-orders', '/user/signatures', '/user/virtual-background', '/user/analytics', '/user/enquiries', '/user/appointments', '/user/subscribers', '/user/webhooks', '/user/stores', '/user/product-orders', '/user/store-orders']);
+function hideByPlan(groups, features, loyaltyOnly) {
+  if (loyaltyOnly) groups = groups.map((g) => ({ ...g, items: g.items.filter((i) => !LOYALTY_HIDDEN.has(i.to)) })).filter((g) => g.items.length);
   if (features === false) return groups; // the plan could not be read: show everything, the server still refuses what is not included
   const f = features || {}; // still loading: plan-gated entries stay hidden so the menu never flashes items the plan lacks
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !PLAN_FEATURE[i.to] || f[PLAN_FEATURE[i.to]]) })).filter((g) => g.items.length);
