@@ -662,6 +662,44 @@ r.patch('/orders/:id', wrap(async (req, res) => {
   security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, status: req.body.order_status });
   res.json({ data: o, message: 'Order updated' });
 }));
+/** more cards / products after the order was made: lines, plan links and totals are added, the invoice follows */
+r.post('/orders/:id/add-items', wrap(async (req, res) => {
+  const o = await M.NfcOrder.findByPk(req.params.id);
+  if (!o) fail(404, 'Not found');
+  if (['cancelled', 'returned', 'delivered', 'shipped'].includes(o.order_status)) fail(422, `This order is ${o.order_status}. Make a new order for the extra items.`);
+  if (['renewal', 'upgrade'].includes(o.order_type)) fail(422, 'Plan renewals and upgrades cannot take more products');
+  if (o.payment_status === 'paid') fail(422, 'This order is already paid, so its total can no longer change. Make a new order for the extra items.');
+  const specs = (Array.isArray(req.body.links) ? req.body.links : []).slice(0, 200).map((l) => ({ kind: l.kind, planId: Number(l.plan_id) || null, qty: 1, names: l.name ? [String(l.name)] : undefined, title: `Order ${o.order_number}`, price: l.price }));
+  for (const sp of specs) await links.checkSpec(sp);
+  const q = await orders.quote(jsonList(req.body.items), { collection: true, priceOverride: true, orderType: o.order_type || 'nfc_profile' });
+  const planRows = [];
+  for (const sp of specs) {
+    if (sp.kind === 'review' || !sp.planId) continue;
+    const plan = await M.Plan.findByPk(sp.planId, { attributes: ['id', 'name', 'price'] }); if (!plan) continue;
+    const typed = sp.price !== undefined && sp.price !== null && sp.price !== '';
+    planRows.push({ name: `Plan: ${plan.name}`, unit_price: typed ? Math.max(0, r2(sp.price)) : r2(plan.price) });
+  }
+  const added = r2(q.lines.reduce((a, l) => a + l.total, 0) + planRows.reduce((a, l) => a + l.unit_price, 0));
+  const subtotal = r2(Number(o.subtotal) + added);
+  const discount = Math.min(subtotal, o.discount_type === 'percent' && Number(o.discount_value) > 0 ? r2((subtotal * Math.min(100, Number(o.discount_value))) / 100) : r2(o.discount));
+  const credits = Number(o.sample_credit || 0) + Number(o.plan_credit || 0);
+  const rate = Number(await settings.get('nfc_tax_rate')) || 0;
+  const tax = o.is_cod ? r2(((subtotal - discount - credits) * rate) / 100) : r2(o.tax_amount);
+  const amount = r2(subtotal - discount - credits + tax + Number(o.delivery_charges || 0) + Number(o.cod_charges || 0));
+  await M.sequelize.transaction(async (t) => {
+    for (const l of q.lines) await M.NfcOrderItem.create({ nfc_order_id: o.id, nfc_card_id: l.product.id, name: l.name, variant: l.variant, quantity: l.quantity, unit_price: l.unit_price, customization: l.customization, customization_price: l.customization_price, total: l.total }, { transaction: t });
+    const merged = new Map();
+    for (const pr of planRows) { const k = `${pr.name}|${pr.unit_price}`; const row = merged.get(k) || { ...pr, quantity: 0 }; row.quantity += 1; merged.set(k, row); }
+    for (const pr of merged.values()) await M.NfcOrderItem.create({ nfc_order_id: o.id, nfc_card_id: null, name: pr.name, variant: null, quantity: pr.quantity, unit_price: pr.unit_price, customization: false, customization_price: 0, total: r2(pr.unit_price * pr.quantity) }, { transaction: t });
+    await stock.take(q.lines, o, t);
+    await o.update({ quantity: Number(o.quantity || 0) + q.lines.reduce((a, l) => a + l.quantity, 0), subtotal, discount, discount_value: o.discount_type === 'percent' ? o.discount_value : discount, tax_amount: tax, amount }, { transaction: t });
+  });
+  const made = [];
+  for (const sp of specs) made.push(...(await links.generate({ kind: sp.kind, planId: sp.planId, qty: 1, names: sp.names, title: sp.title, orderedFor: o.user_id || null, orderId: o.id })));
+  await invoices.refreshFromOrder(o.id).catch((e) => console.error('[invoice refresh]', e.message));
+  security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, added_items: q.lines.length, added_links: made.length, added_amount: added });
+  res.json({ data: o, links: made, message: `Added to the order. New total: ${amount}` });
+}));
 r.delete('/orders/:id', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);
   if (!o) fail(404, 'Not found');

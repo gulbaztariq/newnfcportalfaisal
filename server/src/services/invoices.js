@@ -72,12 +72,7 @@ async function create(data, userId) {
 }
 
 /** Invoice for an order (idempotent) */
-async function fromOrder(orderId, userId) {
-  const { NfcOrder, NfcOrderItem, Invoice } = M();
-  const existing = await Invoice.findOne({ where: { nfc_order_id: orderId } });
-  if (existing) return existing;
-  const o = await NfcOrder.findByPk(orderId, { include: [{ model: NfcOrderItem, as: 'items' }] });
-  if (!o) throw new HttpError(404, 'Order not found');
+function orderInvoiceItems(o) {
   const items = (o.items || []).flatMap((it) => {
     const rows = [{ description: `${it.name}${it.variant ? ` (${it.variant})` : ''}`, quantity: it.quantity, unit_price: it.unit_price }];
     if (it.customization) rows.push({ description: `Customisation - ${it.name}`, quantity: it.quantity, unit_price: it.customization_price });
@@ -85,6 +80,15 @@ async function fromOrder(orderId, userId) {
   });
   if (!items.length) items.push({ description: 'NFC card', quantity: o.quantity, unit_price: o.unit_price });
   if (Number(o.cod_charges) > 0) items.push({ description: 'Cash on delivery charges', quantity: 1, unit_price: o.cod_charges });
+  return items;
+}
+async function fromOrder(orderId, userId) {
+  const { NfcOrder, NfcOrderItem, Invoice } = M();
+  const existing = await Invoice.findOne({ where: { nfc_order_id: orderId } });
+  if (existing) return existing;
+  const o = await NfcOrder.findByPk(orderId, { include: [{ model: NfcOrderItem, as: 'items' }] });
+  if (!o) throw new HttpError(404, 'Order not found');
+  const items = orderInvoiceItems(o);
   const s = await settings.all();
   const taxRate = Number(o.subtotal) > 0 ? r2((Number(o.tax_amount) / Math.max(0.01, Number(o.subtotal) - Number(o.discount || 0))) * 100) : Number(s.nfc_tax_rate || 0);
   return create({
@@ -93,6 +97,19 @@ async function fromOrder(orderId, userId) {
     items, discount: o.discount, tax_name: s.nfc_tax_name || 'Tax', tax_rate: Number(o.tax_amount) > 0 ? taxRate : 0, delivery_charges: o.delivery_charges,
     paid_amount: o.payment_status === 'paid' ? o.amount : 0, issue_date: dayjs(o.created_at).format('YYYY-MM-DD'),
   }, userId);
+}
+/** the order got more lines: its invoice (when it has one) takes the new lines and totals */
+async function refreshFromOrder(orderId) {
+  const { NfcOrder, NfcOrderItem, Invoice } = M();
+  const inv = await Invoice.findOne({ where: { nfc_order_id: orderId } });
+  if (!inv || inv.status === 'cancelled') return inv;
+  const o = await NfcOrder.findByPk(orderId, { include: [{ model: NfcOrderItem, as: 'items' }] });
+  if (!o) return inv;
+  const taxRate = Number(o.tax_amount) > 0 ? r2((Number(o.tax_amount) / Math.max(0.01, Number(o.subtotal) - Number(o.discount || 0))) * 100) : 0;
+  const t = totals({ items: orderInvoiceItems(o), discount: o.discount, tax_rate: taxRate, delivery_charges: o.delivery_charges });
+  await inv.update({ ...t, tax_rate: taxRate, discount: o.discount, delivery_charges: o.delivery_charges });
+  await inv.update({ status: statusOf(inv) });
+  return inv;
 }
 
 /** how long a plan runs, in words: a plan with a custom length says that (730 days = 2 years), not its billing label */
@@ -232,4 +249,4 @@ async function pdf(inv) {
   });
 }
 
-module.exports = { TEMPLATES, nextNumber, totals, statusOf, create, fromOrder, fromTransaction, settleFromTransaction, addPayment, pdf };
+module.exports = { TEMPLATES, nextNumber, totals, statusOf, create, fromOrder, refreshFromOrder, fromTransaction, settleFromTransaction, addPayment, pdf };
