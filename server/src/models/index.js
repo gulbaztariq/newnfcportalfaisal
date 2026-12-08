@@ -139,6 +139,7 @@ const Plan = sequelize.define('plan', {
   max_customers: { type: T.INTEGER, defaultValue: 0 }, // loyalty: customers who can register across all the owner's campaigns (0 = no limit)
   max_branches: { type: T.INTEGER, defaultValue: 0 }, // loyalty: branches per campaign (0 = no limit)
   max_staff: { type: T.INTEGER, defaultValue: 0 }, // loyalty: counter staff accounts per campaign (0 = no limit)
+  stamp_designs: { type: T.JSON, allowNull: true }, // loyalty: the card designs an owner on this plan can pick (null = all five)
   max_campaigns: { type: T.INTEGER, defaultValue: 1 }, // loyalty: stamp card campaigns the owner can run at once (0 = no limit)
   price: { type: T.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   frequency: { type: T.ENUM('monthly', 'yearly', 'unlimited'), defaultValue: 'monthly' },

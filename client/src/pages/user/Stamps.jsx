@@ -46,7 +46,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
   const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || 'classic', color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || (Array.isArray(meta.designs) && !meta.designs.includes('classic') ? meta.designs[0] : 'classic'), color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -70,10 +70,10 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
               <p className="mb-2 text-sm font-medium">Card design</p>
               <div className="grid grid-cols-5 gap-2">
                 {Object.entries(DESIGNS).map(([key, d]) => {
-                  const Icon = d.icon; const on = v.design === key;
+                  const Icon = d.icon; const on = v.design === key; const locked = Array.isArray(meta.designs) && !meta.designs.includes(key) && key !== program?.design;
                   return (
-                    <button key={key} type="button" aria-pressed={on} onClick={() => { form.set('design', key); form.set('color', d.color); }}
-                      className={`cursor-pointer rounded-2xl border-2 p-2 text-center transition ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
+                    <button key={key} type="button" aria-pressed={on} disabled={locked} title={locked ? 'Not in your plan' : undefined} onClick={() => { form.set('design', key); form.set('color', d.color); }}
+                      className={`rounded-2xl border-2 p-2 text-center transition ${locked ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'} ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
                       <span className="mx-auto mb-1.5 grid h-9 place-items-center rounded-lg" style={{ '--p': d.color, ...heroStyle(d.hero) }}>
                         <span className="grid size-5 place-items-center bg-white/90 text-[0]" style={{ borderRadius: d.shape }}><Icon className="size-3" style={{ color: d.color }} /></span>
                       </span>

@@ -189,6 +189,11 @@ const planBody = (b) => {
   d.max_customers = Math.max(0, parseInt(d.max_customers, 10) || 0);
   { const mc = parseInt(d.max_campaigns, 10); d.max_campaigns = Number.isNaN(mc) ? 1 : Math.max(0, mc); }
   for (const k of ['max_branches', 'max_staff']) d[k] = Math.max(0, parseInt(d[k], 10) || 0);
+  { // the card designs a loyalty plan allows (all of them = no restriction)
+    const keys = Object.keys(require('../../services/stamps').DESIGNS);
+    const picked = Array.isArray(b.stamp_designs) ? [...new Set(b.stamp_designs.filter((x) => keys.includes(x)))] : null;
+    d.stamp_designs = d.kind === 'loyalty' && picked && picked.length && picked.length < keys.length ? picked : null;
+  }
   if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
     d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || f === 'google_reviews' || f === 'stamp_branding']));
     d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
@@ -230,6 +235,7 @@ r.put('/plans/:id', wrap(async (req, res) => {
   if (req.body.max_customers === undefined) req.body.max_customers = plan.max_customers;
   if (req.body.max_campaigns === undefined) req.body.max_campaigns = plan.max_campaigns;
   for (const k of ['max_branches', 'max_staff']) if (req.body[k] === undefined) req.body[k] = plan[k];
+  if (req.body.stamp_designs === undefined) req.body.stamp_designs = plan.stamp_designs;
   validate(req.body, planRules);
   if (req.body.kind !== plan.kind && await M.Subscription.count({ where: { plan_id: plan.id, status: 'active' } })) fail(422, 'Validation failed', { kind: 'This plan has active subscribers, so its type cannot be changed' });
   needTemplates(req.body);
