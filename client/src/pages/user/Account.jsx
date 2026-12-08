@@ -1,7 +1,7 @@
 /* User: Settings (preferences, getting paid, own e-mail, storage, delete account) and the orders placed on their profiles. */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CreditCard, Mail, HardDrive, Trash2, SlidersHorizontal, ShoppingBag, FileDown, Check, X, Truck, Banknote, Send, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CreditCard, Mail, HardDrive, Trash2, SlidersHorizontal, ShoppingBag, FileDown, Check, X, Truck, Banknote, Send, ShieldAlert, Sparkles } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -164,12 +164,28 @@ function DeleteAccount() {
   );
 }
 
+function MyPlan() {
+  const [d, setD] = useState(null);
+  useEffect(() => { api.get('/user/plans').then(({ data }) => setD(data)).catch(() => setD(false)); }, []);
+  if (!d) return null;
+  const rows = [['Business card plan', d.current], ['Loyalty plan', d.current_loyalty]].filter(([, x]) => x && x.plan);
+  return (
+    <Card className="mb-5">
+      <CardHeader icon={Sparkles} title="My plan" description="What you are on and when it ends" actions={<Link to="/user/plans" className="text-sm font-semibold text-primary hover:underline">Plans & billing</Link>} />
+      <CardBody className="grid gap-2 text-sm">
+        {rows.length ? rows.map(([k, x]) => <div key={k} className="flex flex-wrap items-center justify-between gap-2"><span className="text-muted-foreground">{k}</span><span className="font-medium">{x.plan.name}{x.ends_at ? ` · ${x.linked ? 'valid until' : 'renews'} ${new Date(x.ends_at).toLocaleDateString()}` : ' · never expires'}</span></div>) : <p className="text-muted-foreground">No plan yet. Choose one in Plans & billing.</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
 export function UserSettings() {
   const st = useSettings();
   const [tab, setTab] = useState('payments');
   return (
     <>
       <PageHeader title="Settings" description="How you get paid, your preferences, your own e-mail, storage and your account." />
+      <MyPlan />
       <div className="mb-5 overflow-x-auto"><Segmented id="us-tab" value={tab} onChange={setTab} options={[{ value: 'payments', label: 'Payments' }, { value: 'prefs', label: 'Preferences' }, { value: 'mail', label: 'My e-mail' }, { value: 'storage', label: 'Storage' }, { value: 'delete', label: 'Delete account' }]} /></div>
       {tab === 'storage' ? <Storage /> : tab === 'delete' ? <DeleteAccount /> : !st.s ? <Skeleton className="h-72 rounded-3xl" /> : tab === 'payments' ? <Payments st={st} /> : tab === 'prefs' ? <Preferences st={st} /> : <OwnMail st={st} />}
     </>
