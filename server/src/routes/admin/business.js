@@ -716,6 +716,7 @@ r.post('/orders/bulk-delete', isSuperAdmin, wrap(async (req, res) => {
     if (o.user_id) userIds.add(o.user_id);
     if (o.guest_customer_id) guestIds.add(o.guest_customer_id);
     if (o.stock_consumed) await inventory.restoreForOrder(o, req.user.id).catch((e) => console.error('[order delete] stock', e.message));
+    await stock.give(o, req.user).catch((e) => console.error('[order delete] product stock', e.message));
     await M.Invoice.destroy({ where: { nfc_order_id: o.id } });
     await M.ShortLink.destroy({ where: { nfc_order_id: o.id } });
     await M.ContactTag.destroy({ where: { nfc_order_id: o.id } });
@@ -747,6 +748,7 @@ r.delete('/orders/:id', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);
   if (!o) fail(404, 'Not found');
   if (o.stock_consumed) await inventory.restoreForOrder(o, req.user.id);
+  await stock.give(o, req.user); // the pieces taken from the product stock when it was placed go back (nothing happens if it was cancelled before)
   // the order's own invoice goes with it unless money was already recorded on it
   for (const inv of await M.Invoice.findAll({ where: { nfc_order_id: o.id } })) if (!(Number(inv.paid_amount) > 0)) await inv.destroy();
   await o.destroy();
