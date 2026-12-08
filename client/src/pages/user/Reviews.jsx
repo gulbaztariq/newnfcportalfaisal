@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Star, MessageSquareText, MousePointerClick, TrendingUp, QrCode, Copy, Download, ExternalLink, Settings2, Sparkles, LayoutDashboard, Inbox, Check, Trash2, Undo2, ShieldCheck } from 'lucide-react';
+import { ImagePlus, X, Star, MessageSquareText, MousePointerClick, TrendingUp, QrCode, Copy, Download, ExternalLink, Settings2, Sparkles, LayoutDashboard, Inbox, Check, Trash2, Undo2, ShieldCheck } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import {
@@ -23,6 +23,13 @@ function PageForm({ page, onSaved }) {
   const [saving, setSaving] = useState(false);
   const v = form.values;
   const looks = useLooks(); const lk = looks.find((l) => l.key === v.look);
+  const [logo, setLogo] = useState(page?.logo || ''); const [busy, setBusy] = useState(false);
+  const pickLogo = async (file) => {
+    if (!file) return;
+    const fd = new FormData(); fd.append('image', file); setBusy(true);
+    try { const data = await run(api.post('/user/reviews/logo', fd, { headers: { 'Content-Type': 'multipart/form-data' } })); setLogo(data?.page?.logo || ''); } catch { /* shown by run */ } finally { setBusy(false); }
+  };
+  const dropLogo = async () => { try { await run(api.delete('/user/reviews/logo')); setLogo(''); } catch { /* shown by run */ } };
   const [removing, setRemoving] = useState(false);
   const remove = async () => {
     if (!(await confirm({ title: 'Delete your review page?', description: 'The page, its QR link, every rating and every private message are removed for good. Printed QR codes and NFC cards pointing to it will stop working. This cannot be undone.', confirmText: 'Delete review page' }))) return;
@@ -41,6 +48,22 @@ function PageForm({ page, onSaved }) {
           <CardHeader icon={Star} title="Your review page" description="What customers see when they scan your QR code or tap your NFC card" />
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <Field label="Business name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} maxLength={120} placeholder="e.g. Karachi Grill House" /></Field>
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-sm font-medium">Logo</p>
+              {!page ? <p className="text-sm text-muted-foreground">Save your review page first, then add your logo here.</p> : (
+                <div className="flex items-center gap-4">
+                  <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-muted">{logo ? <img src={logo} alt="Your logo" className="size-full object-contain p-1.5" /> : <ImagePlus className="size-6 text-muted-foreground" />}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+                      <ImagePlus className="size-4" />{busy ? 'Uploading…' : logo ? 'Change logo' : 'Upload logo'}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+                    </label>
+                    {logo && <Button size="sm" variant="outline" onClick={dropLogo}><X />Remove</Button>}
+                    <span className="text-xs text-muted-foreground">PNG, JPG or WEBP up to 2 MB. Square works best.</span>
+                  </div>
+                </div>
+              )}
+            </div>
             <Field label="Google review link" required error={form.errors.google_url} className="sm:col-span-2" hint="In Google Business Profile choose “Ask for reviews” and copy the link (it looks like https://g.page/r/…/review).">
               <Input {...form.input('google_url')} maxLength={500} inputMode="url" placeholder="https://g.page/r/…/review" />
             </Field>

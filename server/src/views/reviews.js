@@ -10,6 +10,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background
 .wrap{width:min(460px,100%)}
 .hero{border-radius:26px 26px 0 0;padding:28px 22px 24px;color:#fff;background:var(--p);text-align:center;position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:120%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent);pointer-events:none}
+.hero .mark.logo{background:#fff;width:84px;height:84px;border-radius:22px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.18)}.hero .mark.logo img{width:100%;height:100%;object-fit:contain;padding:6px}
 .hero .mark{width:54px;height:54px;border-radius:18px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:28px;margin:0 auto 12px;position:relative}
 .hero h1{font-size:23px;letter-spacing:-.02em;line-height:1.25;position:relative}.hero p{opacity:.92;margin-top:6px;font-size:15px;position:relative}
 .panel{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 26px 26px;padding:24px 22px;box-shadow:0 30px 60px -36px rgba(0,0,0,.4)}
@@ -35,7 +36,7 @@ const head = (title, c, app) => `<meta charset="utf-8"><meta name="viewport" con
 const foot = (app) => `<p class="foot">Reviews by <a href="/" target="_blank" rel="noopener">${esc(app?.app_name || 'NFC Profile')}</a></p>`;
 
 function page({ page: p, tag, app, nonce }) {
-  const body = `<div class="hero"><div class="mark"><i class="ri-star-smile-fill"></i></div><h1>${esc(p.headline || `How was your experience with ${p.name}?`)}</h1><p>Tap a star to rate your visit. It takes a few seconds.</p></div>
+  const body = `<div class="hero"><div class="mark${p.logo ? ' logo' : ''}">${p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}">` : '<i class="ri-star-smile-fill"></i>'}</div><h1>${esc(p.headline || `How was your experience with ${p.name}?`)}</h1><p>Tap a star to rate your visit. It takes a few seconds.</p></div>
 <div class="panel">
 <div id="s1"><p class="hint">Your rating</p>
 <div class="stars" id="stars" role="radiogroup" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" role="radio" aria-checked="false" aria-label="${n} star${n > 1 ? 's' : ''}"><i class="ri-star-fill"></i></button>`).join('')}</div>
@@ -57,7 +58,7 @@ function page({ page: p, tag, app, nonce }) {
 <a class="btn pri" id="g" href="${esc(p.google_url)}" target="_blank" rel="noopener"><i class="ri-google-fill"></i>Share this on Google</a>
 <p class="fine">Opens Google's review page. Your review is yours to write.</p></div>
 </div>`;
-  const script = `(function(){var slug=${JSON.stringify(p.slug)},tag=${JSON.stringify(tag || '')},priv=${p.private_enabled ? 'true' : 'false'},rid=0,stars=0;
+  const script = `(function(){var slug=${JSON.stringify(p.slug)},tag=${JSON.stringify(tag || '')},priv=${p.private_enabled ? 'true' : 'false'},rid=0,stars=0,GOOGLE=${JSON.stringify(p.google_url)};
 var L=['','Poor','Fair','Good','Very good','Excellent'];
 function $(i){return document.getElementById(i)}
 function post(u,b){return fetch('/review/'+slug+u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})}
@@ -65,7 +66,7 @@ function show(id){['s1','s2','s3'].forEach(function(x){$(x).hidden=x!==id})}
 function paint(n){[].forEach.call($('stars').children,function(b){var on=+b.dataset.n<=n;b.classList.toggle('on',on);b.setAttribute('aria-checked',+b.dataset.n===n)});$('lab').textContent=L[n]||''}
 [].forEach.call($('stars').children,function(b){b.addEventListener('mouseenter',function(){paint(+b.dataset.n)});b.addEventListener('click',function(){var n=+b.dataset.n;if(stars)return;stars=n;paint(n);
 post('/rate',{stars:n,tag:tag,website:$('hp').value}).then(function(x){if(!x.ok){stars=0;$('e1').textContent=(x.j&&x.j.message)||'Something went wrong. Please try again.';$('e1').hidden=false;return}
-rid=x.j.id;if(n<=3&&priv)show('s2');else done(n)}).catch(function(){stars=0;$('e1').textContent='No connection. Please try again.';$('e1').hidden=false})})});
+rid=x.j.id;if(n>=4){done(n);go();setTimeout(function(){location.href=GOOGLE},350)}else if(priv)show('s2');else done(n)}).catch(function(){stars=0;$('e1').textContent='No connection. Please try again.';$('e1').hidden=false})})});
 $('stars').addEventListener('mouseleave',function(){paint(stars)});
 function done(n,sent){$('emo').textContent=n>=4?'🎉':'🙏';$('t3').textContent=sent?'Thank you, we got your message':'Thank you!';show('s3')}
 function go(){if(rid)try{navigator.sendBeacon?navigator.sendBeacon('/review/'+slug+'/go',new Blob([JSON.stringify({id:rid})],{type:'application/json'})):post('/go',{id:rid})}catch(e){}}
