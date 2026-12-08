@@ -162,11 +162,24 @@ const BRANCH_CAP = 10; const STAFF_CAP = 20; // hard ceilings whatever the plan 
 const branchLimit = async (userId) => Math.min(BRANCH_CAP, await planLimit(userId, 'max_branches', Infinity));
 const staffLimit = async (userId) => Math.min(STAFF_CAP, await planLimit(userId, 'max_staff', Infinity));
 /** custom stamp and reward pictures: the stamp_branding feature, which every loyalty plan includes */
+/** loyalty plans an owner holds through activated links (not a subscription of their own) */
+async function linkLoyaltyPlans(userId) {
+  const m = M(); const { Op } = require('sequelize');
+  const rows = await m.ShortLink.findAll({ where: { user_id: userId, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null }, status: true }, attributes: ['plan_id', 'expires_at'] });
+  const out = [];
+  for (const l of rows) {
+    if (l.expires_at && new Date(l.expires_at) < new Date()) continue;
+    const plan = await m.Plan.findByPk(l.plan_id);
+    if (plan && plan.kind === 'loyalty') out.push(plan);
+  }
+  return out;
+}
 async function brandingOn(userId) {
   const { featuresOf } = require('../routes/user/helpers');
   if ((await featuresOf({ user: { id: userId } })).stamp_branding) return true;
   const loy = await require('./subscription').loyalty(userId);
-  return !!loy && !(loy.plan && loy.plan.features && loy.plan.features.stamp_branding === false); // plans saved before this choice existed (no entry) keep it
+  const held = [...(loy && loy.plan ? [loy.plan] : []), ...(await linkLoyaltyPlans(userId))];
+  return held.some((pl) => pl.features?.stamp_branding !== false); // plans saved before this choice existed (no entry) keep it
 }
 /** the card designs this owner may pick: a loyalty plan can hold back some; a card plan with stamp cards, or no plan data, allows all */
 async function allowedDesigns(userId) {
@@ -174,7 +187,8 @@ async function allowedDesigns(userId) {
   const subs = require('./subscription');
   const sets = [];
   const loy = await subs.loyalty(userId);
-  if (loy && loy.plan) sets.push(Array.isArray(loy.plan.stamp_designs) && loy.plan.stamp_designs.length ? loy.plan.stamp_designs : all);
+  const held = [...(loy && loy.plan ? [loy.plan] : []), ...(await linkLoyaltyPlans(userId))];
+  for (const pl of held) sets.push(Array.isArray(pl.stamp_designs) && pl.stamp_designs.length ? pl.stamp_designs : all);
   const cards = await subs.current(userId);
   if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) sets.push(all);
   if (!sets.length) return all;
