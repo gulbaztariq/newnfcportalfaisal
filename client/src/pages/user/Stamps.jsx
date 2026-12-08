@@ -78,18 +78,24 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, se
             <Field label="Stamps needed for the reward" error={form.errors.stamps_required}><Input {...num('stamps_required')} min={2} max={30} /></Field>
             <div className="sm:col-span-2">
               <p className="mb-2 text-sm font-medium">Card design</p>
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {Object.entries(DESIGNS).map(([key, d]) => {
                   const Icon = d.icon; const on = v.design === key; const locked = Array.isArray(meta.designs) && !meta.designs.includes(key) && key !== program?.design;
                   return (
-                    <div key={key} className="relative"><button type="button" aria-pressed={on} disabled={locked} title={locked ? 'Not in your plan' : undefined} onClick={() => { form.set('design', key); form.set('color', d.color); }}
-                      className={`rounded-2xl border-2 p-2 text-center transition ${locked ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'} ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
-                      <span className="mx-auto mb-1.5 grid h-9 place-items-center rounded-lg" style={{ '--p': d.color, ...heroStyle(d.hero) }}>
-                        <span className="grid size-5 place-items-center bg-white/90 text-[0]" style={{ borderRadius: d.shape }}><Icon className="size-3" style={{ color: d.color }} /></span>
-                      </span>
-                      <span className="text-xs font-medium">{d.name}</span>
-                    </button>
-                      <a href={`/stamps/preview/${key}`} target="_blank" rel="noreferrer" aria-label={`Preview the ${d.name} design`} title="Preview" className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-card/90 text-muted-foreground shadow-sm transition hover:text-primary"><Eye className="size-3.5" /></a></div>
+                    <div key={key} className="relative">
+                      <button type="button" aria-pressed={on} disabled={locked} title={locked ? 'Not in your plan' : undefined} onClick={() => { form.set('design', key); form.set('color', d.color); }}
+                        className={`block w-full overflow-hidden rounded-2xl border-2 bg-card text-left transition ${locked ? 'cursor-not-allowed' : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'} ${on ? 'border-primary shadow-md ring-4 ring-primary/15' : 'border-border hover:border-primary/40'}`}>
+                        <span className={`grid h-20 place-items-center ${locked ? 'opacity-35 grayscale' : ''}`} style={{ '--p': d.color, ...heroStyle(d.hero) }}>
+                          <span className="grid size-9 place-items-center bg-white/90 shadow-sm" style={{ borderRadius: d.shape }}><Icon className="size-[18px]" style={{ color: d.color }} /></span>
+                        </span>
+                        <span className="flex items-center justify-between gap-2 px-3 py-2.5">
+                          <span className={`truncate text-sm font-medium ${locked ? 'text-muted-foreground' : ''}`}>{d.name}</span>
+                          {on ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /></span>
+                            : locked ? <LockKeyhole className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+                        </span>
+                      </button>
+                      <a href={`/stamps/preview/${key}`} target="_blank" rel="noreferrer" aria-label={`Preview the ${d.name} design`} title="Preview this design" className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-white/90 text-zinc-600 shadow-sm backdrop-blur transition hover:scale-110 hover:text-primary"><Eye className="size-3.5" /></a>
+                    </div>
                   );
                 })}
               </div>
