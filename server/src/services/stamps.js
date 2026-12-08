@@ -19,6 +19,11 @@ const DESIGNS = {
   grill: { name: 'Grill', color: '#ea580c', icon: 'ri-fire-fill', gift: 'ri-restaurant-2-fill' },
   sweet: { name: 'Sweet', color: '#db2777', icon: 'ri-heart-3-fill', gift: 'ri-cake-3-fill' },
   fresh: { name: 'Fresh', color: '#16a34a', icon: 'ri-leaf-fill', gift: 'ri-gift-2-fill' },
+  onyx: { name: 'Onyx Gold', color: '#b8892b', icon: 'ri-vip-diamond-fill', gift: 'ri-vip-crown-2-fill' },
+  ivory: { name: 'Ivory', color: '#8b6b3e', icon: 'ri-star-s-fill', gift: 'ri-gift-2-fill' },
+  royal: { name: 'Royal Navy', color: '#c9a227', icon: 'ri-vip-crown-fill', gift: 'ri-trophy-fill' },
+  rose: { name: 'Rosé', color: '#b76e79', icon: 'ri-heart-3-fill', gift: 'ri-gift-2-fill' },
+  emerald: { name: 'Emerald Luxe', color: '#d4af37', icon: 'ri-sparkling-2-fill', gift: 'ri-vip-diamond-fill' },
 };
 /* ---- card theme: the owner's own colours, font, corners, stamp shape and section order ---- */
 const THEME_FONTS = {

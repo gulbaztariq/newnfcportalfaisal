@@ -6,6 +6,8 @@ const { esc } = require('../utils/html');
 const DESIGNS = {
   classic: { icon: 'ri-check-line', gift: 'ri-gift-2-fill' }, cafe: { icon: 'ri-cup-fill', gift: 'ri-gift-2-fill' }, grill: { icon: 'ri-fire-fill', gift: 'ri-restaurant-2-fill' },
   sweet: { icon: 'ri-heart-3-fill', gift: 'ri-cake-3-fill' }, fresh: { icon: 'ri-leaf-fill', gift: 'ri-gift-2-fill' },
+  onyx: { icon: 'ri-vip-diamond-fill', gift: 'ri-vip-crown-2-fill' }, ivory: { icon: 'ri-star-s-fill', gift: 'ri-gift-2-fill' }, royal: { icon: 'ri-vip-crown-fill', gift: 'ri-trophy-fill' },
+  rose: { icon: 'ri-heart-3-fill', gift: 'ri-gift-2-fill' }, emerald: { icon: 'ri-sparkling-2-fill', gift: 'ri-vip-diamond-fill' },
 };
 const dz = (p) => DESIGNS[p && p.design] || DESIGNS.classic;
 
@@ -50,6 +52,24 @@ input,select{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(-
 .d-sweet .hero:after{display:none}.d-sweet .panel,.d-sweet .hero{border-radius:32px 32px 0 0}.d-sweet .panel{border-radius:0 0 32px 32px}
 .d-fresh{--r:30%}.d-fresh .hero{background:linear-gradient(135deg,var(--p),color-mix(in srgb,var(--p) 50%,#022c22))}
 .d-fresh .reward{border:1.5px dashed color-mix(in srgb,var(--p) 50%,transparent)}
+/* premium designs: serif type, fine gold lines, dark or soft heroes */
+body.d-onyx,body.d-royal,body.d-emerald{background:#0f0e0c}.d-onyx .foot,.d-royal .foot,.d-emerald .foot{color:#a8a29e}
+body.d-ivory{background:#f4efe6}@media(prefers-color-scheme:dark){body.d-ivory{background:#17140f}}body.d-rose{background:#f8ecee}@media(prefers-color-scheme:dark){body.d-rose{background:#1c1416}}
+.d-onyx,.d-ivory,.d-emerald{--font:Georgia,'Times New Roman',serif}.d-royal,.d-rose{--font:'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif}
+.d-onyx .hero h1,.d-royal .hero h1,.d-emerald .hero h1,.d-ivory .hero h1,.d-rose .hero h1{font-weight:500;letter-spacing:.06em;text-transform:uppercase;font-size:21px}
+.d-onyx{--r:50%}.d-onyx .hero{background:linear-gradient(160deg,#1a1814,#050505);border-bottom:3px solid var(--p);color:#f3e3b3}.d-onyx .hero p{color:#cdbb8a}.d-onyx .hero:after{background:radial-gradient(closest-side,color-mix(in srgb,var(--p) 35%,transparent),transparent)}
+.d-onyx .panel{border-color:color-mix(in srgb,var(--p) 35%,var(--line))}.d-onyx .dot{border-style:solid;border-width:1.5px}.d-onyx .dot.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 22%,transparent)}
+.d-ivory{--r:50%}.d-ivory .hero{background:#faf6ee;color:#3b2f1e;border:1px solid color-mix(in srgb,var(--p) 40%,#fff);border-bottom:0}.d-ivory .hero p{color:#6b5a40}.d-ivory .hero:after{display:none}
+@media(prefers-color-scheme:dark){.d-ivory .hero{background:#25201a;color:#f1e6d1}.d-ivory .hero p{color:#c9b998}}
+.d-ivory .panel{border-color:color-mix(in srgb,var(--p) 40%,var(--line))}.d-ivory .dot{border-style:solid;border-width:1px}.d-ivory .reward{background:color-mix(in srgb,var(--p) 8%,var(--card));border:1px solid color-mix(in srgb,var(--p) 30%,transparent)}
+.d-royal{--r:14px}.d-royal .hero{background:linear-gradient(150deg,#16264f,#0a1230);border-bottom:3px solid var(--p);color:#fff}.d-royal .hero p{color:#c7d2f0}.d-royal .hero:after{background:radial-gradient(closest-side,color-mix(in srgb,var(--p) 30%,transparent),transparent)}
+.d-royal .panel{border-color:color-mix(in srgb,var(--p) 30%,var(--line))}.d-royal .dot{border-style:solid;border-width:1.5px}.d-royal .dot.on{box-shadow:0 6px 14px -6px var(--p)}
+.d-rose{--r:50%}.d-rose .hero{background:linear-gradient(135deg,#f6d9dd,#ecc0c8);color:#6b2f3a}.d-rose .hero p{color:#8a4a56}.d-rose .hero:after{display:none}
+@media(prefers-color-scheme:dark){.d-rose .hero{background:linear-gradient(135deg,#4a2a31,#3a1f26);color:#f6d9dd}.d-rose .hero p{color:#e8bcc4}}
+.d-rose .hero,.d-rose .panel{border-radius:34px 34px 0 0}.d-rose .panel{border-radius:0 0 34px 34px}.d-rose .panel.sep{border-radius:34px}.d-rose .dot{border-style:solid;border-width:1.5px}
+.d-emerald{--r:30%}.d-emerald .hero{background:linear-gradient(150deg,#0f4a38,#052e22);border-bottom:3px solid var(--p);color:#f3ecd0}.d-emerald .hero p{color:#bcd9cc}.d-emerald .hero:after{background:radial-gradient(closest-side,color-mix(in srgb,var(--p) 28%,transparent),transparent)}
+.d-emerald .panel{border-color:color-mix(in srgb,var(--p) 30%,var(--line))}.d-emerald .dot{border-style:solid;border-width:1.5px}.d-emerald .reward{border:1px solid color-mix(in srgb,var(--p) 45%,transparent)}
+.d-onyx .dot:not(.on):not(.gift),.d-ivory .dot:not(.on):not(.gift),.d-royal .dot:not(.on):not(.gift),.d-rose .dot:not(.on):not(.gift),.d-emerald .dot:not(.on):not(.gift){color:color-mix(in srgb,var(--p) 26%,transparent)}
 `;
 
 const head = (title, color, app) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${esc(color || '#e11d48')}"><title>${esc(title)}</title><link rel="icon" href="${esc(app?.favicon || '/brand/favicon.svg')}"><link rel="stylesheet" href="/vendor/remixicon/remixicon.css"><style>${CSS}</style>`;
