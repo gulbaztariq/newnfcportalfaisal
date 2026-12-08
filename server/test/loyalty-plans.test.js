@@ -28,7 +28,7 @@ test('admin: a loyalty plan needs a customer limit and is stamp cards only', asy
   assert.equal(ok.status, 201);
   const p = await M.Plan.findByPk(ok.body.data.id);
   assert.equal(p.kind, 'loyalty'); assert.equal(p.max_customers, 100); assert.equal(p.no_of_vcards, 0);
-  assert.deepEqual(Object.keys(p.features).filter((k) => p.features[k]), ['stamp_cards', 'google_reviews', 'stamp_branding', 'analytics', 'social_links']);
+  assert.deepEqual(Object.keys(p.features).filter((k) => p.features[k]).sort(), ['analytics', 'google_reviews', 'social_links', 'stamp_branding', 'stamp_cards']);
   assert.equal((await admin.patch(`/api/admin/plans/${p.id}/default`)).status, 422, 'never the default for sign-ups');
   const list = await admin.get('/api/admin/plans'); assert.ok(list.body.data.find((x) => x.id === p.id && x.kind === 'loyalty'));
   const noKind = await admin.post('/api/admin/plans', { name: 'Cards 2', currency_id: cur.id, price: 5, frequency: 'monthly', no_of_vcards: 1, template_ids: [] });
