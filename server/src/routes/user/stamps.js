@@ -122,9 +122,11 @@ async function saveProgram(req, res, { create = false } = {}) {
       /* balances stay as they are */
     }
     await p.update(data);
+    await syncBranches(req.user.id);
     return res.json({ message: 'Stamp card saved', program: shape(p) });
   }
   const created = await M.StampProgram.create({ ...data, user_id: req.user.id, slug: await stamps.uniqueSlug(b.slug || b.name) });
+  await syncBranches(req.user.id);
   res.json({ message: 'Your stamp card is ready', program: shape(created) });
 }
 r.put('/stamps', wrap((req, res) => saveProgram(req, res)));
@@ -203,6 +205,101 @@ r.get('/stamps/analytics', wrap(async (req, res) => {
   const p = await mustHave(req);
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   res.json(await stamps.analytics(p, days));
+}));
+
+/* ---- branches: shop locations (name, city, address, phone). Campaigns list the branches they run at, staff belong to one. */
+/** every branch name a campaign lists exists as a branch of the account (older campaigns typed names in Settings) */
+async function syncBranches(userId) {
+  const progs = await M.StampProgram.findAll({ where: { user_id: userId } });
+  const have = await M.StampBranch.findAll({ where: { user_id: userId } });
+  const known = new Set(have.map((b) => b.name.toLowerCase()));
+  for (const p of progs) for (const n of stamps.branchesOf(p)) if (!known.has(n.toLowerCase())) { known.add(n.toLowerCase()); await M.StampBranch.create({ user_id: userId, name: n }); }
+}
+const branchShape = (b, progs, staff) => ({
+  id: b.id, name: b.name, city: b.city || '', address: b.address || '', phone: b.phone || '',
+  campaigns: progs.filter((p) => stamps.branchesOf(p).includes(b.name)).map((p) => ({ id: p.id, name: p.name })),
+  staff: staff.filter((a) => a.branch === b.name).map((a) => ({ id: a.id, name: a.name, role: a.role, active: !!a.active, campaign_id: a.program_id, campaign: progs.find((p) => p.id === a.program_id)?.name || '' })),
+});
+async function branchList(userId) {
+  await syncBranches(userId);
+  const [rows, progs] = await Promise.all([M.StampBranch.findAll({ where: { user_id: userId }, order: [['id', 'ASC']] }), M.StampProgram.findAll({ where: { user_id: userId }, order: [['id', 'ASC']] })]);
+  const staff = progs.length ? await M.StampStaff.findAll({ where: { program_id: { [Op.in]: progs.map((p) => p.id) } } }) : [];
+  return { data: rows.map((b) => branchShape(b, progs, staff)), campaigns: progs.map((p) => ({ id: p.id, name: p.name })) };
+}
+async function setCampaigns(userId, name, ids, progs) { // the campaigns that run at this branch are exactly `ids`
+  for (const p of progs) {
+    const list = stamps.branchesOf(p); const has = list.includes(name); const want = ids.includes(p.id);
+    if (want && !has) await p.update({ branches: JSON.stringify([...list, name]) });
+    if (!want && has) { await p.update({ branches: JSON.stringify(list.filter((x) => x !== name)) }); await M.StampStaff.update({ branch: null }, { where: { program_id: p.id, branch: name } }); }
+  }
+}
+function branchInput(b, ex) {
+  const errors = {}; const out = {};
+  const name = String(b.name ?? ex?.name ?? '').trim();
+  if (!name) errors.name = 'Enter the branch name'; else if (name.length > 60) errors.name = 'The name can be up to 60 characters';
+  out.name = name;
+  for (const [k, max] of [['city', 80], ['address', 255], ['phone', 30]]) { const v = String(b[k] ?? ex?.[k] ?? '').trim(); if (v.length > max) errors[k] = `Up to ${max} characters`; out[k] = v || null; }
+  if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);
+  return out;
+}
+r.get('/stamps/branches', wrap(async (req, res) => {
+  const out = await branchList(req.user.id);
+  const l = await stamps.branchLimit(req.user.id);
+  res.json({ ...out, limit: l === Infinity ? null : l });
+}));
+r.post('/stamps/branches', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  await syncBranches(req.user.id);
+  const data = branchInput(req.body);
+  const rows = await M.StampBranch.findAll({ where: { user_id: req.user.id } });
+  if (rows.some((x) => x.name.toLowerCase() === data.name.toLowerCase())) fail(422, 'You already have a branch with this name', { name: 'You already have a branch with this name' });
+  const cap = await stamps.branchLimit(req.user.id);
+  if (rows.length >= cap) fail(422, `Your plan allows ${cap} branch${cap === 1 ? '' : 'es'}. Upgrade your loyalty plan for more.`);
+  const b = await M.StampBranch.create({ ...data, user_id: req.user.id });
+  const progs = await M.StampProgram.findAll({ where: { user_id: req.user.id } });
+  const ids = (Array.isArray(req.body.campaign_ids) ? req.body.campaign_ids : []).map(Number);
+  await setCampaigns(req.user.id, b.name, ids, progs);
+  res.json({ message: 'Branch added', ...(await branchList(req.user.id)) });
+}));
+r.put('/stamps/branches/:id', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  const b = await M.StampBranch.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  if (!b) fail(404, 'Branch not found');
+  const data = branchInput(req.body, b);
+  const others = await M.StampBranch.findAll({ where: { user_id: req.user.id, id: { [Op.ne]: b.id } } });
+  if (others.some((x) => x.name.toLowerCase() === data.name.toLowerCase())) fail(422, 'You already have a branch with this name', { name: 'You already have a branch with this name' });
+  const progs = await M.StampProgram.findAll({ where: { user_id: req.user.id } });
+  const old = b.name;
+  if (old !== data.name) { // a rename follows the branch everywhere it is used
+    for (const p of progs) { const list = stamps.branchesOf(p); if (list.includes(old)) await p.update({ branches: JSON.stringify(list.map((x) => (x === old ? data.name : x))) }); }
+    const ids = progs.map((p) => p.id);
+    if (ids.length) { await M.StampStaff.update({ branch: data.name }, { where: { program_id: { [Op.in]: ids }, branch: old } }); await M.StampEvent.update({ branch: data.name }, { where: { program_id: { [Op.in]: ids }, branch: old } }); }
+  }
+  await b.update(data);
+  if (Array.isArray(req.body.campaign_ids)) await setCampaigns(req.user.id, data.name, req.body.campaign_ids.map(Number), await M.StampProgram.findAll({ where: { user_id: req.user.id } }));
+  res.json({ message: 'Branch saved', ...(await branchList(req.user.id)) });
+}));
+r.delete('/stamps/branches/:id', wrap(async (req, res) => {
+  const b = await M.StampBranch.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  if (!b) fail(404, 'Branch not found');
+  await setCampaigns(req.user.id, b.name, [], await M.StampProgram.findAll({ where: { user_id: req.user.id } }));
+  await b.destroy(); // past stamps keep the branch name they were recorded under
+  res.json({ message: 'Branch removed', ...(await branchList(req.user.id)) });
+}));
+/** add a staff member straight to a branch: they work on one of the campaigns that runs there */
+r.post('/stamps/branches/:id/staff', wrap(async (req, res) => {
+  await requireFeature(req, 'stamp_cards', 'Stamp cards');
+  const b = await M.StampBranch.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  if (!b) fail(404, 'Branch not found');
+  const p = await M.StampProgram.findOne({ where: { id: parseInt(req.body.campaign_id, 10) || 0, user_id: req.user.id } });
+  if (!p) fail(422, 'Choose the campaign this person works on', { campaign_id: 'Choose a campaign' });
+  const staffCap = await stamps.staffLimit(req.user.id);
+  if (await M.StampStaff.count({ where: { program_id: p.id } }) >= staffCap) fail(422, `Your plan allows ${staffCap} staff account${staffCap === 1 ? '' : 's'} per campaign. Upgrade your loyalty plan for more.`);
+  const list = stamps.branchesOf(p);
+  if (!list.includes(b.name)) { await p.update({ branches: JSON.stringify([...list, b.name]) }); p.branches = JSON.stringify([...list, b.name]); }
+  req.body.branch = b.name;
+  await M.StampStaff.create({ ...(await staffInput(req, p)), program_id: p.id });
+  res.json({ message: 'Staff member added', ...(await branchList(req.user.id)) });
 }));
 
 /* ---- counter accounts: each person gets their own PIN, role and branch */
