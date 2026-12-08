@@ -171,9 +171,11 @@ export default function PortalLayout({ area }) {
   const [cmd, setCmd] = useState(false);
   const [sub, setSub] = useState(undefined); // undefined while loading: the card shows the account, never a false "No plan"
   const [planFeatures, setPlanFeatures] = useState(null);
+  const [loyaltyOnly, setLoyaltyOnly] = useState(false);
   const [canCreate, setCanCreate] = useState(true);
-  useEffect(() => { if (area === 'user') api.get('/user/features').then(({ data }) => { setPlanFeatures(data.data); setCanCreate(data.allowance ? data.allowance.can_create : true); }).catch(() => setPlanFeatures(false)); }, [area, user?.id]);
-  const menu = useMemo(() => (area === 'admin' ? adminMenu(user) : userMenu(user, planFeatures)), [area, user, planFeatures]);
+  useEffect(() => { if (area === 'user') api.get('/user/features').then(({ data }) => { setPlanFeatures(data.data); setLoyaltyOnly(!!data.loyalty_only); setCanCreate(data.allowance ? data.allowance.can_create : true); }).catch(() => setPlanFeatures(false)); }, [area, user?.id]);
+  useEffect(() => { if (area === 'user' && loyaltyOnly && /^\/user\/(profiles|links)/.test(pathname)) navigate('/user/stamps', { replace: true }); }, [area, loyaltyOnly, pathname]);
+  const menu = useMemo(() => (area === 'admin' ? adminMenu(user) : userMenu(user, planFeatures, loyaltyOnly)), [area, user, planFeatures, loyaltyOnly]);
   const items = useMemo(() => flatten(menu), [menu]);
   const home = area === 'admin' ? '/admin/dashboard' : '/user/dashboard';
   const appName = settings.app_name || 'NFC Profile';
