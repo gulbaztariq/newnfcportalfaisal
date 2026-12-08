@@ -46,12 +46,12 @@ function page({ page: p, tag, app, nonce }) {
 <div id="e1" class="msg" role="alert" hidden style="margin-top:12px"></div></div>
 
 <div id="s2" class="stack" hidden>
-<div class="note"><h2>Tell us privately what we can do better</h2><p>This message goes only to the owner of ${esc(p.name)}. You can still share your review on Google.</p>
+<div class="note"><h2 style="margin-bottom:12px">Tell us what we can do better</h2>
 <form id="f" class="stack" novalidate>
 <div><label for="m">Your message</label><textarea id="m" maxlength="1500" placeholder="What went wrong? How can we put it right?"></textarea></div>
 <div><label for="nm">Your name (optional)</label><input id="nm" maxlength="100" autocomplete="name"></div>
 <div><label for="ct">Phone or e-mail, if you want a reply (optional)</label><input id="ct" maxlength="120" autocomplete="off"></div>
-<button class="btn pri" id="send" type="submit"><i class="ri-send-plane-fill"></i>Send</button>
+<button class="btn pri" id="send" type="submit">Post Review</button>
 <div id="e2" class="msg" role="alert" hidden></div></form></div>
 <a class="skip" id="skip" href="${esc(p.google_url)}" target="_blank" rel="noopener">No, skip to Google review</a></div>
 
