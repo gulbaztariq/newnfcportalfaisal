@@ -426,10 +426,10 @@ function Analytics() {
 function StaffTab({ program, limit }) {
   const [rows, setRows] = useState(null);
   const [edit, setEdit] = useState(null);
-  const load = () => api.get('/user/stamps/staff').then(({ data }) => setRows(data.data)).catch((e) => toast.error(e.message));
+  const [branches, setBranches] = useState(program.branches || []);
+  const load = () => api.get('/user/stamps/staff').then(({ data }) => { setRows(data.data); setBranches(data.branches || []); }).catch((e) => toast.error(e.message));
   useEffect(() => { load(); }, []);
   const form = useForm({ name: '', role: 'sales', branch: '', pin: '' });
-  const branches = program.branches || [];
   const open = (row) => { form.setValues(row ? { name: row.name, role: row.role, branch: row.branch || '', pin: '' } : { name: '', role: 'sales', branch: '', pin: '' }); form.setErrors({}); setEdit(row || {}); };
   const save = async () => {
     if (!form.validate({ name: 'required|max:80' }, { name: 'Name' })) return;
@@ -459,8 +459,8 @@ function StaffTab({ program, limit }) {
         <div className="space-y-4">
           <Field label="Name" required error={form.errors.name}><Input {...form.input('name')} maxLength={80} /></Field>
           <Field label="Role" error={form.errors.role}><Segmented id="st-role" value={form.values.role} onChange={(x) => form.set('role', x)} options={[{ value: 'sales', label: 'Salesperson' }, { value: 'manager', label: 'Branch manager' }]} /></Field>
-          <Field label="Branch" error={form.errors.branch} hint={branches.length ? 'Where this person works' : 'Add branches in Settings first to choose one here'}>
-            <Select value={form.values.branch} onChange={(x) => form.set('branch', x)} options={[{ value: '', label: 'No branch' }, ...branches.map((b) => ({ value: b, label: b }))]} />
+          <Field label="Branch" error={form.errors.branch} hint={branches.length ? 'Where this person works' : 'Add a branch in the Branches tab first to choose one here'}>
+            <Select allowEmpty placeholder="No branch" value={form.values.branch} onChange={(x) => form.set('branch', x)} options={branches.map((b) => ({ value: b, label: b }))} />
           </Field>
           <Field label={edit?.id ? 'New PIN' : 'PIN'} required={!edit?.id} error={form.errors.pin} hint={edit?.id ? 'Leave empty to keep the current PIN' : '4 to 8 digits, different from everyone else\'s'}>
             <Input {...form.input('pin')} type="password" inputMode="numeric" maxLength={8} autoComplete="new-password" onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, ''))} />
@@ -471,13 +471,13 @@ function StaffTab({ program, limit }) {
   );
 }
 
-function BranchesTab({ campaigns, limit, onNewCampaign, canAddCampaign }) {
+function BranchesTab({ campaigns, limit, onNewCampaign, canAddCampaign, onChanged }) {
   const [rows, setRows] = useState(null);
   const [all, setAll] = useState([]);
   const [edit, setEdit] = useState(null);
   const [staffFor, setStaffFor] = useState(null);
-  const apply = (data) => { setRows(data.data); setAll(data.campaigns || []); };
-  const load = () => api.get('/user/stamps/branches').then(({ data }) => { apply(data); }).catch((e) => toast.error(e.message));
+  const apply = (data) => { setRows(data.data); setAll(data.campaigns || []); if (onChanged) onChanged(); };
+  const load = () => api.get('/user/stamps/branches').then(({ data }) => { setRows(data.data); setAll(data.campaigns || []); }).catch((e) => toast.error(e.message));
   useEffect(() => { load(); }, []);
   const form = useForm({ name: '', city: '', address: '', phone: '', campaign_ids: [] });
   const sform = useForm({ campaign_id: '', name: '', role: 'sales', pin: '' });
@@ -608,7 +608,7 @@ export default function UserStamps() {
       {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
       {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
       {tab === 'analytics' && <Analytics key={cid} />}
-      {tab === 'branches' && <BranchesTab key={cid} campaigns={camps} limit={d.branch_limit} canAddCampaign={canAdd} onNewCampaign={(name) => { setSeed({ branches: [name] }); setCreating(true); }} />}
+      {tab === 'branches' && <BranchesTab key={cid} campaigns={camps} limit={d.branch_limit} canAddCampaign={canAdd} onChanged={() => load()} onNewCampaign={(name) => { setSeed({ branches: [name] }); setCreating(true); }} />}
       {tab === 'staff' && <StaffTab key={cid} program={d.program} limit={d.staff_limit} />}
       {tab === 'settings' && <>
         <ProgramForm key={cid} program={d.program} meta={d} onSaved={() => load()} />
