@@ -165,7 +165,8 @@ const staffLimit = async (userId) => Math.min(STAFF_CAP, await planLimit(userId,
 async function brandingOn(userId) {
   const { featuresOf } = require('../routes/user/helpers');
   if ((await featuresOf({ user: { id: userId } })).stamp_branding) return true;
-  return !!(await require('./subscription').loyalty(userId));
+  const loy = await require('./subscription').loyalty(userId);
+  return !!loy && !(loy.plan && loy.plan.features && loy.plan.features.stamp_branding === false); // plans saved before this choice existed (no entry) keep it
 }
 /** the card designs this owner may pick: a loyalty plan can hold back some; a card plan with stamp cards, or no plan data, allows all */
 async function allowedDesigns(userId) {

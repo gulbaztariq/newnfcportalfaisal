@@ -184,7 +184,8 @@ const planBody = (b) => {
   d.tax_name = d.tax_name || null;
   d.status = b.status === undefined ? true : toBool(b.status);
   d.custom_select = toBool(b.custom_select);
-  d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, toBool(b.features?.[f])]));
+  const LOYALTY_ONLY = ['stamp_cards', 'google_reviews', 'stamp_branding']; // these belong to loyalty plans, not business card plans
+  d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, !LOYALTY_ONLY.includes(f) && toBool(b.features?.[f])]));
   d.kind = d.kind === 'loyalty' ? 'loyalty' : 'cards';
   d.max_customers = Math.max(0, parseInt(d.max_customers, 10) || 0);
   { const mc = parseInt(d.max_campaigns, 10); d.max_campaigns = Number.isNaN(mc) ? 1 : Math.max(0, mc); }
@@ -195,7 +196,7 @@ const planBody = (b) => {
     d.stamp_designs = d.kind === 'loyalty' && picked && picked.length && picked.length < keys.length ? picked : null;
   }
   if (d.kind === 'loyalty') { // a loyalty plan is stamp cards and nothing else: no profiles, templates or other features
-    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || f === 'google_reviews' || f === 'stamp_branding']));
+    d.features = Object.fromEntries(M.PLAN_FEATURES.map((f) => [f, f === 'stamp_cards' || (LOYALTY_ONLY.includes(f) && (b.features?.[f] === undefined || toBool(b.features[f])))])); // stamp cards are always on; the others default on
     d.no_of_vcards = 0; d.is_default = false; d.custom_select = false;
   }
   return d;

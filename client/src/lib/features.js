@@ -9,3 +9,12 @@ export const FEATURE_LABELS = {
   whatsapp_store: 'WhatsApp store', ai_tools: 'AI writing tools', organisation: 'Organisation / team', affiliation: 'Affiliation', nfc_cards: 'NFC cards',
   url_shortener: 'Dynamic links & QR', wifi: 'Wi-Fi connect button', custom_code: 'Own code design (HTML/JS)', stamp_cards: 'Stamp cards (loyalty)', google_reviews: 'Google reviews page', stamp_branding: 'Custom stamp designs',
 };
+
+/* what a loyalty (stamp card) plan can include: stamp cards themselves are always on */
+export const LOYALTY_FEATURES = {
+  stamp_cards: ['Stamp cards', 'Run stamp card campaigns, customers, staff and rewards (always included)'],
+  google_reviews: ['Google reviews page', 'A review page with QR code and private feedback'],
+  stamp_branding: ['Custom stamp designs', 'Own colours, fonts, section order, stamp and reward pictures'],
+};
+/* business card plans: everything except the loyalty features, which belong to loyalty plans */
+export const CARD_FEATURE_LABELS = Object.fromEntries(Object.entries(FEATURE_LABELS).filter(([k]) => !(k in LOYALTY_FEATURES)));
