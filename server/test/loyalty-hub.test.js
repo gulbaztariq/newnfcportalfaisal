@@ -55,3 +55,18 @@ test('an owner without stamp cards has no shop page', async () => {
   assert.equal((await c.get('/api/user/hub')).body.enabled, false);
   assert.equal((await c.put('/api/user/hub', { name: 'X' })).status, 422);
 });
+
+test('a PDF menu is read by the AI into the editor format; non-PDFs and empty results are refused', async () => {
+  const ai = require('../src/services/ai'); const real = ai.menuFromPdf;
+  const send = (bytes, name = 'menu.pdf') => { const fd = new FormData(); fd.append('pdf', new Blob([bytes], { type: 'application/pdf' }), name); return o.post('/api/user/hub/menu/import', fd); };
+  try {
+    ai.menuFromPdf = async () => ({ categories: [{ name: 'Burgers', items: [{ name: 'Zinger', price: 'Rs. 550', desc: 'Crispy', tags: ['Halal', 'Bogus'] }, { name: '', price: '', desc: '', tags: [] }] }, { name: 'Empty', items: [] }] });
+    const ok = await send('%PDF-1.4 fake'); assert.equal(ok.status, 200, ok.text.slice(0, 200));
+    assert.deepEqual(ok.body.menu, [{ name: 'Burgers', items: [{ name: 'Zinger', price: 'Rs. 550', desc: 'Crispy', tags: ['Halal'] }] }]);
+    assert.equal((await send('hello, not a pdf')).status, 422);
+    ai.menuFromPdf = async () => ({ categories: [] });
+    assert.equal((await send('%PDF-1.4 fake')).status, 422);
+    assert.equal((await o.post('/api/user/hub/menu/import', new FormData())).status, 422);
+  } finally { ai.menuFromPdf = real; }
+  assert.equal((await op.get('/api/user/hub')).status, 200);
+});

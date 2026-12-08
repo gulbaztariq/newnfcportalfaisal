@@ -9,6 +9,26 @@ import { PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Inpu
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 const SOCIALS = [['instagram', 'Instagram', 'instagram.com/yourshop'], ['facebook', 'Facebook', 'facebook.com/yourshop'], ['tiktok', 'TikTok', 'tiktok.com/@yourshop'], ['youtube', 'YouTube', 'youtube.com/@yourshop'], ['whatsapp', 'WhatsApp', 'wa.me/923001234567'], ['x', 'X', 'x.com/yourshop'], ['linkedin', 'LinkedIn', 'linkedin.com/company/yourshop'], ['website', 'Website', 'yourshop.com']];
 
+function PdfImport({ has, onMenu }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    if (has && !(await confirm({ title: 'Replace your menu?', description: 'The menu in this PDF will replace what is below. You can check it before saving.', confirmText: 'Replace' }))) return;
+    const fd = new FormData(); fd.append('pdf', file); setBusy(true);
+    try { const data = await run(api.post('/user/hub/menu/import', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 })); if (data?.menu) onMenu(data.menu); } catch { /* shown by run */ } finally { setBusy(false); }
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/40 p-4">
+      <div className="min-w-0 flex-1 text-sm"><b>Have a PDF menu?</b> Upload it and we fill in the categories, items, prices and diet tags for you.</div>
+      <label className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+        <Download className="size-4 rotate-180" />{busy ? 'Reading your menu…' : 'Upload PDF'}
+        <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={pick} />
+      </label>
+    </div>
+  );
+}
+
 function MenuEditor({ value, onChange, tags }) {
   const cats = value || [];
   const setCat = (ci, patch) => onChange(cats.map((c, i) => (i === ci ? { ...c, ...patch } : c)));
@@ -116,7 +136,7 @@ function Editor({ d, onSaved }) {
         )}
         <Card>
           <CardHeader icon={UtensilsCrossed} title="Menu" description="Categories and items with price and diet tags (Vegetarian, Vegan, Halal, Gluten, Dairy)" />
-          <CardBody><MenuEditor value={v.menu} onChange={(m) => form.set('menu', m)} tags={d.tags} /></CardBody>
+          <CardBody><PdfImport has={(v.menu || []).length > 0} onMenu={(m) => form.set('menu', m)} /><MenuEditor value={v.menu} onChange={(m) => form.set('menu', m)} tags={d.tags} /></CardBody>
         </Card>
         {d.can_social ? (
           <Card>
