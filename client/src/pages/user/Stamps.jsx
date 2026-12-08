@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
+import { Eye, Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
 import api from '@/lib/api';
 import StampTheme, { themeOf } from './StampTheme';
 import { fmtDateTime } from '@/lib/format';
@@ -72,13 +72,14 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
                 {Object.entries(DESIGNS).map(([key, d]) => {
                   const Icon = d.icon; const on = v.design === key; const locked = Array.isArray(meta.designs) && !meta.designs.includes(key) && key !== program?.design;
                   return (
-                    <button key={key} type="button" aria-pressed={on} disabled={locked} title={locked ? 'Not in your plan' : undefined} onClick={() => { form.set('design', key); form.set('color', d.color); }}
+                    <div key={key} className="relative"><button type="button" aria-pressed={on} disabled={locked} title={locked ? 'Not in your plan' : undefined} onClick={() => { form.set('design', key); form.set('color', d.color); }}
                       className={`rounded-2xl border-2 p-2 text-center transition ${locked ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'} ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
                       <span className="mx-auto mb-1.5 grid h-9 place-items-center rounded-lg" style={{ '--p': d.color, ...heroStyle(d.hero) }}>
                         <span className="grid size-5 place-items-center bg-white/90 text-[0]" style={{ borderRadius: d.shape }}><Icon className="size-3" style={{ color: d.color }} /></span>
                       </span>
                       <span className="text-xs font-medium">{d.name}</span>
                     </button>
+                      <a href={`/stamps/preview/${key}`} target="_blank" rel="noreferrer" aria-label={`Preview the ${d.name} design`} title="Preview" className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-card/90 text-muted-foreground shadow-sm transition hover:text-primary"><Eye className="size-3.5" /></a></div>
                   );
                 })}
               </div>
