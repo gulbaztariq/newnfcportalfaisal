@@ -34,6 +34,14 @@ const page = (fn) => wrap(async (req, res) => {
   res.send(await fn({ req, res, program, app, nonce: res.locals.nonce }));
 });
 
+/* a sample card in each ready-made design, for the plan form and for owners choosing one (nothing is stored, nobody can stamp it) */
+r.get('/stamps/preview/:design', wrap(async (req, res) => {
+  const d = stamps.DESIGNS[req.params.design];
+  if (!d) return res.status(404).send(view.unavailable({ app: await settings.all() }));
+  headers(res);
+  const program = stamps.programView({ design: req.params.design, name: 'Sample Restaurant', slug: `preview-${req.params.design}`, reward: 'Free dessert', stamps_required: 8, color: d.color, message: 'Collect stamps, get rewarded.', terms: 'This is a preview of the card design.', hours: '12 pm - 11 pm', address: 'Main Boulevard, Karachi', offers: 'Free drink on your 3rd visit' });
+  res.send(view.card({ program, card: { name: 'Ayesha', phone: '+92 300 1234567', stamps: 5, rewards_ready: false, required: 8, rewards_redeemed: 1, total_stamps: 13, birthday: null, consent: false }, token: 'preview', app: await settings.all(), nonce: res.locals.nonce }));
+}));
 r.get('/stamps/:slug', page(({ program, app, nonce }) => view.join({ program: stamps.programView(program), app, nonce })));
 
 r.get('/stamps/:slug/c/:token', wrap(async (req, res) => {
