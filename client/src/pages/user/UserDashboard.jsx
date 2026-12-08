@@ -10,12 +10,18 @@ import { AnalyticsDashboard } from './Analytics';
 import WelcomeGuide from '@/components/WelcomeGuide';
 
 import { LinkCards } from './MyLinks';
+import { Analytics as StampAnalytics } from './Stamps';
 
 export default function UserDashboard() {
   useEffect(() => { document.title = 'Dashboard'; }, []);
   const [canCreate, setCanCreate] = useState(true);
   const [loyaltyOnly, setLoyaltyOnly] = useState(null); // null until known
-  useEffect(() => { api.get('/user/features').then(({ data }) => { setCanCreate(data.allowance ? data.allowance.can_create : true); setLoyaltyOnly(!!data.loyalty_only); }).catch(() => setLoyaltyOnly(false)); }, []);
+  const [stampAnalytics, setStampAnalytics] = useState(false);
+  const [camps, setCamps] = useState([]); const [camp, setCamp] = useState(null);
+  const pickCamp = (id) => { if (id) api.defaults.headers.common['X-Campaign'] = String(id); else delete api.defaults.headers.common['X-Campaign']; setCamp(id); };
+  useEffect(() => () => { delete api.defaults.headers.common['X-Campaign']; }, []);
+  useEffect(() => { if (!loyaltyOnly || !stampAnalytics) return; api.get('/user/stamps').then(({ data }) => { setCamps(data.campaigns || []); setCamp(data.program?.id ?? null); }).catch(() => {}); }, [loyaltyOnly, stampAnalytics]);
+  useEffect(() => { api.get('/user/features').then(({ data }) => { setCanCreate(data.allowance ? data.allowance.can_create : true); setLoyaltyOnly(!!data.loyalty_only); setStampAnalytics(!!data.data?.analytics); }).catch(() => setLoyaltyOnly(false)); }, []);
   const { user } = useAuth();
   const navigate = useNavigate();
   const [d, setD] = useState(null);
@@ -50,6 +56,15 @@ export default function UserDashboard() {
             <ButtonLink as={Link} to="/user/stamps" variant="soft" className="mt-5 w-full">Go to stamp cards <ArrowUpRight /></ButtonLink>
           </Card>
         </Reveal>
+        {stampAnalytics && camp && (
+          <div className="mt-8">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-xl font-bold">Analytics</h2>
+              {camps.length > 1 && camps.map((c) => <button key={c.id} type="button" aria-pressed={c.id === camp} onClick={() => pickCamp(c.id)} className={`inline-flex h-8 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium transition ${c.id === camp ? 'border-primary bg-primary-soft text-primary' : 'border-border hover:bg-muted'}`}>{c.name}</button>)}
+            </div>
+            <StampAnalytics key={camp} />
+          </div>
+        )}
       </>
     );
   }

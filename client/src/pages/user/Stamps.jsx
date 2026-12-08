@@ -386,7 +386,7 @@ function Customers({ program, onChanged }) {
 }
 
 /* ------------------------------------------------------------ analytics */
-function Analytics() {
+export function Analytics() {
   const [days, setDays] = useState(30);
   const [a, setA] = useState(null);
   const [fb, setFb] = useState(null);
