@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, Gem, Crown, Star, Trophy, Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
+import { Building2, Eye, Gem, Crown, Star, Trophy, Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
 import api from '@/lib/api';
 import StampTheme, { themeOf } from './StampTheme';
 import { fmtDateTime } from '@/lib/format';
@@ -43,7 +43,7 @@ const eventText = (e) => ({
 }[e.type] || `stamps set (${e.qty > 0 ? '+' : ''}${e.qty})`);
 
 /* ------------------------------------------------------------ settings / setup form */
-function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) {
+function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, seed = null }) {
   const editing = !!program;
   const [imgs, setImgs] = useState({ stamp: program?.stamp_image || '', reward: program?.reward_image || '' });
   const [busy, setBusy] = useState('');
@@ -56,7 +56,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {} }) 
   const here = () => navigator.geolocation?.getCurrentPosition((pos) => { form.set('latitude', Number(pos.coords.latitude.toFixed(6))); form.set('longitude', Number(pos.coords.longitude.toFixed(6))); }, () => toast.error('Location is blocked in your browser'), { timeout: 15000 });
   const form = useForm({
     name: program?.name || '', reward: program?.reward || '', stamps_required: program?.stamps_required ?? 8, max_per_visit: program?.max_per_visit ?? 1, cooldown_minutes: program?.cooldown_minutes ?? 30,
-    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || (Array.isArray(meta.designs) && !meta.designs.includes('classic') ? meta.designs[0] : 'classic'), color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
+    id_mode: program?.id_mode || 'phone', theme: themeOf(program?.theme), design: program?.design || (Array.isArray(meta.designs) && !meta.designs.includes('classic') ? meta.designs[0] : 'classic'), color: program?.color || '#e11d48', message: program?.message || '', terms: program?.terms || '', pin: '', product: program?.product || '', reward_note: program?.reward_note || '', expiry_note: program?.expiry_note || '', refund_note: program?.refund_note || '', branches: (program?.branches || seed?.branches || []).join('\n'), contact_phone: program?.contact_phone || '', whatsapp: program?.whatsapp || '', address: program?.address || '', hours: program?.hours || '', offers: program?.offers || '', latitude: program?.latitude ?? '', longitude: program?.longitude ?? '', nearby_on: !!program?.nearby_on, nearby_meters: program?.nearby_meters ?? 300, birthday_bonus: program?.birthday_bonus ?? 0, notify_reward: !!program?.notify_reward, winback_days: program?.winback_days ?? 0, winback_text: program?.winback_text || '', status: program?.status ?? true,
   });
   const [saving, setSaving] = useState(false);
   const v = form.values;
@@ -471,12 +471,96 @@ function StaffTab({ program, limit }) {
   );
 }
 
+function BranchesTab({ campaigns, limit, onNewCampaign, canAddCampaign }) {
+  const [rows, setRows] = useState(null);
+  const [all, setAll] = useState([]);
+  const [edit, setEdit] = useState(null);
+  const [staffFor, setStaffFor] = useState(null);
+  const apply = (data) => { setRows(data.data); setAll(data.campaigns || []); };
+  const load = () => api.get('/user/stamps/branches').then(({ data }) => { apply(data); }).catch((e) => toast.error(e.message));
+  useEffect(() => { load(); }, []);
+  const form = useForm({ name: '', city: '', address: '', phone: '', campaign_ids: [] });
+  const sform = useForm({ campaign_id: '', name: '', role: 'sales', pin: '' });
+  const openEdit = (b) => { form.setValues(b ? { name: b.name, city: b.city, address: b.address, phone: b.phone, campaign_ids: b.campaigns.map((c) => c.id) } : { name: '', city: '', address: '', phone: '', campaign_ids: all.length === 1 ? [all[0].id] : [] }); form.setErrors({}); setEdit(b || {}); };
+  const save = async () => {
+    if (!form.validate({ name: 'required|max:60' }, { name: 'Branch name' })) return;
+    try { const data = await run(edit.id ? api.put(`/user/stamps/branches/${edit.id}`, form.values) : api.post('/user/stamps/branches', form.values)); apply(data); setEdit(null); } catch (e) { form.setErrors(e.errors); }
+  };
+  const remove = async (b) => { if (await confirm({ title: `Remove the branch "${b.name}"?`, description: 'It is taken off its campaigns and its staff are left without a branch. Past stamps keep the branch name.' })) { const data = await run(api.delete(`/user/stamps/branches/${b.id}`)).catch(() => null); if (data) apply(data); } };
+  const openStaff = (b) => { sform.setValues({ campaign_id: b.campaigns[0]?.id || (all[0]?.id ?? ''), name: '', role: 'sales', pin: '' }); sform.setErrors({}); setStaffFor(b); };
+  const saveStaff = async () => {
+    if (!sform.validate({ name: 'required|max:80' }, { name: 'Name' })) return;
+    try { const data = await run(api.post(`/user/stamps/branches/${staffFor.id}/staff`, sform.values)); apply(data); setStaffFor(null); } catch (e) { sform.setErrors(e.errors); }
+  };
+  const toggleCamp = (id) => form.set('campaign_ids', form.values.campaign_ids.includes(id) ? form.values.campaign_ids.filter((x) => x !== id) : [...form.values.campaign_ids, id]);
+  return (
+    <>
+      <Card>
+        <CardHeader icon={Building2} title="Branches" description={`Your shop locations. Add a branch with its city, then add campaigns and staff straight from it.${limit ? ` Your plan allows ${limit}.` : ''}`} actions={<Button size="sm" onClick={() => openEdit(null)}><Plus />Add branch</Button>} />
+        <CardBody>
+          {!rows ? <Skeleton className="h-24 rounded-2xl" /> : !rows.length ? <EmptyState icon={MapPin} title="No branches yet" description="Add your first branch, for example Gulberg in Lahore. Staff can then be tied to it and every stamp records where it was given." /> : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {rows.map((b) => (
+                <div key={b.id} className="rounded-2xl border border-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 font-semibold"><MapPin className="size-4 shrink-0 text-primary" /><span className="truncate">{b.name}</span></p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{[b.city, b.address, b.phone].filter(Boolean).join(' · ') || 'No city or address yet'}</p>
+                    </div>
+                    <Actions><Action icon={Pencil} label="Edit" tone="info" onClick={() => openEdit(b)} /><Action icon={Trash2} label="Remove" tone="danger" onClick={() => remove(b)} /></Actions>
+                  </div>
+                  <div className="mt-3 grid gap-2 text-sm">
+                    <div><span className="text-xs text-muted-foreground">Campaigns</span><div className="mt-1 flex flex-wrap gap-1.5">{b.campaigns.length ? b.campaigns.map((c) => <Badge key={c.id}>{c.name}</Badge>) : <span className="text-xs text-muted-foreground">None yet</span>}</div></div>
+                    <div><span className="text-xs text-muted-foreground">Staff</span><div className="mt-1 flex flex-wrap gap-1.5">{b.staff.length ? b.staff.map((a) => <Badge key={a.id} tone={a.active ? undefined : 'warning'}>{a.name}{a.role === 'manager' ? ' (manager)' : ''}{all.length > 1 && a.campaign ? ` · ${a.campaign}` : ''}</Badge>) : <span className="text-xs text-muted-foreground">None yet</span>}</div></div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={!canAddCampaign} onClick={() => onNewCampaign(b.name)}><Plus />New campaign here</Button>
+                    <Button size="sm" variant="outline" disabled={!all.length} onClick={() => openStaff(b)}><Plus />Add staff</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} icon={MapPin} title={edit?.id ? 'Edit branch' : 'Add branch'}
+        footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
+        <div className="space-y-4">
+          <Field label="Branch name" required error={form.errors.name}><Input {...form.input('name')} maxLength={60} placeholder="Gulberg" /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="City" error={form.errors.city}><Input {...form.input('city')} maxLength={80} placeholder="Lahore" /></Field>
+            <Field label="Phone" error={form.errors.phone}><Input {...form.input('phone')} maxLength={30} /></Field>
+          </div>
+          <Field label="Address" error={form.errors.address}><Input {...form.input('address')} maxLength={255} /></Field>
+          {all.length > 0 && (
+            <Field label="Campaigns running here" hint="Tick every campaign this branch takes part in">
+              <div className="flex flex-wrap gap-2">{all.map((c) => { const on = form.values.campaign_ids.includes(c.id); return <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleCamp(c.id)} className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition ${on ? 'border-primary bg-primary-soft text-primary' : 'border-border hover:bg-muted'}`}>{on && <Check className="size-3.5" />}{c.name}</button>; })}</div>
+            </Field>
+          )}
+        </div>
+      </Dialog>
+      <Dialog open={!!staffFor} onOpenChange={(o) => !o && setStaffFor(null)} icon={UserCog} title={`Add staff to ${staffFor?.name || ''}`}
+        footer={<><Button variant="outline" onClick={() => setStaffFor(null)}>Cancel</Button><Button onClick={saveStaff}>Save</Button></>}>
+        <div className="space-y-4">
+          <Field label="Campaign" required error={sform.errors.campaign_id} hint="The stamp card this person gives stamps on"><Select value={sform.values.campaign_id} onChange={(x) => sform.set('campaign_id', x)} options={all.map((c) => ({ value: c.id, label: c.name }))} /></Field>
+          <Field label="Name" required error={sform.errors.name}><Input {...sform.input('name')} maxLength={80} /></Field>
+          <Field label="Role" error={sform.errors.role}><Segmented id="bst-role" value={sform.values.role} onChange={(x) => sform.set('role', x)} options={[{ value: 'sales', label: 'Salesperson' }, { value: 'manager', label: 'Branch manager' }]} /></Field>
+          <Field label="PIN" required error={sform.errors.pin} hint="4 to 8 digits, different from everyone else's">
+            <Input {...sform.input('pin')} type="password" inputMode="numeric" maxLength={8} autoComplete="new-password" onChange={(e) => sform.set('pin', e.target.value.replace(/\D/g, ''))} />
+          </Field>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 /* ------------------------------------------------------------ page */
 export default function UserStamps() {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState('overview');
   const [cid, setCid] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [seed, setSeed] = useState(null); // a new campaign started from a branch begins with that branch
   /* every stamp request names the campaign being looked at (the server reads X-Campaign); the header is dropped when leaving the page */
   const load = (id = cid) => {
     if (id) api.defaults.headers.common['X-Campaign'] = String(id); else delete api.defaults.headers.common['X-Campaign'];
@@ -514,16 +598,17 @@ export default function UserStamps() {
         : <span className="text-xs text-muted-foreground">Your plan allows {d.campaign_limit} campaign{d.campaign_limit === 1 ? '' : 's'}. <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Upgrade</Link> to run more.</span>}
     </div>
   );
-  if (creating) return <>{header}{switcher}<ProgramForm key="new" create program={null} meta={d} onCancel={() => setCreating(false)} onSaved={(data) => { setCreating(false); setD(null); load(data?.program?.id ?? null); }} /></>;
+  if (creating) return <>{header}{switcher}<ProgramForm key="new" create program={null} seed={seed} meta={d} onCancel={() => { setCreating(false); setSeed(null); }} onSaved={(data) => { setCreating(false); setSeed(null); setTab('branches'); setD(null); load(data?.program?.id ?? null); }} /></>;
   return (
     <>
       {header}
       {!d.enabled && <div className="mb-4 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">Your current plan no longer includes stamp cards, so customers see "not available". <Link to="/user/plans?kind=loyalty" className="font-semibold text-primary hover:underline">Choose a loyalty plan</Link> to turn it back on.</div>}
       {switcher}
-      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'analytics', label: 'Analytics', icon: BarChart3 }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
+      <div className="mb-5"><Segmented id="stamp-tab" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview', icon: LayoutDashboard }, { value: 'customers', label: 'Customers', icon: Users }, { value: 'analytics', label: 'Analytics', icon: BarChart3 }, { value: 'branches', label: 'Branches', icon: MapPin }, { value: 'staff', label: 'Staff', icon: UserCog }, { value: 'settings', label: 'Settings', icon: Settings2 }]} /></div>
       {tab === 'overview' && <Overview key={cid} d={d} goCustomers={() => setTab('customers')} onChanged={() => load()} />}
       {tab === 'customers' && <Customers key={cid} program={d.program} onChanged={() => load()} />}
       {tab === 'analytics' && <Analytics key={cid} />}
+      {tab === 'branches' && <BranchesTab key={cid} campaigns={camps} limit={d.branch_limit} canAddCampaign={canAdd} onNewCampaign={(name) => { setSeed({ branches: [name] }); setCreating(true); }} />}
       {tab === 'staff' && <StaffTab key={cid} program={d.program} limit={d.staff_limit} />}
       {tab === 'settings' && <>
         <ProgramForm key={cid} program={d.program} meta={d} onSaved={() => load()} />

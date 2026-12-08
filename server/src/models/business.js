@@ -421,6 +421,14 @@ module.exports = function defineBusiness(sequelize, json, M) {
     pin_hash: { type: T.STRING(100), allowNull: false },
     active: { type: T.BOOLEAN, defaultValue: true },
   });
+  /* a shop location of an owner: campaigns and staff are tied to it by its name (campaign.branches, staff.branch) */
+  const StampBranch = sequelize.define('stamp_branch', {
+    user_id: { type: T.INTEGER, allowNull: false },
+    name: { type: T.STRING(60), allowNull: false },
+    city: T.STRING(80),
+    address: T.STRING(255),
+    phone: T.STRING(30),
+  }, { indexes: [{ fields: ['user_id'] }] });
   /* Google Review pages: a rating page per account that sends every customer on to the owner's Google review form */
   const ReviewPage = sequelize.define('review_page', {
     user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one review page per account
@@ -457,9 +465,10 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampCustomer.hasMany(StampEvent, { as: 'events', foreignKey: 'customer_id', onDelete: 'CASCADE' });
   StampEvent.belongsTo(StampCustomer, { as: 'customer', foreignKey: 'customer_id' });
   StampProgram.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
+  StampBranch.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, StampFeedback, ReviewPage, ReviewRating, ReviewFeedback,
+    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, StampBranch, StampFeedback, ReviewPage, ReviewRating, ReviewFeedback,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,
