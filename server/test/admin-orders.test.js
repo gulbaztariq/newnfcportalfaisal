@@ -152,3 +152,19 @@ test('add more products to an existing order: totals, stock, invoice and plan li
   await n.update({ payment_status: 'paid' });
   assert.equal((await admin.post(`/api/admin/orders/${o.id}/add-items`, { items: [{ product_id: q.id, quantity: 1 }] })).status, 422, 'a paid order total no longer changes');
 });
+test('bulk delete: orders go with their invoices; their guest and registered customers go too unless they keep another order', async () => {
+  const p = await product();
+  const mk = async (over) => { const r = await admin.post('/api/admin/orders', base([{ product_id: p.id, quantity: 1 }], over)); assert.equal(r.status, 201, r.text.slice(0, 200)); return M.NfcOrder.findOne({ order: [['id', 'DESC']] }); };
+  const g1 = await mk({ name: 'Bulk Guest', phone: '03001119999' });
+  assert.ok(g1.guest_customer_id); assert.ok(await M.Invoice.findOne({ where: { nfc_order_id: g1.id } }));
+  const keep = await makeUser({}); const kept = await mk({ customer_type: 'existing', user_id: keep.id }); await mk({ customer_type: 'existing', user_id: keep.id });
+  const gone = await makeUser({}); const del = await mk({ customer_type: 'existing', user_id: gone.id });
+  const r = await admin.post('/api/admin/orders/bulk-delete', { ids: [g1.id, kept.id, del.id], delete_customers: true });
+  assert.equal(r.status, 200, r.text.slice(0, 300)); assert.equal(r.body.orders, 3);
+  assert.equal(await M.NfcOrder.count({ where: { id: [g1.id, kept.id, del.id] } }), 0);
+  assert.equal(await M.Invoice.count({ where: { nfc_order_id: [g1.id, del.id] } }), 0);
+  assert.equal(await M.GuestCustomer.count({ where: { id: g1.guest_customer_id } }), 0, 'the guest had no other order');
+  assert.equal(await M.User.count({ where: { id: gone.id } }), 0, 'registered customer with no other order is deleted');
+  assert.equal(await M.User.count({ where: { id: keep.id } }), 1, 'a customer with another order is kept');
+  assert.equal((await admin.post('/api/admin/orders/bulk-delete', { ids: [] })).status, 422);
+});

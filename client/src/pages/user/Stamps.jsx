@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
+import { Eye, Gem, Crown, Star, Trophy, Stamp, Gift, Coffee, Flame, Heart, Leaf, CakeSlice, UtensilsCrossed, Check, Users, QrCode, Copy, Download, Plus, Settings2, ExternalLink, Trash2, Smartphone, LockKeyhole, Sparkles, LayoutDashboard, Pencil, History as HistoryIcon, BarChart3, UserCog, Undo2, ImagePlus, MapPin } from 'lucide-react';
 import api from '@/lib/api';
 import StampTheme, { themeOf } from './StampTheme';
 import { fmtDateTime } from '@/lib/format';
@@ -20,12 +20,22 @@ export const DESIGNS = {
   grill: { name: 'Grill', color: '#ea580c', icon: Flame, gift: UtensilsCrossed, shape: '16%', hero: 'dark' },
   sweet: { name: 'Sweet', color: '#db2777', icon: Heart, gift: CakeSlice, shape: '50%', hero: 'soft' },
   fresh: { name: 'Fresh', color: '#16a34a', icon: Leaf, gift: Gift, shape: '30%', hero: 'gradient' },
+  onyx: { name: 'Onyx Gold', color: '#b8892b', icon: Gem, gift: Crown, shape: '50%', hero: 'onyx' },
+  ivory: { name: 'Ivory', color: '#8b6b3e', icon: Star, gift: Gift, shape: '50%', hero: 'ivory' },
+  royal: { name: 'Royal Navy', color: '#c9a227', icon: Crown, gift: Trophy, shape: '14px', hero: 'royal' },
+  rose: { name: 'Rosé', color: '#b76e79', icon: Heart, gift: Gift, shape: '50%', hero: 'rose' },
+  emerald: { name: 'Emerald Luxe', color: '#d4af37', icon: Sparkles, gift: Gem, shape: '30%', hero: 'emerald' },
 };
 const heroStyle = (kind) => ({
   solid: { background: 'var(--p)', color: '#fff' },
   dark: { background: '#1c1917', color: '#fff', borderBottom: '4px solid var(--p)' },
   soft: { background: 'color-mix(in srgb, var(--p) 13%, #fff)', color: 'var(--p)' },
   gradient: { background: 'linear-gradient(135deg, var(--p), color-mix(in srgb, var(--p) 50%, #022c22))', color: '#fff' },
+  onyx: { background: 'linear-gradient(160deg, #1a1814, #050505)', color: '#f3e3b3', borderBottom: '3px solid var(--p)' },
+  ivory: { background: '#faf6ee', color: '#3b2f1e', border: '1px solid color-mix(in srgb, var(--p) 40%, #fff)' },
+  royal: { background: 'linear-gradient(150deg, #16264f, #0a1230)', color: '#fff', borderBottom: '3px solid var(--p)' },
+  rose: { background: 'linear-gradient(135deg, #f6d9dd, #ecc0c8)', color: '#6b2f3a' },
+  emerald: { background: 'linear-gradient(150deg, #0f4a38, #052e22)', color: '#f3ecd0', borderBottom: '3px solid var(--p)' },
 }[kind]);
 const phoneShow = (p) => (p ? `+${p}` : '');
 const eventText = (e) => ({

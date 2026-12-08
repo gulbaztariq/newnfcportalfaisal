@@ -33,6 +33,10 @@ const paymentLabel = (o) => (o.is_cod ? 'Cash on delivery' : o.payment_type === 
 /* ================================================================ list */
 export function Orders() {
   const list = useList('/admin/orders');
+  const { user: me } = useAuth();
+  const canDelete = me?.role === 'super_admin';
+  const [selected, setSelected] = useState([]);
+  const [delDlg, setDelDlg] = useState(false);
   const [meta, setMeta] = useState({ counts: {}, labels: {}, steps: [] });
   const [syncing, setSyncing] = useState(false);
   const [sources, setSources] = useState([]);
@@ -64,6 +68,7 @@ export function Orders() {
         </>
       ) : (
         <>
+      {delDlg && <BulkDeleteOrdersDialog ids={selected} onClose={() => setDelDlg(false)} onDone={() => { setDelDlg(false); setSelected([]); list.reload(); }} />}
       <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {tabs.map(([k, l]) => (
           <button key={k || 'all'} type="button" onClick={() => list.set({ order_status: k })} className={cn('flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition', status === k ? 'border-primary bg-primary text-primary-foreground shadow-glow' : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground')}>
@@ -79,9 +84,10 @@ export function Orders() {
         <FilterSelect value={list.params.fulfilment} onChange={(v) => list.set({ fulfilment: v })} placeholder="Delivery / collection" options={[{ value: 'delivery', label: 'Courier delivery' }, { value: 'collection', label: 'Office collection' }]} />
         <FilterSelect value={list.params.is_cod} onChange={(v) => list.set({ is_cod: v })} placeholder="COD / prepaid" options={[{ value: '1', label: 'Cash on delivery' }, { value: '0', label: 'Prepaid / online' }]} />
         <FilterSelect value={list.params.payment_status} onChange={(v) => list.set({ payment_status: v })} placeholder="Payment" options={[{ value: 'pending', label: 'Pending' }, { value: 'paid', label: 'Paid' }, { value: 'rejected', label: 'Rejected' }]} />
+        {canDelete && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={() => setDelDlg(true)}><Trash2 />Delete {selected.length}</Button>}
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Order, name, phone, tracking..." />
       </>}>
-        <DataTable loading={list.loading} rows={list.rows} onRowClick={(o) => navigate(`/admin/orders/${o.id}`)} empty={<EmptyState icon={ShoppingBag} title="No orders yet" description="Orders from the website shop and the user portal appear here." />} columns={[
+        <DataTable loading={list.loading} rows={list.rows} selected={selected} onSelect={canDelete ? setSelected : undefined} onRowClick={(o) => navigate(`/admin/orders/${o.id}`)} empty={<EmptyState icon={ShoppingBag} title="No orders yet" description="Orders from the website shop and the user portal appear here." />} columns={[
           { key: 'no', label: 'Order', render: (o) => <div><p className="font-mono text-xs font-semibold text-primary">{o.order_number}</p><p className="text-xs text-muted-foreground">{fmtDateTime(o.created_at)}</p>{o.order_type && o.order_type !== 'nfc_profile' && <Badge tone={o.order_type === 'wholesale' ? 'success' : o.order_type === 'sample' ? 'warning' : 'info'} className="mt-1">{ORDER_TYPE_LABEL[o.order_type]}</Badge>}</div> },
           { key: 'cust', label: 'Customer', render: (o) => <div><p className="font-medium">{o.name}</p><p className="text-xs text-muted-foreground">{o.phone}{o.city ? ` · ${o.city}` : ''}</p>{o.organisation_id ? <Badge tone="primary" className="mt-0.5"><Building2 className="size-3" />{o.organisation?.organisation?.name || 'Organisation'}</Badge> : o.guest_customer_id ? <Badge tone="info" className="mt-0.5"><UserRound className="size-3" />Guest</Badge> : null}</div> },
           { key: 'items', label: 'Items', render: (o) => <div className="max-w-56"><p className="truncate">{(o.items?.length ? o.items : [{ name: o.nfc_card?.name, quantity: o.quantity }]).map((i) => `${i.quantity}x ${i.name}`).join(', ')}</p><p className="text-xs text-muted-foreground">{o.design_type !== 'standard' ? `${label(o.design_type)} design` : 'Standard design'}</p></div> },
@@ -99,6 +105,25 @@ export function Orders() {
 }
 
 /** a link for this order: the plan is chosen here, so every card link knows what the customer gets */
+/** delete the chosen orders with everything that belongs to them; the customers behind them can go too */
+function BulkDeleteOrdersDialog({ ids, onClose, onDone }) {
+  const [customers, setCustomers] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { const { data } = await api.post('/admin/orders/bulk-delete', { ids, delete_customers: customers }); toast.success(data.message); onDone(); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="sm" icon={Trash2} title={`Delete ${ids.length} order${ids.length === 1 ? '' : 's'}?`} description="This cannot be undone."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="danger" onClick={save} loading={busy}>Delete for good</Button></>}>
+      <div className="space-y-4 text-sm">
+        <p>The orders are removed with their items, invoices, links, tags and messages. Stock they used goes back to inventory.</p>
+        <SwitchRow title="Also delete the customers" description="The customer accounts (with their profiles) and guest records behind these orders. A customer who still has another order is kept. Staff and organisation owners are never deleted." checked={customers} onChange={setCustomers} />
+      </div>
+    </Dialog>
+  );
+}
+
 function AddLinkDialog({ order, onClose, onDone }) {
   const [kind, setKind] = useState('vcard');
   const [planId, setPlanId] = useState('');

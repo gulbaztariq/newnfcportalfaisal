@@ -700,6 +700,49 @@ r.post('/orders/:id/add-items', wrap(async (req, res) => {
   security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, added_items: q.lines.length, added_links: made.length, added_amount: added });
   res.json({ data: o, links: made, message: `Added to the order. New total: ${amount}` });
 }));
+/**
+ * Several orders at once, with everything that belongs to them: invoices, links, tags and message logs, the stock they used.
+ * With delete_customers the customer accounts (and guest records) behind them go too, but only when no other order is left
+ * for that customer; staff, organisation owners and the signed-in admin are never removed. Super admin only.
+ */
+r.post('/orders/bulk-delete', isSuperAdmin, wrap(async (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => n > 0))].slice(0, 500);
+  if (!ids.length) fail(422, 'Choose at least one order');
+  const withCustomers = toBool(req.body.delete_customers);
+  const rows = await M.NfcOrder.findAll({ where: { id: ids } });
+  const userIds = new Set(); const guestIds = new Set();
+  let removed = 0;
+  for (const o of rows) {
+    if (o.user_id) userIds.add(o.user_id);
+    if (o.guest_customer_id) guestIds.add(o.guest_customer_id);
+    if (o.stock_consumed) await inventory.restoreForOrder(o, req.user.id).catch((e) => console.error('[order delete] stock', e.message));
+    await M.Invoice.destroy({ where: { nfc_order_id: o.id } });
+    await M.ShortLink.destroy({ where: { nfc_order_id: o.id } });
+    await M.ContactTag.destroy({ where: { nfc_order_id: o.id } });
+    await M.MessageLog.destroy({ where: { nfc_order_id: o.id } });
+    await o.destroy();
+    security.audit(req, 'order.delete', 'nfc_order', o.id, { number: o.order_number, bulk: true });
+    removed += 1;
+  }
+  let users = 0; let guests = 0;
+  if (withCustomers) {
+    for (const uid of userIds) {
+      if (uid === req.user.id) continue;
+      const u = await M.User.findOne({ where: { id: uid, role: 'user' } });
+      if (!u || u.is_organisation) continue;
+      if (await M.NfcOrder.count({ where: { [Op.or]: [{ user_id: uid }, { created_by: uid }] } })) continue; // still has other orders
+      await M.Vcard.destroy({ where: { user_id: uid } });
+      await u.destroy();
+      security.audit(req, 'user.delete', 'user', uid, { email: u.email, with_orders: true });
+      users += 1;
+    }
+    for (const gid of guestIds) {
+      if (await M.NfcOrder.count({ where: { guest_customer_id: gid } })) continue;
+      guests += await M.GuestCustomer.destroy({ where: { id: gid } });
+    }
+  }
+  res.json({ message: `${removed} order${removed === 1 ? '' : 's'} deleted${withCustomers ? `, ${users} customer account${users === 1 ? '' : 's'} and ${guests} guest record${guests === 1 ? '' : 's'} removed` : ''}`, orders: removed, users, guests });
+}));
 r.delete('/orders/:id', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);
   if (!o) fail(404, 'Not found');

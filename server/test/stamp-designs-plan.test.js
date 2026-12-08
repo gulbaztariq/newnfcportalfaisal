@@ -22,18 +22,18 @@ test('the owner only gets the designs of the plan; a design outside it is refuse
   assert.equal((await o.post('/api/user/stamps/campaigns', body('Default design', undefined, '2222'))).status, 422, 'the classic default is not in this plan either');
 });
 
-test('admin: designs are saved on the plan; all five or none means no restriction; card plans never restrict', async () => {
+test('admin: designs are saved on the plan; all designs or none means no restriction; card plans never restrict', async () => {
   const cur = (await M.Currency.findOne()) || (await M.Currency.create({ currency_name: 'Rupee', currency_icon: 'Rs', currency_code: 'PKR' }));
   const base = { name: 'Designs plan', kind: 'loyalty', currency_id: cur.id, price: 500, frequency: 'monthly', max_customers: 10 };
   const a = await admin.post('/api/admin/plans', { ...base, stamp_designs: ['sweet', 'fresh', 'bogus'] }); assert.ok([200, 201].includes(a.status), a.text.slice(0, 200));
   const row = await M.Plan.findOne({ where: { name: 'Designs plan' } }); assert.deepEqual(row.stamp_designs, ['sweet', 'fresh']);
-  assert.equal((await admin.put(`/api/admin/plans/${row.id}`, { ...base, stamp_designs: ['classic', 'cafe', 'grill', 'sweet', 'fresh'] })).status, 200);
+  assert.equal((await admin.put(`/api/admin/plans/${row.id}`, { ...base, stamp_designs: Object.keys(require('../src/services/stamps').DESIGNS) })).status, 200);
   assert.equal((await M.Plan.findByPk(row.id)).stamp_designs, null);
   assert.equal((await admin.put(`/api/admin/plans/${row.id}`, { ...base })).status, 200, 'left out = kept');
 });
 
 test('every card design has a public sample card; an unknown design is not found', async () => {
   const anon = client(ctx.base);
-  for (const d of ['classic', 'cafe', 'grill', 'sweet', 'fresh']) { const r = await anon.get(`/stamps/preview/${d}`); assert.equal(r.status, 200, d); assert.ok(r.text.includes('Sample Restaurant')); }
+  for (const d of Object.keys(require('../src/services/stamps').DESIGNS)) { const r = await anon.get(`/stamps/preview/${d}`); assert.equal(r.status, 200, d); assert.ok(r.text.includes('Sample Restaurant')); }
   assert.equal((await anon.get('/stamps/preview/nope')).status, 404);
 });
