@@ -124,7 +124,7 @@ function GoogleSignIn({ text, referral, kind, onError }) {
       try {
         const { data } = await api.post('/auth/google', { credential, referral, ...(kind === 'loyalty' ? { signup_kind: 'loyalty' } : {}) });
         if (data.setup_required) return setChallenge({ setup: data.setup_token });
-        if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint });
+        if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint, minutes: data.code_minutes });
         setUser(data.user); navigate(afterLogin(data.user));
       } catch (ex) { onError?.(ex.message); }
     }, text).catch(() => {});
@@ -137,14 +137,14 @@ function GoogleSignIn({ text, referral, kind, onError }) {
       const access_token = await facebookLogin(settings);
       const { data } = await api.post('/auth/facebook', { access_token, referral, ...(kind === 'loyalty' ? { signup_kind: 'loyalty' } : {}) });
       if (data.setup_required) return setChallenge({ setup: data.setup_token });
-      if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint });
+      if (data.two_factor) return setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint, minutes: data.code_minutes });
       setUser(data.user); navigate(afterLogin(data.user));
     } catch (ex) { onError?.(ex.message); } finally { setFbBusy(false); }
     return undefined;
   };
   if (!googleEnabled(settings) && !fb) return null;
   if (challenge?.setup) return <SetupAuthenticator token={challenge.setup} onBack={() => setChallenge(null)} />;
-  if (challenge) return <TwoFactorStep challenge={challenge.id} method={challenge.method} hint={challenge.hint} onBack={() => setChallenge(null)} />;
+  if (challenge) return <TwoFactorStep challenge={challenge.id} method={challenge.method} hint={challenge.hint} minutes={challenge.minutes} onBack={() => setChallenge(null)} />;
   return (
     <div className="mt-6">
       <div className="relative mb-6 text-center text-xs text-muted-foreground"><span className="absolute inset-x-0 top-1/2 h-px bg-border" /><span className="relative bg-background px-3">or continue with</span></div>
@@ -200,7 +200,7 @@ function SetupAuthenticator({ token, onBack }) {
   );
 }
 
-function TwoFactorStep({ challenge: firstChallenge, method: firstMethod = 'totp', hint, onBack }) {
+function TwoFactorStep({ challenge: firstChallenge, method: firstMethod = 'totp', hint, minutes = 5, onBack }) {
   const { setUser } = useAuth();
   const [step, setStep] = useState({ challenge: firstChallenge, method: firstMethod }); // the e-mailed code can be followed by the authenticator code
   const [setupToken, setSetupToken] = useState(null);
@@ -228,7 +228,7 @@ function TwoFactorStep({ challenge: firstChallenge, method: firstMethod = 'totp'
     <motion.div key={method} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
       {passed && !email && <div className="mb-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 text-sm font-medium text-success"><CheckCircle2 className="size-5 shrink-0" />E-mail code accepted. One more step.</div>}
       {email ? (
-        <div className="mb-6 flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-sm text-primary"><Mail className="size-5 shrink-0" />{`We e-mailed a 6-digit sign-in code to ${hint || 'your address'}. It expires in 10 minutes.`}</div>
+        <div className="mb-6 flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-sm text-primary"><Mail className="size-5 shrink-0" />{`We e-mailed a 6-digit sign-in code to ${hint || 'your address'}. It expires in ${minutes} minute${minutes === 1 ? '' : 's'}.`}</div>
       ) : (
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">{recovery ? <KeyRound className="size-7" /> : <Smartphone className="size-7" />}</div>
@@ -280,7 +280,7 @@ export function Login() {
     try {
       const { data } = await api.post(emailMode ? '/auth/login-code' : '/auth/login', emailMode ? { email: f.email } : f);
       if (data.setup_required) { setSetup(data.setup_token); setBusy(false); return; }
-      if (data.two_factor) { setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint }); setBusy(false); return; }
+      if (data.two_factor) { setChallenge({ id: data.challenge, method: data.method, hint: data.email_hint, minutes: data.code_minutes }); setBusy(false); return; }
       setUser(data.user); navigate(afterLogin(data.user));
     } catch (ex) {
       if (emailMode && ex.response?.status === 503) { setPwFallback(true); setErr({ message: 'E-mail sign-in is not available right now. Please sign in with your password.', errors: {} }); setBusy(false); return; }
@@ -290,7 +290,7 @@ export function Login() {
   const resend = async () => { try { const { data } = await api.post('/auth/resend-verification', { email: f.email }); setErr({ message: '', errors: {} }); setUnverified(false); setOk(data.message); } catch (ex) { setErr({ message: ex.message, errors: ex.errors || {} }); } };
   const [ok, setOk] = useState('');
   if (setup) return <Shell title="Secure your account" subtitle="One-time setup for administrator accounts."><SetupAuthenticator token={setup} onBack={() => setSetup(null)} /></Shell>;
-  if (challenge) return <Shell title={emailMode && challenge.method === 'email' ? 'Check your e-mail' : 'Two-step verification'} subtitle={emailMode && challenge.method === 'email' ? 'Enter the code we just sent to sign in. No password needed.' : 'One more step to keep your account safe.'}><TwoFactorStep challenge={challenge.id} method={challenge.method} hint={challenge.hint} onBack={() => setChallenge(null)} /></Shell>;
+  if (challenge) return <Shell title={emailMode && challenge.method === 'email' ? 'Check your e-mail' : 'Two-step verification'} subtitle={emailMode && challenge.method === 'email' ? 'Enter the code we just sent to sign in. No password needed.' : 'One more step to keep your account safe.'}><TwoFactorStep challenge={challenge.id} method={challenge.method} hint={challenge.hint} minutes={challenge.minutes} onBack={() => setChallenge(null)} /></Shell>;
   return (
     <Shell title="Welcome back" subtitle={emailMode ? 'Enter your e-mail and we will send you a sign-in code.' : 'Sign in to manage your digital business cards.'}
       footer={<>{settings.register_enable !== '0' && <>Don&apos;t have an account? <Link to="/register" className="inline-flex min-h-8 items-center font-medium text-primary hover:underline">Create one free</Link></>}{emailMode && <span className="mt-2 block text-xs text-muted-foreground">No password to remember: we e-mail you a one-time code each time you sign in. Added by your team? Just use the e-mail they registered.</span>}</>}>

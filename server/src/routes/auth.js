@@ -98,7 +98,7 @@ async function completeLogin(req, res, user) {
     try { await security.sendLoginCode(user); } catch (e) { console.error('[login code]', e.message); fail(502, 'We could not e-mail your sign-in code. Please try again in a moment.'); }
     const challenge = jwt.sign({ sub: user.id, v: user.token_version || 0, p: '2fa', m: 'email' }, jwtSecret, { expiresIn: '10m' });
     const [n, d] = String(user.email).split('@');
-    return res.json({ two_factor: true, method: 'email', challenge, email_hint: `${n.slice(0, 2)}***@${d}` });
+    return res.json({ two_factor: true, method: 'email', challenge, email_hint: `${n.slice(0, 2)}***@${d}`, code_minutes: Math.max(1, Number((await settings.get('login_otp_minutes')) || 5)) });
   }
   return startSession(req, res, user);
 }
@@ -136,7 +136,7 @@ r.post('/login-code', authLimiter, wrap(async (req, res) => {
   } else security.strike(req.ip, 1);
   const challenge = jwt.sign({ sub: usable ? user.id : 0, v: usable ? user.token_version || 0 : 0, p: '2fa', m: 'email', via: 'code' }, jwtSecret, { expiresIn: '10m' });
   const [n, d] = email.split('@');
-  res.json({ two_factor: true, method: 'email', challenge, email_hint: `${n.slice(0, 2)}***@${d}` });
+  res.json({ two_factor: true, method: 'email', challenge, email_hint: `${n.slice(0, 2)}***@${d}`, code_minutes: Math.max(1, Number((await settings.get('login_otp_minutes')) || 5)) });
 }));
 
 /** Send a new e-mail sign-in code for a pending e-mail challenge */
