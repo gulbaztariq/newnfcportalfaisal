@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Stamp, MessageSquareText, Sparkles, Plus, ArrowUpRight, Nfc, Pencil, ChevronDown } from 'lucide-react';
+import { Store, Stamp, MessageSquareText, Sparkles, Plus, ArrowUpRight, Nfc, Pencil, ChevronDown } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime } from '@/lib/format';
@@ -43,7 +43,8 @@ export default function UserDashboard() {
             <p className="mt-2 max-w-md text-white/65">Run your stamp cards, see your customers and reward them. Everything for your loyalty programme is in Stamp cards.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <WelcomeGuide userId={user.id} />
-              <ButtonLink as={Link} to="/user/stamps" variant="white"><Stamp />Open stamp cards</ButtonLink>
+              <ButtonLink as={Link} to="/user/shop" variant="white"><Store />Your shop page</ButtonLink>
+              <ButtonLink as={Link} to="/user/stamps" className="border border-white/20 bg-white/10 text-white hover:bg-white/20"><Stamp />Stamp cards</ButtonLink>
               <ButtonLink as={Link} to="/user/plans" className="border border-white/20 bg-white/10 text-white hover:bg-white/20">Plans & billing</ButtonLink>
             </div>
           </div>

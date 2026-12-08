@@ -141,6 +141,7 @@ if (fs.existsSync(config.clientDist)) app.use(express.static(config.clientDist, 
 /* ---------------------------------------------------- landing and profiles */
 app.use(require('./routes/stamps'));
 app.use(require('./routes/reviews'));
+app.use(require('./routes/hub'));
 app.use(require('./routes/public').pages);
 
 /* ---------------------------------------------------------------- errors */

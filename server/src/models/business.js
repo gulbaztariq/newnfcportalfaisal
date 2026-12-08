@@ -430,6 +430,25 @@ module.exports = function defineBusiness(sequelize, json, M) {
     address: T.STRING(255),
     phone: T.STRING(30),
   }, { indexes: [{ fields: ['user_id'] }] });
+  /* the shop page of a loyalty owner: one link / QR with rating, stamp cards, menu, Wi-Fi and social links */
+  const LoyaltyProfile = sequelize.define('loyalty_profile', {
+    user_id: { type: T.INTEGER, allowNull: false, unique: true },
+    slug: { type: T.STRING(60), allowNull: false, unique: true }, // public: /hub/{slug}
+    name: { type: T.STRING(120), allowNull: false },
+    tagline: T.STRING(200),
+    logo: T.STRING(255),
+    color: { type: T.STRING(9), defaultValue: '#e11d48' },
+    show_rating: { type: T.BOOLEAN, defaultValue: true },
+    show_stamps: { type: T.BOOLEAN, defaultValue: true },
+    show_menu: { type: T.BOOLEAN, defaultValue: true },
+    show_wifi: { type: T.BOOLEAN, defaultValue: false },
+    wifi_ssid: T.STRING(64),
+    wifi_password: T.STRING(64),
+    menu: json('menu', []), // [{ name, items: [{ name, price, desc, tags: [] }] }]
+    social_links: json('social_links', {}),
+    status: { type: T.BOOLEAN, defaultValue: true },
+  });
+  LoyaltyProfile.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
   /* Google Review pages: a rating page per account that sends every customer on to the owner's Google review form */
   const ReviewPage = sequelize.define('review_page', {
     user_id: { type: T.INTEGER, allowNull: false, unique: true }, // one review page per account
@@ -470,7 +489,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
   StampBranch.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 
   return {
-    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, StampBranch, StampFeedback, ReviewPage, ReviewRating, ReviewFeedback,
+    StampProgram, StampCustomer, StampEvent, StampOtp, StampStaff, StampBranch, LoyaltyProfile, StampFeedback, ReviewPage, ReviewRating, ReviewFeedback,
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,

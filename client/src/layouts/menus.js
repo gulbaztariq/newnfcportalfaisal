@@ -102,6 +102,7 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
       { label: 'My links & cards', icon: Link2, to: '/user/links', perm: 'vcards' },
       { label: 'Profiles', icon: IdCard, to: '/user/profiles', perm: 'vcards' },
       { label: 'Dynamic links & QR', icon: QrCode, to: '/user/short-links', perm: 'shortlinks' },
+      { label: 'Shop page', icon: Store, to: '/user/shop', perm: 'vcards' },
       { label: 'Stamp cards', icon: Stamp, to: '/user/stamps', perm: 'vcards' },
       { label: 'Google reviews', icon: Star, to: '/user/reviews', perm: 'vcards' },
       { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
@@ -138,7 +139,7 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
 ], (perm) => !perm || !['manager', 'supervisor'].includes(user?.company_role) || can(user, `${perm}.view`)), features, loyaltyOnly);
 
 /** menu entries whose feature is not in the owner's plans are hidden (the server refuses them as well) */
-const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/stamps': 'stamp_cards', '/user/reviews': 'google_reviews', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
+const PLAN_FEATURE = { '/user/analytics': 'analytics', '/user/nfc-orders': 'nfc_cards', '/user/short-links': 'url_shortener', '/user/stamps': 'stamp_cards', '/user/shop': 'stamp_cards', '/user/reviews': 'google_reviews', '/user/virtual-background': 'virtual_background', '/user/stores': 'whatsapp_store', '/user/store-orders': 'whatsapp_store', '/user/product-orders': 'products', '/user/appointments': 'appointments', '/user/subscribers': 'newsletter', '/user/affiliation': 'affiliation' };
 /** a restaurant on a loyalty plan alone has stamp cards, reviews and billing: no profiles or card tools */
 const LOYALTY_HIDDEN = new Set(['/user/links', '/user/profiles', '/user/short-links', '/user/nfc-orders', '/user/signatures', '/user/virtual-background', '/user/analytics', '/user/enquiries', '/user/appointments', '/user/subscribers', '/user/webhooks', '/user/stores', '/user/product-orders', '/user/store-orders']);
 function hideByPlan(groups, features, loyaltyOnly) {
