@@ -31,3 +31,9 @@ test('admin: designs are saved on the plan; all five or none means no restrictio
   assert.equal((await M.Plan.findByPk(row.id)).stamp_designs, null);
   assert.equal((await admin.put(`/api/admin/plans/${row.id}`, { ...base })).status, 200, 'left out = kept');
 });
+
+test('every card design has a public sample card; an unknown design is not found', async () => {
+  const anon = client(ctx.base);
+  for (const d of ['classic', 'cafe', 'grill', 'sweet', 'fresh']) { const r = await anon.get(`/stamps/preview/${d}`); assert.equal(r.status, 200, d); assert.ok(r.text.includes('Sample Restaurant')); }
+  assert.equal((await anon.get('/stamps/preview/nope')).status, 404);
+});

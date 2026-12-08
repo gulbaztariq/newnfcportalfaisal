@@ -155,12 +155,15 @@ export function PlanForm() {
             {ALL_DESIGNS.map((k) => {
               const d = STAMP_DESIGNS[k]; const Icon = d.icon; const on = v.stamp_designs.includes(k);
               return (
-                <button key={k} type="button" aria-pressed={on} onClick={() => form.set('stamp_designs', on ? v.stamp_designs.filter((x) => x !== k) : [...v.stamp_designs, k])}
-                  className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 p-2.5 text-left transition', on ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40')}>
+                <div key={k} className="flex items-center gap-2">
+                <button type="button" aria-pressed={on} onClick={() => form.set('stamp_designs', on ? v.stamp_designs.filter((x) => x !== k) : [...v.stamp_designs, k])}
+                  className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border-2 p-2.5 text-left transition', on ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40')}>
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg" style={{ background: d.color }}><span className="grid size-6 place-items-center bg-white/90" style={{ borderRadius: d.shape }}><Icon className="size-3.5" style={{ color: d.color }} /></span></span>
                   <span className="flex-1 text-sm font-medium">{d.name}</span>
                   <span className={cn('grid size-5 place-items-center rounded-full', on ? 'bg-primary text-primary-foreground' : 'border border-border')}>{on && <Check className="size-3" />}</span>
                 </button>
+                <a href={`/stamps/preview/${k}`} target="_blank" rel="noreferrer" aria-label={`Preview the ${d.name} design`} title="Preview" className="grid size-10 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-primary hover:text-primary"><Eye className="size-4" /></a>
+                </div>
               );
             })}
           </CardBody>
