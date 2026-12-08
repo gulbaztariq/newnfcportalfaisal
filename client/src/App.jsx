@@ -81,6 +81,7 @@ const BZ = {
 };
 const UserStamps = lazy(() => import('@/pages/user/Stamps'));
 const UserReviews = lazy(() => import('@/pages/user/Reviews'));
+const UserShopPage = lazy(() => import('@/pages/user/ShopPage'));
 const UB = {
   Orders: lazyNamed(() => import('@/pages/user/UserBusiness'), 'UserOrders'),
   OrderDetail: lazyNamed(() => import('@/pages/user/UserBusiness'), 'UserOrderDetail'),
@@ -265,6 +266,7 @@ export default function App() {
                 <Route path="stamps" element={<UserStamps />} />
                 <Route path="stamp-cards" element={<Navigate to="/user/stamps" replace />} />
                 <Route path="reviews" element={<UserReviews />} />
+                <Route path="shop" element={<UserShopPage />} />
                 <Route path="invoices" element={<UB.Invoices />} />
                 <Route path="plans" element={<U.Plans />} />
                 <Route path="payment/:gateway/success" element={<U.PaymentSuccess />} />

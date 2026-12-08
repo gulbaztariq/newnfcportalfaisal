@@ -69,6 +69,7 @@ function paint(n){[].forEach.call($('stars').children,function(b){var on=+b.data
 post('/rate',{stars:n,tag:tag,website:$('hp').value}).then(function(x){if(!x.ok){stars=0;$('e1').textContent=(x.j&&x.j.message)||'Something went wrong. Please try again.';$('e1').hidden=false;return}
 rid=x.j.id;if(n>=4){done(n);go();setTimeout(function(){location.href=GOOGLE},350)}else if(priv)show('s2');else done(n)}).catch(function(){stars=0;$('e1').textContent='No connection. Please try again.';$('e1').hidden=false})})});
 $('stars').addEventListener('mouseleave',function(){paint(stars)});
+try{var qs=+new URLSearchParams(location.search).get('s');if(qs>=1&&qs<=5)$('stars').children[qs-1].click()}catch(e){}
 function done(n,sent){$('emo').textContent=n>=4?'🎉':'🙏';$('t3').textContent=sent?'Thank you, we got your message':'Thank you!';show('s3')}
 function go(){if(rid)try{navigator.sendBeacon?navigator.sendBeacon('/review/'+slug+'/go',new Blob([JSON.stringify({id:rid})],{type:'application/json'})):post('/go',{id:rid})}catch(e){}}
 $('g').addEventListener('click',go);$('skip').addEventListener('click',go);
