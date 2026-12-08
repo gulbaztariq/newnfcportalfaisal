@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, CheckCircle2, ShieldCheck, Nfc, QrCode, Share2, Phone, Sparkles, KeyRound, MailCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User, CheckCircle2, ShieldCheck, Nfc, QrCode, Share2, Phone, Sparkles, KeyRound, MailCheck, Smartphone } from 'lucide-react';
 import api from '@/lib/api';
 import { check } from '@/lib/validate';
 import { useAuth, homeFor } from '@/lib/auth';
@@ -211,21 +211,31 @@ function TwoFactorStep({ challenge: firstChallenge, method: firstMethod = 'totp'
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(0);
+  const [passed, setPassed] = useState(false); // the e-mailed code was accepted, now the authenticator step
   const email = method === 'email';
-  const resend = async () => { try { await api.post('/auth/two-factor/resend', { challenge }); setSent(Date.now()); setErr(''); } catch (ex) { setErr(ex.message); } };
+  const resend = async () => { try { await api.post('/auth/two-factor/resend', { challenge }); setSent(Date.now()); setErr(''); setCode(''); } catch (ex) { setErr(ex.message); } };
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try {
       const { data } = await api.post('/auth/two-factor', { challenge, code });
       if (data.setup_required) { setSetupToken(data.setup_token); setBusy(false); return; }
-      if (data.two_factor) { setStep({ challenge: data.challenge, method: data.method }); setCode(''); setRecovery(false); setBusy(false); return; }
+      if (data.two_factor) { setStep({ challenge: data.challenge, method: data.method }); setCode(''); setRecovery(false); setPassed(true); setBusy(false); return; }
       setUser(data.user); navigate(afterLogin(data.user));
     } catch (ex) { setErr(ex.errors?.code || ex.message); setBusy(false); }
   };
   if (setupToken) return <SetupAuthenticator token={setupToken} onBack={onBack} />;
   return (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-      <div className="mb-6 flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-sm text-primary">{email ? <Mail className="size-5 shrink-0" /> : <ShieldCheck className="size-5 shrink-0" />}{email ? `We e-mailed a 6-digit sign-in code to ${hint || 'your address'}. It expires in 10 minutes.` : recovery ? 'Enter one of your saved recovery codes.' : 'Enter the 6-digit code from your authenticator app.'}</div>
+    <motion.div key={method} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
+      {passed && !email && <div className="mb-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 text-sm font-medium text-success"><CheckCircle2 className="size-5 shrink-0" />E-mail code accepted. One more step.</div>}
+      {email ? (
+        <div className="mb-6 flex items-center gap-3 rounded-2xl bg-primary-soft p-4 text-sm text-primary"><Mail className="size-5 shrink-0" />{`We e-mailed a 6-digit sign-in code to ${hint || 'your address'}. It expires in 10 minutes.`}</div>
+      ) : (
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">{recovery ? <KeyRound className="size-7" /> : <Smartphone className="size-7" />}</div>
+          <h2 className="text-lg font-semibold">{recovery ? 'Use a recovery code' : 'Open your authenticator app'}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{recovery ? 'Enter one of your saved recovery codes.' : 'Type the 6-digit code it shows for this account. It changes every 30 seconds.'}</p>
+        </div>
+      )}
       <Alert>{err}</Alert>
       <form onSubmit={submit} noValidate className="space-y-5">
         <Field label={email ? 'Code from your e-mail' : recovery ? 'Recovery code' : 'Authentication code'} htmlFor="otp">
