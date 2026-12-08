@@ -8,6 +8,8 @@ import { money, label, formatDays } from '@/lib/format';
 import { PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Select, Switch, Badge, Segmented, Skeleton, EmptyState, Tip, useForm, run, confirm } from '@/components/ui';
 
 import { FEATURE_LABELS } from '@/lib/features';
+import { DESIGNS as STAMP_DESIGNS } from '../user/Stamps';
+const ALL_DESIGNS = Object.keys(STAMP_DESIGNS);
 
 export { FEATURE_LABELS };
 
@@ -77,10 +79,10 @@ export function PlanForm() {
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [qs] = useSearchParams();
-  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
+  const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', stamp_designs: ALL_DESIGNS, max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
   useEffect(() => {
     api.get('/admin/lookups').then(({ data }) => setLookups(data));
-    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, max_branches: data.data.max_branches ?? 0, max_staff: data.data.max_staff ?? 0, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) })).catch(() => setMissing(true));
+    if (id) api.get(`/admin/plans/${id}`).then(({ data }) => form.setValues({ ...data.data, kind: data.data.kind || 'cards', max_customers: data.data.max_customers || 0, max_campaigns: data.data.max_campaigns ?? 1, max_branches: data.data.max_branches ?? 0, max_staff: data.data.max_staff ?? 0, stamp_designs: data.data.stamp_designs?.length ? data.data.stamp_designs : ALL_DESIGNS, tax_name: data.data.tax_name || '', custom_duration_days: data.data.custom_duration_days || '', template_ids: data.data.templates.map((t) => t.id) })).catch(() => setMissing(true));
   }, [id]); // eslint-disable-line
   if (missing) return <><Link to="/admin/plans" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All plans</Link><Card><EmptyState icon={Package} title="Plan not found" description="This plan does not exist or was deleted." /></Card></>;
   if (!lookups) return <Skeleton className="h-[600px] rounded-3xl" />;
@@ -145,6 +147,24 @@ export function PlanForm() {
             </CardBody>
           </Card>}
         </div>
+        {loyalty && <Card className="h-fit xl:sticky xl:top-24">
+          <CardHeader title={`Card designs (${v.stamp_designs.length} selected)`} description="The stamp card designs an owner on this plan can choose from"
+            actions={<><Button size="xs" variant="outline" onClick={() => form.set('stamp_designs', ALL_DESIGNS)}>All</Button><Button size="xs" variant="ghost" onClick={() => form.set('stamp_designs', [])}>None</Button></>} />
+          <CardBody className="space-y-2">
+            {!v.stamp_designs.length && <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm">Choose at least one design. With none selected, all of them are allowed.</p>}
+            {ALL_DESIGNS.map((k) => {
+              const d = STAMP_DESIGNS[k]; const Icon = d.icon; const on = v.stamp_designs.includes(k);
+              return (
+                <button key={k} type="button" aria-pressed={on} onClick={() => form.set('stamp_designs', on ? v.stamp_designs.filter((x) => x !== k) : [...v.stamp_designs, k])}
+                  className={cn('flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 p-2.5 text-left transition', on ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40')}>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg" style={{ background: d.color }}><span className="grid size-6 place-items-center bg-white/90" style={{ borderRadius: d.shape }}><Icon className="size-3.5" style={{ color: d.color }} /></span></span>
+                  <span className="flex-1 text-sm font-medium">{d.name}</span>
+                  <span className={cn('grid size-5 place-items-center rounded-full', on ? 'bg-primary text-primary-foreground' : 'border border-border')}>{on && <Check className="size-3" />}</span>
+                </button>
+              );
+            })}
+          </CardBody>
+        </Card>}
         {!loyalty && <Card className="h-fit xl:sticky xl:top-24">
           <CardHeader title={`Templates (${v.template_ids.length} selected)`} description={Number(v.no_of_vcards) > 0 ? 'Templates available on this plan' : 'Not needed: this plan includes no profiles (for example a stamp-cards-only plan)'}
             actions={<><Button size="xs" variant="outline" onClick={() => form.set('template_ids', lookups.templates.map((t) => t.id))}>All</Button><Button size="xs" variant="ghost" onClick={() => form.set('template_ids', [])}>None</Button></>} />

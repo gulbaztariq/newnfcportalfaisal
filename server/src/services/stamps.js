@@ -162,6 +162,18 @@ async function brandingOn(userId) {
   if ((await featuresOf({ user: { id: userId } })).stamp_branding) return true;
   return !!(await require('./subscription').loyalty(userId));
 }
+/** the card designs this owner may pick: a loyalty plan can hold back some; a card plan with stamp cards, or no plan data, allows all */
+async function allowedDesigns(userId) {
+  const all = Object.keys(DESIGNS);
+  const subs = require('./subscription');
+  const sets = [];
+  const loy = await subs.loyalty(userId);
+  if (loy && loy.plan) sets.push(Array.isArray(loy.plan.stamp_designs) && loy.plan.stamp_designs.length ? loy.plan.stamp_designs : all);
+  const cards = await subs.current(userId);
+  if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) sets.push(all);
+  if (!sets.length) return all;
+  return all.filter((k) => sets.some((s) => s.includes(k)));
+}
 /** remove a campaign with everything that belongs to it */
 async function destroyCampaign(program) {
   const m = M(); const where = { program_id: program.id };
@@ -411,4 +423,4 @@ async function liveProgram(slug) {
   return program;
 }
 
-module.exports = { THEME_FONTS, THEME_CORNERS, THEME_STAMPS, SECTIONS, normTheme, themeOf, findExisting, customerLimit, customersOf, campaignLimit, branchLimit, staffLimit, brandingOn, BRANCH_CAP, STAFF_CAP, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };
+module.exports = { THEME_FONTS, THEME_CORNERS, THEME_STAMPS, SECTIONS, normTheme, themeOf, findExisting, customerLimit, customersOf, campaignLimit, branchLimit, staffLimit, brandingOn, allowedDesigns, BRANCH_CAP, STAFF_CAP, destroyCampaign, customerRoom, assertRoom, FULL_MESSAGE, DESIGNS, designOf, checkCooldown, cnicOrFail, cnicHash, emailOrFail, isCnicMode, findByCnic, joinCnic, sendOtp, checkOtp, joinWithCode, maskEmail, ident, slugify, uniqueSlug, validPin, hashPin, checkPin, staffToken, staffOk, staffLogin, pinTaken, branchesOf, reverseEvent, history, analytics, phoneOrFail, findByPhone, join, addStamps, redeem, adjust, available, cardView, programView, liveProgram, maskPhone, cleanPhone };

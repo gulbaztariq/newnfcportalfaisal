@@ -31,7 +31,7 @@ r.get('/stamps', wrap(async (req, res) => {
   const f = await featuresOf(req);
   const p = await programOf(req);
   const campaignLimit = await stamps.campaignLimit(req.user.id);
-  if (!p) return res.json({ enabled: !!f.stamp_cards, program: null, campaigns: [], campaign_limit: campaignLimit === Infinity ? null : campaignLimit });
+  if (!p) return res.json({ enabled: !!f.stamp_cards, program: null, campaigns: [], campaign_limit: campaignLimit === Infinity ? null : campaignLimit, branding: await stamps.brandingOn(req.user.id), designs: await stamps.allowedDesigns(req.user.id) });
   const campaigns = (await M.StampProgram.findAll({ where: { user_id: req.user.id }, order: [['id', 'ASC']] })).map((c) => ({ id: c.id, name: c.name, slug: c.slug, status: !!c.status }));
   const [customers, stampsTotal, redeemed, week, ready, recent] = await Promise.all([
     M.StampCustomer.count({ where: { program_id: p.id } }),
@@ -44,7 +44,7 @@ r.get('/stamps', wrap(async (req, res) => {
   res.json({
     enabled: !!f.stamp_cards, program: { ...shape(p), locked_mode: customers > 0 },
     qr: await QRCode.toDataURL(urls(p).public_url, { margin: 1, width: 360 }),
-    campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit, branding: await stamps.brandingOn(req.user.id),
+    campaigns, campaign_limit: campaignLimit === Infinity ? null : campaignLimit, branding: await stamps.brandingOn(req.user.id), designs: await stamps.allowedDesigns(req.user.id),
     branch_limit: await (async () => { const l = await stamps.branchLimit(req.user.id); return l === Infinity ? null : l; })(), staff_limit: await (async () => { const l = await stamps.staffLimit(req.user.id); return l === Infinity ? null : l; })(),
     room: await (async () => { const l = await stamps.customerLimit(req.user.id); const used = await stamps.customersOf(req.user.id); return { limit: l === Infinity ? null : l, used, full: used >= l }; })(),
     stats: { customers, stamps: Number(stampsTotal || 0), redeemed, new_this_week: week, rewards_waiting: ready.length },
@@ -72,6 +72,7 @@ async function saveProgram(req, res, { create = false } = {}) {
   const mode = b.id_mode === undefined || b.id_mode === '' ? (p?.id_mode || 'phone') : String(b.id_mode);
   const design = b.design === undefined || b.design === '' ? (p?.design || 'classic') : String(b.design);
   if (!stamps.DESIGNS[design]) errors.design = 'Choose one of the card designs';
+  else if ((!p || design !== (p.design || 'classic')) && !(await stamps.allowedDesigns(req.user.id)).includes(design)) errors.design = 'This card design is not in your plan. Choose one of the designs your plan includes, or upgrade your loyalty plan.';
   if (!['phone', 'cnic'].includes(mode)) errors.id_mode = 'Choose mobile number or CNIC';
   if (p && mode !== (p.id_mode || 'phone') && await M.StampCustomer.count({ where: { program_id: p.id } })) errors.id_mode = 'The way customers are identified cannot be changed once customers have joined. Remove them first.';
   const bonus = b.birthday_bonus === undefined || b.birthday_bonus === '' ? (p?.birthday_bonus || 0) : parseInt(b.birthday_bonus, 10);
