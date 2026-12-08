@@ -124,15 +124,19 @@ async function pinTaken(program, pin, exceptId) {
 const branchesOf = (program) => { try { const b = JSON.parse(program.branches || '[]'); return Array.isArray(b) ? b.filter((x) => typeof x === 'string' && x.trim()) : []; } catch { return []; } };
 
 /* ------------------------------------------------------------ customer limit (from the owner's plans) */
+/** every loyalty plan the owner holds: their own subscription's and the ones that came with activated links */
+async function heldLoyaltyPlans(userId) {
+  const loy = await require('./subscription').loyalty(userId);
+  return [...(loy && loy.plan ? [loy.plan] : []), ...(await linkLoyaltyPlans(userId))];
+}
 /** how many customers the owner's plans let register: Infinity when a plan has no limit; a running loyalty plan and a card plan that includes stamp cards both count, the roomier one wins */
 async function customerLimit(userId) {
   const subs = require('./subscription');
   const limits = [];
-  const loy = await subs.loyalty(userId);
-  if (loy && loy.plan) limits.push(Number(loy.plan.max_customers) || 0);
+  for (const pl of await heldLoyaltyPlans(userId)) limits.push(Number(pl.max_customers) || 0);
   const cards = await subs.current(userId);
   if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan.max_customers) || 0);
-  if (!limits.length) return Infinity; // the feature came some other way (link plan): no cap
+  if (!limits.length) return Infinity; // the feature came some other way: no cap
   return limits.some((l) => l === 0) ? Infinity : Math.max(...limits);
 }
 async function customerRoom(program) {
@@ -149,8 +153,7 @@ async function customersOf(userId) {
 async function planLimit(userId, field, fallback) {
   const subs = require('./subscription');
   const limits = [];
-  const loy = await subs.loyalty(userId);
-  if (loy && loy.plan) limits.push(Number(loy.plan[field]));
+  for (const pl of await heldLoyaltyPlans(userId)) limits.push(Number(pl[field]));
   const cards = await subs.current(userId);
   if (cards && cards.plan && cards.plan.features && cards.plan.features.stamp_cards && new Date(cards.ends_at) >= new Date()) limits.push(Number(cards.plan[field]));
   const known = limits.map((l) => (Number.isNaN(l) ? fallback : l));

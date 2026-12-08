@@ -58,3 +58,16 @@ test('a loyalty plan held through an activated link restricts designs too', asyn
   await M.ShortLink.create({ code: `ld${Date.now()}`, kind: 'vcard', user_id: u.id, plan_id: plan.id, claimed_at: new Date(), status: true });
   assert.deepEqual(await st.allowedDesigns(u.id), ['cafe', 'grill']);
 });
+
+test('customer, campaign, branch and staff limits come from a loyalty plan held through a link', async () => {
+  const st = require('../src/services/stamps');
+  const u = await makeUser({});
+  assert.equal(await st.customerLimit(u.id), Infinity, 'no plan at all: no cap');
+  await M.ShortLink.create({ code: `lm${Date.now()}`, kind: 'vcard', user_id: u.id, plan_id: plan.id, claimed_at: new Date(), status: true });
+  assert.equal(await st.customerLimit(u.id), 3);
+  assert.equal(await st.campaignLimit(u.id), 3);
+  const roomy = await M.Plan.create({ name: 'Loyalty Roomy', kind: 'loyalty', price: 20, frequency: 'yearly', no_of_vcards: 0, custom_duration_days: 365, max_customers: 0, max_campaigns: 5, features: { stamp_cards: true } });
+  await M.ShortLink.create({ code: `lr${Date.now()}`, kind: 'vcard', user_id: u.id, plan_id: roomy.id, claimed_at: new Date(), status: true });
+  assert.equal(await st.customerLimit(u.id), Infinity, 'the roomier plan wins, 0 = no limit');
+  assert.equal(await st.campaignLimit(u.id), 5);
+});
