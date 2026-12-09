@@ -32,8 +32,6 @@ function e164(region, phone) {
 const SOCIAL_BASE = { facebook: 1, instagram: 1, twitter: 1, linkedin: 1, youtube: 1, tiktok: 1, pinterest: 1, github: 1, telegram: 1, snapchat: 1, behance: 1, dribbble: 1 };
 /** the page accepts "instagram.com/x" without https://, so the saved contact does too */
 const safeUrl = (u) => { const t = String(u || '').trim(); const f = /^https?:\/\//i.test(t) ? t : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t) ? `https://${t}` : ''; return f ? uri(f) : ''; };
-/** last path segment of a profile link, e.g. https://www.instagram.com/shop/ -> shop, https://tiktok.com/@shop -> shop, company pages keep their slug */
-const handleOf = (u) => { try { const seg = new URL(u).pathname.split('/').filter(Boolean).pop() || ''; return decodeURIComponent(seg).replace(/^@/, '').replace(/[^\w.\-]/g, '').slice(0, 64); } catch { return ''; } };
 
 /** profile photo as base64 (the phone shows it in Contacts); only small local JPEG/PNG files, anything else is skipped */
 function photoLine(rel) {
@@ -69,11 +67,11 @@ function vcardFile(v, opts = {}) {
   if (opts.appUrl && v.url_alias) L.push(`URL;TYPE=PROFILE:${uri(opts.appUrl)}/${encodeURIComponent(v.url_alias)}`);
   for (const k of Object.keys(SOCIAL_BASE)) {
     const u = safeUrl(v.social_links?.[k]);
-    // x-user is the handle iOS shows in Contacts; without it the row is listed empty
-    if (u) L.push(`X-SOCIALPROFILE;TYPE=${k}${handleOf(u) ? `;x-user=${handleOf(u)}` : ''}:${u}`);
+    // x-user is the text iOS shows in Contacts (the full link); without it the row is listed empty
+    if (u) L.push(`X-SOCIALPROFILE;TYPE=${k};x-user="${u}":${u}`);
   }
   const wa = [String(v.social_links?.whatsapp || '').replace(/^.*wa\.me\//i, '').replace(/\D/g, '')].filter((d) => d.length >= 6);
-  if (wa) L.push(`X-SOCIALPROFILE;TYPE=whatsapp;x-user=${wa[0]}:https://wa.me/${wa[0]}`);
+  if (wa) L.push(`X-SOCIALPROFILE;TYPE=whatsapp;x-user="https://wa.me/${wa[0]}":https://wa.me/${wa[0]}`);
   if (v.dob) L.push(`BDAY:${uri(v.dob)}`);
   if (v.description) L.push(`NOTE:${esc(String(v.description).slice(0, 500))}`);
   const photo = photoLine(v.profile_image);
