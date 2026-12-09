@@ -65,13 +65,15 @@ function vcardFile(v, opts = {}) {
   const web = safeUrl(v.social_links?.website);
   if (web) L.push(`URL;TYPE=WORK:${web}`);
   if (opts.appUrl && v.url_alias) L.push(`URL;TYPE=PROFILE:${uri(opts.appUrl)}/${encodeURIComponent(v.url_alias)}`);
+  // each network is a labelled URL: every phone shows the full link (iOS lists X-SOCIALPROFILE rows empty)
+  let n = 0;
+  const social = (label, u) => { n += 1; L.push(`item${n}.URL:${u}`, `item${n}.X-ABLabel:${label}`); };
   for (const k of Object.keys(SOCIAL_BASE)) {
     const u = safeUrl(v.social_links?.[k]);
-    // x-user is the text iOS shows in Contacts (the full link); without it the row is listed empty
-    if (u) L.push(`X-SOCIALPROFILE;TYPE=${k};x-user="${u}":${u}`);
+    if (u) social(k === 'tiktok' ? 'TikTok' : k === 'linkedin' ? 'LinkedIn' : k === 'youtube' ? 'YouTube' : k[0].toUpperCase() + k.slice(1), u);
   }
   const wa = [String(v.social_links?.whatsapp || '').replace(/^.*wa\.me\//i, '').replace(/\D/g, '')].filter((d) => d.length >= 6);
-  if (wa) L.push(`X-SOCIALPROFILE;TYPE=whatsapp;x-user="https://wa.me/${wa[0]}":https://wa.me/${wa[0]}`);
+  if (wa.length) social('WhatsApp', `https://wa.me/${wa[0]}`);
   if (v.dob) L.push(`BDAY:${uri(v.dob)}`);
   if (v.description) L.push(`NOTE:${esc(String(v.description).slice(0, 500))}`);
   const photo = photoLine(v.profile_image);

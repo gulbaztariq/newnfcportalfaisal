@@ -106,7 +106,7 @@ test('5. the public card and the contact file show what the member entered', asy
   assert.ok(page.includes('My Local Wallet') && !page.includes('Empty Bank')); assert.ok(page.includes('wa.me/923001234567?text=Hi%20Sara%2C%20I%20saw%20your%20card'), 'WhatsApp opens with the prepared message');
   const vcf = (await visit(`/${card.url_alias}/contact.vcf`)).text;
   assert.match(vcf, /^BEGIN:VCARD\r\nVERSION:3\.0/); assert.match(vcf, /TEL;TYPE=CELL,VOICE,PREF:\+923001234567/); assert.match(vcf, /EMAIL;TYPE=INTERNET,PREF:sara@acme\.test/);
-  assert.match(vcf, /ORG:Acme Traders/); assert.match(vcf, /TITLE:Head of Sales/); assert.match(vcf, /X-SOCIALPROFILE;TYPE=linkedin:https:\/\/linkedin\.com\/in\/sara/); assert.ok(/URL;TYPE=PROFILE:/.test(vcf));
+  assert.match(vcf, /ORG:Acme Traders/); assert.match(vcf, /TITLE:Head of Sales/); assert.match(vcf, /item\d+\.URL:https:\/\/linkedin\.com\/in\/sara/); assert.ok(/URL;TYPE=PROFILE:/.test(vcf));
 });
 
 /* ---------------------------------------------- 6 webhook + google */
