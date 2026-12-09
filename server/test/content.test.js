@@ -127,7 +127,7 @@ test('vcard file: escaping, international phone, folding, photo and profile link
   assert.ok(lines.includes('N:Khan\\, Jr;Ali;;;') && lines.includes('ORG:A\\;B'));
   assert.ok(lines.some((l) => l === 'TEL;TYPE=CELL,VOICE,PREF:+923001234567'), 'trunk 0 removed');
   assert.ok(lines.some((l) => l === 'TEL;TYPE=WORK,VOICE:+971501112222'));
-  assert.ok(lines.some((l) => l === 'URL;TYPE=PROFILE:https://app.test/ali') && lines.some((l) => /^item\d+\.URL:.*instagram/.test(l)));
+  assert.ok(lines.some((l) => l === 'URL;TYPE=PROFILE:https://app.test/ali') && lines.some((l) => l.startsWith('X-SOCIALPROFILE;TYPE=instagram:')));
   assert.ok(!out.includes('javascript:') && lines.some((l) => l.includes('wa.me/923001234567')));
   assert.ok(lines.every((l) => Buffer.byteLength(l) <= 75), 'folded to 75 octets');
   assert.match(out.replace(/\r\n /g, ''), /NOTE:Line1\\nLine2\\, with\\; chars x{100}/);
