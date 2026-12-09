@@ -134,7 +134,7 @@ module.exports = String.raw`
 .l-local .sec h3{color:var(--tx);text-transform:none;letter-spacing:-.01em;font-size:17px}
 .l-local .box.hours{border-color:color-mix(in srgb,var(--p) 30%,transparent);background:color-mix(in srgb,var(--p) 5%,var(--card))}
 .l-local .row>i:not(.go){border-radius:50%}
-.l-local .foot{padding-bottom:84px}
+.l-local .foot{padding-bottom:12px}
 
 /* ================================================================== shopfront: storefront banner, products first-class */
 .l-shopfront{--r:16px}
@@ -155,7 +155,7 @@ module.exports = String.raw`
 .l-shopfront .prod .img{aspect-ratio:4/5}
 .l-shopfront .prod .price{display:inline-block;align-self:flex-start;padding:2px 10px;border-radius:999px;background:var(--p);color:var(--onp);font-size:13px}
 .l-shopfront .prod .row2 .pri{border-radius:999px}
-.l-shopfront .foot{padding-bottom:84px}
+.l-shopfront .foot{padding-bottom:12px}
 
 /* ================================================================== clinic: calm healthcare, soft tint, trust-first */
 .l-clinic{--r:20px;background:linear-gradient(color-mix(in srgb,var(--p) 9%,var(--bg)),var(--bg) 320px) no-repeat,var(--bg)}
@@ -173,7 +173,7 @@ module.exports = String.raw`
 .l-clinic .sec h3{color:var(--p);font-size:12px}
 .l-clinic .box,.l-clinic .links a,.l-clinic .social a,.l-clinic .pays a,.l-clinic .post,.l-clinic .prod{border-color:color-mix(in srgb,var(--p) 14%,var(--line));box-shadow:0 10px 24px -20px var(--p)}
 .l-clinic .box.hours .d.today{background:var(--chip);margin-inline:-12px;padding-inline:12px;border-radius:10px}
-.l-clinic .foot{padding-bottom:84px}
+.l-clinic .foot{padding-bottom:12px}
 
 /* ================================================================== estate: real estate, full-bleed hero, dark info band, gold accents */
 .l-estate{--r:14px}
@@ -198,7 +198,7 @@ module.exports = String.raw`
 .l-estate .sec h3{color:var(--p);letter-spacing:.2em;font-size:11.5px}
 .l-estate .sec h3 i{color:var(--s)}
 .l-estate .box,.l-estate .links a,.l-estate .social a,.l-estate .pays a,.l-estate .post,.l-estate .prod{border-radius:12px}
-.l-estate .foot{padding-bottom:84px}
+.l-estate .foot{padding-bottom:12px}
 
 /* ================================================================== bistro: hospitality, warm dark overlay, menu-style dotted leaders */
 .l-bistro{--r:10px}
@@ -224,7 +224,7 @@ module.exports = String.raw`
 .l-bistro .hours .d span:first-child{flex:1;display:flex;align-items:baseline}
 .l-bistro .hours .d span:first-child:after{content:"";flex:1;margin:0 8px;border-bottom:2px dotted color-mix(in srgb,var(--tx) 25%,transparent);transform:translateY(-3px)}
 .l-bistro .hours .d.today span:first-child:after{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;margin:0 8px;display:block}
-.l-bistro .foot{padding-bottom:84px}
+.l-bistro .foot{padding-bottom:12px}
 
 /* ================================================================== boardroom: executive, charcoal and gold, monogram rule */
 .l-boardroom{--r:8px;background:linear-gradient(180deg,color-mix(in srgb,var(--p) 14%,var(--bg)),var(--bg) 260px) no-repeat,var(--bg)}
@@ -251,6 +251,6 @@ module.exports = String.raw`
 .l-boardroom .sec h3 i{display:none}
 .l-boardroom .sec h3:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--s) 50%,transparent),transparent)}
 .l-boardroom .box,.l-boardroom .links a,.l-boardroom .social a,.l-boardroom .pays a,.l-boardroom .post,.l-boardroom .prod,.l-boardroom .embed{border-radius:6px;box-shadow:none;background:color-mix(in srgb,var(--tx) 4%,transparent);border-color:color-mix(in srgb,var(--s) 22%,var(--line))}
-.l-boardroom .foot{padding-bottom:84px}
+.l-boardroom .foot{padding-bottom:12px}
 .l-boardroom .row>i:not(.go),.l-boardroom .links a i{background:transparent;border:1px solid color-mix(in srgb,var(--s) 45%,transparent);color:var(--s);border-radius:6px}
 `;
