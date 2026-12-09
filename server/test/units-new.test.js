@@ -25,7 +25,7 @@ test('vcf file: long multi-byte lines fold without cutting a character; minimal 
 });
 test('vcf: unsafe website and social URLs are dropped, https ones kept', () => {
   const out = vcf.vcardFile({ name: 'N', social_links: { website: 'javascript:alert(1)', linkedin: 'data:text/html,x', instagram: 'https://instagram.com/n' } });
-  assert.ok(!/javascript|data:/.test(out)); assert.match(out, /X-SOCIALPROFILE;TYPE=instagram:https:\/\/instagram\.com\/n/);
+  assert.ok(!/javascript|data:/.test(out)); assert.match(out, /item\d+\.URL:https:\/\/instagram\.com\/n/);
 });
 test('signature: compact has no photo/QR table cells, banner has a button, all escape HTML in names', () => {
   const v = { name: '<i>X</i>', first_name: '<i>X</i>', url_alias: 'x', email: 'x@y.z', profile_image: '/uploads/a.jpg' };
