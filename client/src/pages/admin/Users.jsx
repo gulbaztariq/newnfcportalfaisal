@@ -49,6 +49,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
   useEffect(() => { if (isAdmin) loadRoles(); }, [isAdmin, tab]); // eslint-disable-line -- the counts follow staff added or removed on the other tab
   const navigate = useNavigate();
   const list = useList(endpoint, orgOnly ? { type: 'organisation' } : {});
+  const [promoting, setPromoting] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -117,7 +118,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
     },
     isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'super_admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'super_admin' ? 'Super admin' : u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
     isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' || u.role === 'super_admin' ? 'Everything' : `${(() => { const p = Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []; return Object.keys(meta?.modules || {}).filter((m) => p.includes(`${m}.view`) || p.includes(`${m}.manage`)).length; })()} modules`}</span> },
-    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan || u.loyalty_plan ? <span className="flex flex-wrap gap-1">{u.plan && <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (via card link)' : ''}</Badge>}{u.loyalty_plan && <Badge tone="info">{u.loyalty_plan.name}</Badge>}</span> : <span className="text-muted-foreground">-</span>) },
+    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.is_organisation ? <span className="text-muted-foreground">-</span> : u.plan || u.loyalty_plan ? <span className="flex flex-wrap gap-1">{u.plan && <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (via card link)' : ''}</Badge>}{u.loyalty_plan && <Badge tone="info">{u.loyalty_plan.name}</Badge>}</span> : <span className="text-muted-foreground">-</span>) },
     !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
     { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
@@ -142,9 +143,9 @@ export default function Users({ role = 'user', orgOnly = false }) {
 
   return (
     <>
-      <PageHeader title={isAdmin ? 'Staff & roles' : orgOnly ? 'Organisations' : 'Users'} description={orgOnly ? 'Companies with their own users. Add an organisation, set how many users it can have, then add its users. The organisation owner makes managers and supervisors and chooses what each can do.' : isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
+      <PageHeader title={isAdmin ? 'Staff & roles' : orgOnly ? 'Organisations' : 'Users'} description={orgOnly ? 'Companies with their own users. Make an existing user the organisation admin, then assign existing users to it. Users keep their own plans. The organisation admin adds more users, makes managers and supervisors and chooses what each can do.' : isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
         {!isAdmin && canManage && <ExportMenu what="users" base="/api/admin/export" />}
-        {!isAdmin && MODULES.organisation && canManage && <Button variant={orgOnly ? 'primary' : 'outline'} onClick={() => openForm(null, true)}><Building2 />Add organisation</Button>}
+        {!isAdmin && MODULES.organisation && canManage && <Button variant={orgOnly ? 'primary' : 'outline'} onClick={() => setPromoting(true)}><Building2 />Add organisation</Button>}
         {canManage && !orgOnly && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>}
       </PageHeader>
       {isAdmin && <div className="mb-5"><Segmented id="staff-tab" value={tab} onChange={setTab} options={[{ value: 'staff', label: 'Staff' }, { value: 'roles', label: `Roles${roles ? ` (${roles.length})` : ''}` }]} /></div>}
@@ -161,6 +162,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
       </TableCard>
       </div>
 
+      {promoting && <PromoteDialog onClose={() => setPromoting(false)} onSaved={() => list.reload()} />}
       <Dialog open={open} onOpenChange={setOpen} size="lg" icon={isAdmin ? ShieldCheck : isOrg ? Building2 : UsersIcon} title={`${editing ? 'Edit' : 'New'} ${isOrg ? 'organisation' : singular.toLowerCase()}`}
         description={editing ? undefined : isOrg ? 'The organisation owner signs in with the login below and manages their users. Login details are e-mailed automatically.' : 'Login details are e-mailed to the new account automatically.'}
         footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={saving}>{editing ? 'Save changes' : `Create ${isOrg ? 'organisation' : singular.toLowerCase()}`}</Button></>}>
@@ -175,7 +177,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
               <Field label="Business address" htmlFor="f-org_address" className="sm:col-span-2" error={form.errors.org_address}><Input {...form.input('org_address')} icon={MapPin} /></Field>
               <Field label="City" htmlFor="f-org_city"><Input {...form.input('org_city')} /></Field>
               <Field label="Country" htmlFor="f-org_country"><Input {...form.input('org_country')} /></Field>
-              <Field label="Number of users" htmlFor="f-seats" error={form.errors.seats} hint="How many users the organisation can add. Leave empty to use the plan's organisation-user limit."><Input {...form.input('seats')} type="number" min="0" icon={Armchair} /></Field>
+              <Field label="Number of users" htmlFor="f-seats" error={form.errors.seats} hint="How many users the organisation can add. How many users the organisation can have."><Input {...form.input('seats')} type="number" min="0" icon={Armchair} /></Field>
               <Field label="Company logo"><ImageUpload value={form.values.logo} onChange={(v) => form.set('logo', v)} hint="PNG, JPG or WEBP up to 2 MB" /></Field>
               <SectionTitle icon={UserCog} title="Organisation owner" hint="Full access to the organisation: users, roles, locks and announcements" />
             </>
@@ -325,19 +327,65 @@ function UserLinks({ user }) {
   );
 }
 
-/** add one user to an organisation: they get an invitation e-mail to choose their password */
-function AddOrgUser({ ownerId, onClose, onSaved }) {
-  const f = useForm({ first_name: '', last_name: '', email: '', contact: '', company_role: 'member' });
-  const [saving, setSaving] = useState(false);
-  const save = async () => { setSaving(true); try { await run(api.post(`/admin/users/${ownerId}/organisation/members`, f.values)); onSaved(); onClose(); } catch (ex) { f.setErrors(ex.errors); } finally { setSaving(false); } };
+/** pick existing individual users (search by name or e-mail) */
+function UserPicker({ value, onChange, exclude = [] }) {
+  const [q, setQ] = useState(''); const [rows, setRows] = useState([]);
+  useEffect(() => { const t = setTimeout(() => api.get('/admin/users', { params: { type: 'individual', search: q.replace(/['";`\\<>]/g, ' ').trim().slice(0, 100), per_page: 8 } }).then(({ data }) => setRows(data.data.filter((u) => !exclude.includes(u.id)))).catch(() => setRows([])), 250); return () => clearTimeout(t); }, [q]); // eslint-disable-line
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} icon={UserPlus} title="Add user to organisation" description="They get an e-mail to choose a password and share the organisation's plan."
-      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Add user</Button></>}>
+    <div className="space-y-2">
+      <SearchInput value={q} onChange={setQ} placeholder="Search users by name or e-mail..." />
+      <div className="max-h-64 divide-y divide-border overflow-auto rounded-2xl border border-border">
+        {!rows.length ? <p className="p-4 text-sm text-muted-foreground">No individual users found.</p> : rows.map((u) => {
+          const on = value.some((x) => x.id === u.id);
+          return (
+            <label key={u.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-muted/50">
+              <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((x) => x.id !== u.id) : [...value, u])} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{fullName(u)}</span><span className="block truncate text-xs text-muted-foreground">{u.email}</span></span>
+              {u.plan && <Badge tone="primary">{u.plan.name}</Badge>}
+            </label>
+          );
+        })}
+      </div>
+      {value.length > 0 && <p className="text-xs text-muted-foreground">{value.length} selected: {value.map((u) => fullName(u)).join(', ')}</p>}
+    </div>
+  );
+}
+
+/** make an existing user the admin of a new organisation: no new account, no e-mail, no plan */
+function PromoteDialog({ onClose, onSaved }) {
+  const f = useForm({ org_name: '', seats: '10' });
+  const [picked, setPicked] = useState([]); const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (picked.length !== 1) return toast.error('Choose the user who will be the organisation admin');
+    setSaving(true);
+    try { await run(api.post(`/admin/users/${picked[0].id}/organisation/promote`, f.values)); onSaved(); onClose(); } catch (ex) { f.setErrors(ex.errors); } finally { setSaving(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} icon={Building2} title="Add organisation" description="Pick an existing user to be the organisation admin. They sign in as usual and keep their own plan; the organisation itself has no plan."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Make organisation</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" htmlFor="f-first_name" required error={f.errors.first_name}><Input {...f.input('first_name')} /></Field>
-        <Field label="Last name" htmlFor="f-last_name" error={f.errors.last_name}><Input {...f.input('last_name')} /></Field>
-        <Field label="E-mail" htmlFor="f-email" required error={f.errors.email} className="sm:col-span-2"><Input {...f.input('email')} type="email" /></Field>
-        <Field label="Role" className="sm:col-span-2" hint="Managers and supervisors work on the company account; the organisation owner chooses what each can do."><Select value={f.values.company_role} onChange={(x) => f.set('company_role', x)} options={[{ value: 'member', label: 'Member (own card only)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Manager' }]} /></Field>
+        <Field label="Organisation name" htmlFor="f-org_name" required error={f.errors.org_name}><Input {...f.input('org_name')} /></Field>
+        <Field label="Number of users" htmlFor="f-seats" required error={f.errors.seats} hint="How many users it can have"><Input {...f.input('seats')} type="number" min="1" /></Field>
+        <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">Organisation admin</p><UserPicker value={picked} onChange={(v) => setPicked(v.slice(-1))} /></div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** put existing users into an organisation; they keep their own plans */
+function AssignUsers({ ownerId, seatsLeft, onClose, onSaved }) {
+  const [picked, setPicked] = useState([]); const [role, setRole] = useState('member'); const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!picked.length) return toast.error('Choose at least one user');
+    setSaving(true);
+    try { await run(api.post(`/admin/users/${ownerId}/organisation/assign`, { user_ids: picked.map((u) => u.id), company_role: role })); onSaved(); onClose(); } catch { /* shown */ } finally { setSaving(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} icon={UserPlus} title="Assign users" description={`Pick existing users to put in this organisation. They keep their own plan. ${seatsLeft} seat(s) left.`}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Assign {picked.length || ''}</Button></>}>
+      <div className="space-y-4">
+        <UserPicker value={picked} onChange={(v) => setPicked(v.slice(0, seatsLeft))} />
+        <Field label="Role" hint="The organisation admin chooses what managers and supervisors can do."><Select value={role} onChange={setRole} options={[{ value: 'member', label: 'Member (own cards only)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Manager' }]} /></Field>
       </div>
     </Dialog>
   );
@@ -380,17 +428,21 @@ function OrganisationCard({ u, onChanged }) {
         <CardHeader icon={UsersIcon} title={`Users (${o.members.length})`} actions={<div className="flex gap-2">
           <ButtonLink as={Link} to={`/admin/orders/new?organisation=${u.id}`} size="sm" variant="outline"><ShoppingBag />New order</ButtonLink>
           <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={o.members.length >= o.seats_limit}><Upload />Import CSV</Button>
-          <Button size="sm" onClick={() => setAdding(true)} disabled={o.members.length >= o.seats_limit}><UserPlus />Add user</Button>
+          <Button size="sm" onClick={() => setAdding(true)} disabled={o.members.length >= o.seats_limit}><UserPlus />Assign users</Button>
         </div>} />
         <DataTable rows={o.members} empty={<EmptyState icon={UsersIcon} title="No users yet" description="Import them from a CSV file, or the organisation adds them from its own portal." />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} to={`/admin/users/${m.id}`} /> },
           { key: 'r', label: 'Role', render: (m) => <Badge tone={m.company_role === 'manager' ? 'primary' : m.company_role === 'supervisor' ? 'info' : 'neutral'}>{label(m.company_role || 'member')}</Badge> },
           { key: 's', label: 'Status', render: (m) => <Badge tone={ORG_STATUS_TONE[m.org_status || 'active']} dot>{label(m.org_status || 'active')}</Badge> },
           { key: 'l', label: 'Last login', render: (m) => <span className="text-muted-foreground">{fmtDate(m.last_login_at)}</span> },
+          { key: 'a', label: '', render: (m) => <Actions>
+            <Action icon={UserCog} label="Impersonate" tone="warning" onClick={() => run(api.post(`/admin/users/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})} />
+            <Action icon={UserMinus} label="Remove from organisation" tone="danger" onClick={async () => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'They become an individual user again and keep their plan and cards.' })) { await run(api.delete(`/admin/users/${u.id}/organisation/members/${m.id}`)).catch(() => {}); onChanged(); setRev((r) => r + 1); } }} />
+          </Actions> },
         ]} />
       </Card>
       <OrganisationJourney ownerId={u.id} rev={rev} />
-      {adding && <AddOrgUser ownerId={u.id} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
+      {adding && <AssignUsers ownerId={u.id} seatsLeft={Math.max(0, o.seats_limit - o.members.length)} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
       {importing && <ImportUsers meta={{ is_owner: true }} seatsLeft={Math.max(0, o.seats_limit - o.members.length)} endpoint={`/admin/users/${u.id}/organisation/import`} onClose={() => setImporting(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
     </div>
   );

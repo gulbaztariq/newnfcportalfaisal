@@ -117,8 +117,7 @@ async function createMember(owner, input, { notify = true, company } = {}) {
     permissions: role !== 'member' && input.permissions !== undefined ? perms.clean(input.permissions, true) : null,
     password: await bcrypt.hash(password, 12), email_verified_at: new Date(), affiliate_code: crypto.randomBytes(5).toString('hex'),
   });
-  const sub = await subs.current(owner.id);
-  if (sub?.plan) await subs.activate(member.id, sub.plan, { paymentType: 'organisation' });
+  await subs.assignDefaultPlan(member.id); // an organisation has no plan: each user holds their own (staff change it from Users)
   if (role === 'member') {
     const v = await onboarding.defaultVcard(member);
     // company details on the member's starter card

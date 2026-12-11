@@ -320,17 +320,41 @@ module.exports = function usersRouter(role) {
       return owner;
     };
     r.get('/:id/timeline', wrap(async (req, res) => res.json({ data: await org.timeline(await ownerOf(req.params.id)) })));
-    r.post('/:id/organisation/members', wrap(async (req, res) => {
+    /* promote an existing user to an organisation owner: no new account, no e-mail, no password, no plan */
+    r.post('/:id/organisation/promote', wrap(async (req, res) => {
+      const user = await User.findOne({ where: { id: req.params.id, role: 'user' } });
+      if (!user) fail(404, 'User not found');
+      if (user.is_organisation) fail(422, 'This user is already an organisation');
+      if (user.organisation_id) fail(422, 'This user belongs to another organisation. Remove them from it first.');
+      validate(req.body, { org_name: 'required|max:150', seats: 'required|integer|min:1' });
+      await user.update({ is_organisation: true, company_role: 'owner' });
+      await Organisation.create({ owner_id: user.id, name: String(req.body.org_name).trim().slice(0, 150), seats: Number(req.body.seats) });
+      org.logEvent(user.id, req.user, 'organisation_created', `${user.fullName()} was made the organisation ${String(req.body.org_name).trim()}`);
+      audit(req, 'organisation.promote', 'user', user.id, {});
+      res.status(201).json({ message: `${user.fullName()} is now the admin of ${String(req.body.org_name).trim()}` });
+    }));
+    /* put existing users into the organisation; they keep their own plan */
+    r.post('/:id/organisation/assign', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
-      validate(req.body, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email', contact: 'phone' });
-      const limit = await org.seatLimit(owner);
-      if ((await org.seatsUsed(owner)) >= limit) fail(422, `This organisation allows ${limit} user(s). Raise "Number of users" on the organisation first.`);
-      const email = String(req.body.email).toLowerCase().trim();
-      if (await User.findOne({ where: { email } })) fail(422, 'Validation failed', { email: 'This e-mail is already registered' });
-      const { member, invite_url, invite_sent } = await org.createMember(owner, { ...pick(req.body, ['first_name', 'last_name', 'contact', 'region_code', 'job_title']), email, company_role: org.ROLES.includes(req.body.company_role) ? req.body.company_role : 'member' }, { notify: true });
-      org.logEvent(owner.id, req.user, 'member_added', `Added ${member.fullName()} as ${member.company_role}`, { member_id: member.id });
-      audit(req, 'organisation.member', 'user', owner.id, { member: member.id });
-      res.status(201).json({ data: member, invite_url, invite_sent, message: 'User added to the organisation' });
+      const ids = [...new Set((Array.isArray(req.body.user_ids) ? req.body.user_ids : []).map(Number).filter(Boolean))];
+      if (!ids.length) fail(422, 'Validation failed', { user_ids: 'Choose at least one user' });
+      const left = (await org.seatLimit(owner)) - (await org.seatsUsed(owner));
+      if (ids.length > left) fail(422, left > 0 ? `This organisation has ${left} seat(s) left. Raise "Number of users" first.` : 'This organisation has no seats left. Raise "Number of users" first.');
+      const users = await User.findAll({ where: { id: ids, role: 'user', is_organisation: false, organisation_id: null } });
+      if (users.length !== ids.length) fail(422, 'Validation failed', { user_ids: 'Only individual users can be assigned (not organisations, staff or members of another organisation)' });
+      const company_role = org.ROLES.includes(req.body.company_role) ? req.body.company_role : 'member';
+      await User.update({ organisation_id: owner.id, company_role, org_status: 'active', permissions: null }, { where: { id: ids } });
+      org.logEvent(owner.id, req.user, 'member_added', `Assigned ${users.map((u) => u.fullName()).join(', ')} as ${company_role}`, { member_ids: ids });
+      audit(req, 'organisation.assign', 'user', owner.id, { users: ids });
+      res.json({ message: `${users.length} user(s) assigned to the organisation` });
+    }));
+    r.delete('/:id/organisation/members/:mid', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const m = await User.findOne({ where: { id: req.params.mid, organisation_id: owner.id } });
+      if (!m) fail(404, 'User not found in this organisation');
+      await m.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null });
+      org.logEvent(owner.id, req.user, 'member_removed', `Removed ${m.fullName()} from the organisation`, { member_id: m.id });
+      res.json({ message: 'User removed from the organisation' });
     }));
     r.post('/:id/organisation/import', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
