@@ -163,6 +163,8 @@ async function start() {
   }
   await sequelize.authenticate();
   if (config.db.dialect === 'sqlite') await sequelize.query('PRAGMA foreign_keys = ON');
+  // the same safe upgrade as Settings > General > Upgrade database: missing columns and tables, new templates and the one-time data steps. A failure is logged and the app still starts.
+  try { const added = await require('./services/dbsync').safeSync(); if (added.length) console.log(`[db] upgraded: ${added.join(', ')}`); } catch (e) { console.error('[db] automatic upgrade failed:', e.original?.sqlMessage || e.message); }
   require('./services/jobs').start();
   require('./services/wagateway').start(); // WhatsApp QR numbers (idle unless switched on in Admin > WhatsApp leads)
   app.listen(config.port, '0.0.0.0', () => console.log(`Server running on ${config.appUrl} (port ${config.port})`));
