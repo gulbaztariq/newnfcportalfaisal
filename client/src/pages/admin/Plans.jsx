@@ -77,6 +77,7 @@ export function PlanForm() {
   const navigate = useNavigate();
   const [lookups, setLookups] = useState(null);
   const [missing, setMissing] = useState(false);
+  const [tplShow, setTplShow] = useState('all'); // 'all' | 'car': which templates the picker lists
   const [saving, setSaving] = useState(false);
   const [qs] = useSearchParams();
   const form = useForm({ kind: qs.get('kind') === 'loyalty' ? 'loyalty' : 'cards', stamp_designs: ALL_DESIGNS, max_customers: 100, max_campaigns: 1, max_branches: 0, max_staff: 0, name: '', currency_id: '', price: '', frequency: 'monthly', trial_days: 0, no_of_vcards: 1, storage_limit: 100, status: true, custom_select: false, features: qs.get('kind') === 'loyalty' ? { stamp_cards: true, google_reviews: true, stamp_branding: true, analytics: true, social_links: true } : {}, template_ids: [], tax_name: '', tax_rate: 0, no_of_visitors: 0, no_of_organization_users: 0, no_of_whatsapp_stores: 0, no_of_short_links: 0, custom_duration_days: '' });
@@ -184,11 +185,12 @@ export function PlanForm() {
         </Card>}
         {!loyalty && <Card className="h-fit xl:sticky xl:top-24">
           <CardHeader title={`Templates (${v.template_ids.length} selected)`} description={Number(v.no_of_vcards) > 0 ? 'Templates available on this plan' : 'Not needed: this plan includes no profiles (for example a stamp-cards-only plan)'}
-            actions={<><Button size="xs" variant="outline" onClick={() => form.set('template_ids', lookups.templates.map((t) => t.id))}>All</Button><Button size="xs" variant="ghost" onClick={() => form.set('template_ids', [])}>None</Button></>} />
+            actions={<><Button size="xs" variant="outline" onClick={() => form.set('template_ids', lookups.templates.map((t) => t.id))}>All</Button><Button size="xs" variant="outline" onClick={() => { setTplShow('car'); form.set('template_ids', lookups.templates.filter((t) => /Car sticker/i.test(t.profession || '')).map((t) => t.id)); }}>Car stickers only</Button><Button size="xs" variant="ghost" onClick={() => form.set('template_ids', [])}>None</Button></>} />
           <CardBody>
+            <div className="mb-3 flex gap-2">{[['all', 'All templates'], ['car', 'Car stickers']].map(([k, l]) => <Button key={k} size="xs" variant={tplShow === k ? 'default' : 'outline'} onClick={() => setTplShow(k)}>{l}</Button>)}</div>
             {form.errors.template_ids && <p className="mb-3 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{form.errors.template_ids}</p>}
             <div className="grid max-h-[640px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {lookups.templates.map((t) => {
+              {lookups.templates.filter((t) => tplShow === 'all' || /Car sticker/i.test(t.profession || '')).map((t) => {
                 const on = v.template_ids.includes(t.id);
                 return (
                   <div key={t.id} className={cn('group relative flex items-center rounded-xl border transition', on ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40')}>
