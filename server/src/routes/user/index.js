@@ -27,9 +27,26 @@ r.use(requireRole('user'), companyWorkspace);
 // an organisation account does not buy or change plans, earn affiliate money or delete itself: staff manage each user's plan from the admin panel
 r.use((req, _res, next) => (req.user.is_organisation && (/^\/(plans|subscribe|coupon|payment|transactions|affiliation|withdrawals)/.test(req.path) || (req.method === 'DELETE' && req.path === '/account'))
   ? next(new HttpError(403, 'Plans and billing are managed by the administrator for organisation accounts.')) : next()));
+// an organisation owner (or a manager allowed to manage profiles) edits a member's card: the request then runs as that member
+// (their plan, templates and storage), with req.actor = the person who is really signed in, so the member's locks do not apply
+r.use(async (req, _res, next) => {
+  try {
+    if (!req.user.is_organisation) return next();
+    const m = req.path.match(/^\/vcards\/(\d+)(\/|$)/);
+    const id = m ? m[1] : req.path === '/vcards/templates' ? req.query.vcard : null;
+    if (!id || !/^\d+$/.test(String(id))) return next();
+    const card = await M.Vcard.findByPk(id, { attributes: ['id', 'user_id'] });
+    if (!card || card.user_id === req.user.id) return next();
+    const member = await M.User.scope('withSecrets').findOne({ where: { id: card.user_id, organisation_id: req.user.id, role: 'user' } });
+    if (!member) return next();
+    if (req.method !== 'GET' && ['DELETE'].includes(req.method) && m && !m[2]) return next(new HttpError(403, 'Cards are deleted by their owner'));
+    req.actor = req.actor || req.user; req.user = member;
+    next();
+  } catch (e) { next(e); }
+});
 const org = require('../../services/organisation');
 // organisation members whose organisation locked card management
-const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
+const cardsUnlocked = (req, _res, next) => (!req.actor && org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
 const { trackStorage, removeOwned, requireFeature, featuresOf, allowedTemplateIds, isLoyaltyOnly } = require('./helpers');
 const cardfeatures = require('../../services/cardfeatures');
 const shortlinks = require('../../services/shortlinks');
@@ -299,7 +316,7 @@ function requireComplete(b) {
 r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
   const v = await ownVcard(req);
   const b = { ...req.body };
-  org.stripCardLocks(req.user, b, req.files); // fields locked by the member's organisation stay as they are
+  if (!req.actor) org.stripCardLocks(req.user, b, req.files); // fields locked by the member's organisation stay as they are
   for (const k of ['custom_links', 'bank_accounts']) if (typeof b[k] === 'string') { try { b[k] = JSON.parse(b[k]); } catch { /* validated later */ } }
   requireComplete(b);
   if (org.isLocked(req.user, 'theme') && req.files) delete req.files.bg_image;
@@ -451,7 +468,7 @@ r.post('/vcards/:id/copy-to', cardsUnlocked, wrap(async (req, res) => {
   const features = sub?.plan?.features || {};
   const body = {};
   for (const f of groups.flatMap((g) => COPY_GROUPS[g])) body[f] = src[f] === undefined ? null : JSON.parse(JSON.stringify(src[f] ?? null));
-  org.stripCardLocks(req.user, body); // fields locked by the organisation are never overwritten
+  if (!req.actor) org.stripCardLocks(req.user, body); // fields locked by the organisation are never overwritten
   if (!features.custom_links) delete body.custom_links;
   if (!features.payment_links) delete body.payment_links;
   if (body.template_id && !(sub?.plan?.templates || []).some((t) => t.id === body.template_id)) { delete body.template_id; delete body.theme; }

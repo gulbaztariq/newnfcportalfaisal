@@ -516,6 +516,7 @@ function CardsTab() {
         { key: 'l', label: 'Link', render: (v) => <a href={`/${v.url_alias}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/{v.url_alias}</a> },
         { key: 'v', label: 'Views', render: (v) => v.views },
         { key: 's', label: 'Status', render: (v) => <StatusBadge value={v.status && v.user?.org_status !== 'blocked' ? 'active' : 'inactive'} /> },
+        { key: 'e', label: '', className: 'text-right', render: (v) => <ButtonLink as={Link} to={`/user/profiles/${v.id}/edit`} size="sm" variant="outline"><Pencil />Edit</ButtonLink> },
       ]} />
     </TableCard>
   );

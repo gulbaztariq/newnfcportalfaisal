@@ -116,3 +116,22 @@ test('an organisation owner cannot buy or change plans; the member list shows ea
   const l = await c.get('/api/user/organisation/members'); assert.equal(l.status, 200);
   assert.equal(l.body.data.find((m) => m.id === a.id).plan.name, plan.name);
 });
+
+test('an organisation owner edits a member\'s card (member locks do not apply); other people\'s cards stay out of reach', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const stranger = await makeUser({});
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Edit Co', seats: 3 });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
+  await M.User.update({ locked_fields: ['job_title'] }, { where: { id: a.id } });
+  const tpl = await M.Template.create({ name: 'Edit tpl', slug: 'vcard1', status: true, defaults: {} });
+  const plan = await M.Plan.create({ name: `Ed ${++seq}`, price: 1, frequency: 'yearly', no_of_vcards: 5, custom_duration_days: 365, features: {} }); await plan.setTemplates([tpl]); await subs.activate(a.id, plan);
+  const mine = await M.Vcard.create({ user_id: a.id, name: 'Member card', url_alias: `mc${++seq}x`, status: true, job_title: 'Old', template_id: tpl.id });
+  const theirs = await M.Vcard.create({ user_id: stranger.id, name: 'Other', url_alias: `st${++seq}x`, status: true, template_id: tpl.id });
+  const c = client(ctx.base); assert.equal((await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' })).status, 200);
+  assert.equal((await c.get(`/api/user/vcards/${mine.id}`)).status, 200);
+  assert.equal((await c.get(`/api/user/vcards/${theirs.id}`)).status, 404);
+  const r = await c.put(`/api/user/vcards/${mine.id}`, { name: 'Member card', job_title: 'Director' });
+  assert.equal(r.status, 200, r.text);
+  assert.equal((await M.Vcard.findByPk(mine.id)).job_title, 'Director', 'locked field changed by the organisation');
+  assert.equal((await c.del(`/api/user/vcards/${mine.id}`)).status, 403, 'not deleted by the organisation');
+});
