@@ -45,8 +45,38 @@ async function safeSync(log = () => {}) {
   if (tpl) added.push(`${tpl} new template(s)`);
   const moved = await alignSubscriptionKinds();
   if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
+  if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
+  if (await menuFeature()) added.push('card plans: Menu / catalogue switched on');
   if (await loyaltyBasics()) added.push('loyalty plans: analytics and social links switched on');
   return added;
+}
+
+/** staff roles made before had one switch for Profiles+templates, Orders+products, Plans+subscriptions and Payments+transactions: they keep both halves, once */
+async function splitPermissions() {
+  const settings = require('./settings');
+  if ((await settings.get('perms_split_done')) === '1') return 0;
+  const { User } = require('../models');
+  const PAIRS = [['vcards', 'templates'], ['orders', 'products'], ['plans', 'subscriptions'], ['payments', 'transactions']];
+  let n = 0;
+  for (const u of await User.findAll({ where: { role: ['manager', 'supervisor'] } })) {
+    if (!Array.isArray(u.permissions)) continue;
+    const next = new Set(u.permissions);
+    for (const [from, to] of PAIRS) for (const act of ['view', 'manage']) if (next.has(`${from}.${act}`)) next.add(`${to}.${act}`);
+    if (next.size !== u.permissions.length) { await u.update({ permissions: [...next] }); n += 1; }
+  }
+  await settings.set({ perms_split_done: '1' });
+  return n;
+}
+
+/** the menu / catalogue became a plan feature: existing card plans keep it, once (later choices are kept) */
+async function menuFeature() {
+  const settings = require('./settings');
+  if ((await settings.get('menu_feature_done')) === '1') return 0;
+  const { Plan } = require('../models');
+  let n = 0;
+  for (const plan of await Plan.findAll({ where: { kind: 'cards' } })) { await plan.update({ features: { ...(plan.features || {}), menu: true } }); n += 1; }
+  await settings.set({ menu_feature_done: '1' });
+  return n;
 }
 
 /** loyalty plans gained analytics and social links as options: plans made before get them on, once (later choices are kept) */

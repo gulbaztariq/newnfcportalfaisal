@@ -56,11 +56,15 @@ const TABS = [
   ['legal', Scale, 'Terms & privacy'], ['advanced', Settings2, 'Advanced & SEO'],
 ];
 
+/* the plan feature each tab needs; tabs without an entry are always available */
+const TAB_FEATURE = { menu: 'menu', social: 'social_links', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi' };
+
 export default function VcardEditor() {
   const { id } = useParams();
   const { settings, user } = useAuth();
   const [data, setData] = useState(null);
   const [features, setFeatures] = useState({});
+  const [onlyIncluded, setOnlyIncluded] = useState(() => localStorage.getItem('ed-only-included') === '1');
   const [templates, setTemplates] = useState([]);
   const [params] = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some((t) => t[0] === params.get('tab')) ? params.get('tab') : 'basic'));
@@ -108,6 +112,8 @@ export default function VcardEditor() {
   const moveSocial = (k, d) => { const i = filledKeys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= filledKeys.length) return; const next = [...filledKeys]; [next[i], next[j]] = [next[j], next[i]]; form.set('extras', { ...v.extras, social_order: next }); };
   const toggleSocial = (k, on) => form.set('extras', { ...v.extras, social_order: v.extras?.social_order?.length ? v.extras.social_order : filledKeys, social_off: on ? (v.extras?.social_off || []).filter((x) => x !== k) : [...new Set([...(v.extras?.social_off || []), k])] });
   const locked = (f) => !features[f];
+  const tabLocked = (k) => !!data && !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]];
+  const tabList = [...TABS.filter(([k]) => !tabLocked(k)), ...TABS.filter(([k]) => tabLocked(k))]; // what the plan includes first, the rest after
   // fields locked by the user's organisation: read-only here (the server ignores changes to them as well)
   const orgLocks = new Set(user?.locked_fields || []);
   const lk = (k, node) => (orgLocks.has(k) ? <fieldset disabled className="contents">{node}</fieldset> : node);
@@ -174,10 +180,16 @@ export default function VcardEditor() {
         {/* section nav */}
         <Card className="scroll-fade h-fit min-w-0 p-2 xl:col-span-2 2xl:sticky 2xl:top-24 2xl:z-10 2xl:col-span-1 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto">
           <div className="flex flex-wrap gap-1 2xl:flex-col 2xl:flex-nowrap">
-            {TABS.map(([k, I, l]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition', tab === k ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+            {data && tabList.some(([k]) => tabLocked(k)) && (
+              <label className="flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground 2xl:w-auto">
+                <span>Only my plan's features</span>
+                <Switch checked={onlyIncluded} onCheckedChange={(x) => { setOnlyIncluded(x); localStorage.setItem('ed-only-included', x ? '1' : '0'); if (x && tabLocked(tab)) setTab('basic'); }} aria-label="Show only the features in my plan" />
+              </label>
+            )}
+            {tabList.filter(([k]) => !(onlyIncluded && tabLocked(k))).map(([k, I, l]) => (
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition', tab === k ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground', tabLocked(k) && tab !== k && 'opacity-60')}>
                 {tab === k && <motion.span layoutId="ed-tab" className="absolute inset-0 rounded-xl bg-primary-soft" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-                <I className="relative size-4" /><span className="relative">{l}</span>
+                <I className="relative size-4" /><span className="relative">{l}</span>{tabLocked(k) && <Lock className="relative ml-auto size-3 text-warning" aria-label="Not in your plan" />}
               </button>
             ))}
           </div>
@@ -187,6 +199,13 @@ export default function VcardEditor() {
           <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.22 }} className="min-w-0 space-y-6" onFocusCapture={(e) => { const el = e.target.closest?.('[data-pv]'); if (el) setPvSection(el.dataset.pv); }}>
             {tab === 'basic' && (
               <>
+                <Card>
+                  <CardHeader icon={Link2} title="Your links" description="The short link is permanent and is what your QR code and NFC card use. Your own link can be renamed." />
+                  <CardBody className="space-y-4">
+                    {data.short_url && <Field label="Short link (locked)" hint="Printed on QR codes and NFC cards, so it never changes."><div className="flex items-center gap-2"><Input value={data.short_url.replace(/^https?:\/\//, '')} readOnly disabled className="font-mono" /><Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden /></div></Field>}
+                    <AliasField value={v.url_alias} saved={data.url_alias} id={id} base={`${(settings.app_url || data.app_url || '').replace(/^https?:\/\//, '')}/`} onChange={(x) => form.set('url_alias', x)} />
+                  </CardBody>
+                </Card>
                 <Card data-pv="top">
                   <CardHeader icon={IdCard} title="Profile" description="Who you are and what you do" />
                   <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -344,7 +363,7 @@ export default function VcardEditor() {
               </Card>
             )}
 
-            {tab === 'menu' && <MenuTab v={v} form={form} vcardId={id} pages={data.menu_pages || []} onPages={(pages) => setData((x) => ({ ...x, menu_pages: pages }))} />}
+            {tab === 'menu' && (locked('menu') ? <Upgrade what="Menu / catalogue" /> : <MenuTab v={v} form={form} vcardId={id} pages={data.menu_pages || []} onPages={(pages) => setData((x) => ({ ...x, menu_pages: pages }))} />)}
             {tab === 'media' && <MediaTab v={v} form={form} locked={locked} Upgrade={Upgrade} vcardId={id} onVideo={(nd) => { setData((x) => ({ ...x, ...nd })); form.set('cover_video', nd.cover_video); form.set('cover_type', 'video'); setRev((r) => r + 1); }} />}
             {tab === 'products' && <ProductsTab vcardId={id} locked={locked} Upgrade={Upgrade} onChanged={() => setRev((r) => r + 1)} />}
             {tab === 'appointments' && <AppointmentsTab v={v} form={form} locked={locked} Upgrade={Upgrade} />}
@@ -452,6 +471,31 @@ export default function VcardEditor() {
 }
 
 /** Services / testimonials / gallery with dialog form */
+/** the card's own link (like /gulbaz): editable, with a check that the name is free */
+function AliasField({ value, saved, id, base, onChange }) {
+  const [state, setState] = useState(null); // null | 'checking' | 'free' | 'taken'
+  const clean = String(value || '').toLowerCase();
+  const changed = clean !== saved;
+  const check = async () => {
+    if (!/^[a-z0-9][a-z0-9-_]{1,79}$/.test(clean)) { setState('taken'); return; }
+    setState('checking');
+    try { const { data: d } = await api.get('/user/vcards/check-alias', { params: { alias: clean, id } }); setState(d.available ? 'free' : 'taken'); } catch { setState(null); toast.error('Could not check the link'); }
+  };
+  return (
+    <Field label="Your link" hint="Letters, numbers, - and _ (2 to 80). Changing it means the old link stops opening this card; the short link and QR codes keep working.">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-border bg-background px-3 focus-within:ring-2 focus-within:ring-primary/30">
+          <span className="shrink-0 text-sm text-muted-foreground">{base}</span>
+          <input value={value || ''} onChange={(e) => { onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, '')); setState(null); }} maxLength={80} className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" aria-label="Your link" />
+        </div>
+        <Button type="button" variant="outline" onClick={check} loading={state === 'checking'} disabled={!changed || clean.length < 2}>Check availability</Button>
+      </div>
+      {state === 'free' && <p className="mt-1.5 text-sm text-success">Available. Save to use it.</p>}
+      {state === 'taken' && <p className="mt-1.5 text-sm text-danger">Not available. Try another name.</p>}
+    </Field>
+  );
+}
+
 /** Multi-page menu / catalogue: images shown full screen (swipe, zoom) behind the "View Full Menu" card */
 function MenuTab({ v, form, vcardId, pages, onPages }) {
   const [busy, setBusy] = useState(false);

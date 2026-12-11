@@ -8,10 +8,10 @@ import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, money, label, formatDays } from '@/lib/format';
 import {
-  PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, ImageUpload, Dialog, Segmented, Badge, StatusBadge, StatCard,
+  PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, Switch, ImageUpload, Dialog, Segmented, Badge, StatusBadge, StatCard,
   EmptyState, Skeleton, Spinner, TableCard, DataTable, useList, useForm, run,
 } from '@/components/ui';
-import { FEATURE_LABELS } from '@/lib/features';
+import { CARD_FEATURE_LABELS } from '@/lib/features';
 
 const GATEWAY = { stripe: ['Stripe', CreditCard], paypal: ['PayPal', CreditCard], razorpay: ['RazorPay', CreditCard], flutterwave: ['FlutterWave', CreditCard], paystack: ['PayStack', CreditCard], phonepe: ['PhonePe', CreditCard], mercadopago: ['MercadoPago', CreditCard], cashfree: ['Cashfree', CreditCard], sslcommerz: ['SSLCommerz', CreditCard], payfast: ['PayFast', CreditCard], iyzico: ['Iyzico', CreditCard], manual: ['Bank / cash', Banknote] };
 
@@ -37,11 +37,12 @@ export function UserPlans() {
   const [d, setD] = useState(null);
   const [freq, setFreq] = useState('monthly');
   const [params] = useSearchParams();
-  const [kind, setKind] = useState(params.get('kind') === 'loyalty' ? 'loyalty' : 'cards');
+  const [kindSel, setKind] = useState(params.get('kind') === 'loyalty' ? 'loyalty' : 'cards');
   const [plan, setPlan] = useState(null);
   const [coupon, setCoupon] = useState({ code: '', quote: null, error: '' });
   const [pay, setPay] = useState({ payment_type: '', notes: '', attachment: null });
   const [busy, setBusy] = useState(false);
+  const [onlyIncluded, setOnlyIncluded] = useState(false);
   const load = () => api.get('/user/plans').then(({ data }) => {
     setD(data);
     // start on the tab that has plans: the current plan's, else monthly, else the first one that exists (all-yearly plans must not show an empty page)
@@ -52,8 +53,10 @@ export function UserPlans() {
   });
   useEffect(() => { load(); if (params.get('cancelled')) toast.warning('Payment was cancelled'); }, []); // eslint-disable-line
   if (!d) return <div className="grid gap-5 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[520px] rounded-3xl" />)}</div>;
+  const offered = [...new Set(d.data.map((p) => p.kind || 'cards'))];
+  const kind = offered.length === 1 ? offered[0] : kindSel;
   const ofKind = d.data.filter((p) => (p.kind || 'cards') === kind);
-  const hasLoyalty = d.data.some((p) => p.kind === 'loyalty') || !!d.current_loyalty;
+  const hasLoyalty = d.data.some((p) => p.kind === 'loyalty') && d.data.some((p) => (p.kind || 'cards') === 'cards');
   const loyalty = kind === 'loyalty';
   const freqs = ['monthly', 'yearly', 'unlimited'].filter((f) => ofKind.some((p) => p.frequency === f));
   const freqNow = freqs.includes(freq) ? freq : freqs[0] || freq;
@@ -87,6 +90,7 @@ export function UserPlans() {
           <div className="relative text-right"><p className="text-sm text-white/70">{cur.trial_ends_at ? 'Trial ends' : cur.linked ? 'Valid until' : 'Renews'}</p><p className="font-semibold">{cur.ends_at ? fmtDate(cur.ends_at) : 'Never expires'}</p></div>
         </motion.div>
       )}
+      {!loyalty && <div className="mb-6 flex justify-center"><label className="flex cursor-pointer items-center gap-3 text-sm text-muted-foreground"><Switch checked={onlyIncluded} onCheckedChange={setOnlyIncluded} aria-label="Show only included features" />Show only included features</label></div>}
       {freqs.length > 1 && <div className="mb-8 flex justify-center"><Segmented id="uf" value={freqNow} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : label(f) }))} /></div>}
       <AnimatePresence mode="wait">
         <motion.div key={`${kind}-${freqNow}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} className={cn('mx-auto grid gap-6', shown.length === 1 ? 'max-w-md' : 'md:grid-cols-2 xl:grid-cols-3')}>
@@ -117,7 +121,7 @@ export function UserPlans() {
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                   {Number(p.no_of_vcards) > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>}
                   {p.templates.length > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>}
-                  {Object.entries(FEATURE_LABELS).filter(([k], i) => i < 12 || p.features[k]).map(([k, l]) => (
+                  {[...Object.entries(CARD_FEATURE_LABELS).filter(([k]) => p.features[k]), ...(onlyIncluded ? [] : Object.entries(CARD_FEATURE_LABELS).filter(([k]) => !p.features[k]))].map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
                   ))}
                 </ul>

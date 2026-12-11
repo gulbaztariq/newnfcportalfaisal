@@ -226,17 +226,26 @@ function UserLinkStats({ link, onClose }) {
 /* ================================================================ invoices */
 export function UserInvoices() {
   const [rows, setRows] = useState(null);
+  const [show, setShow] = useState('all');
   useEffect(() => { api.get('/user/invoices').then(({ data }) => setRows(data.data)); }, []);
+  const isPaid = (i) => i.status === 'paid';
+  const list = (rows || []).filter((i) => show === 'all' || (show === 'paid' ? isPaid(i) : !isPaid(i) && i.status !== 'cancelled'));
+  const owing = (rows || []).filter((i) => !isPaid(i) && i.status !== 'cancelled').reduce((a, i) => a + Math.max(0, Number(i.total) - Number(i.paid_amount || 0)), 0);
+  const cur = rows?.[0]?.currency_icon;
   return (
     <>
       <PageHeader title="Invoices" description="Invoices for your orders and plan payments." />
-      <TableCard title="All invoices">
-        <DataTable loading={!rows} rows={rows || []} empty={<EmptyState icon={FileText} title="No invoices yet" description="Invoices for your plan payments are listed under Transactions, each with a downloadable Invoice PDF." action={<ButtonLink as={Link} to="/user/transactions" variant="outline">Open Transactions</ButtonLink>} />} columns={[
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Segmented id="inv" value={show} onChange={setShow} options={[{ value: 'all', label: `All (${(rows || []).length})` }, { value: 'paid', label: `Paid (${(rows || []).filter(isPaid).length})` }, { value: 'unpaid', label: `Unpaid (${(rows || []).filter((i) => !isPaid(i) && i.status !== 'cancelled').length})` }]} />
+        {owing > 0 && <p className="text-sm text-muted-foreground">Amount unpaid: <b className="text-foreground">{rs(owing, cur)}</b></p>}
+      </div>
+      <TableCard title={show === 'paid' ? 'Paid invoices' : show === 'unpaid' ? 'Unpaid invoices' : 'All invoices'}>
+        <DataTable loading={!rows} rows={list} empty={<EmptyState icon={FileText} title="No invoices yet" description="Invoices for your plan payments are listed under Transactions, each with a downloadable Invoice PDF." action={<ButtonLink as={Link} to="/user/transactions" variant="outline">Open Transactions</ButtonLink>} />} columns={[
           { key: 'no', label: 'Invoice', render: (i) => <div><p className="font-mono text-xs font-semibold">{i.number}</p><p className="text-xs text-muted-foreground">{label(i.type)}</p></div> },
           { key: 'd', label: 'Date', render: (i) => fmtDate(i.issue_date) },
           { key: 'due', label: 'Due', render: (i) => fmtDate(i.due_date) },
           { key: 't', label: 'Total', render: (i) => <span className="font-semibold">{rs(i.total, i.currency_icon)}</span> },
-          { key: 's', label: 'Status', render: (i) => <StatusBadge value={i.status} /> },
+          { key: 's', label: 'Status', render: (i) => <StatusBadge value={i.status === 'sent' ? 'unpaid' : i.status} /> },
           { key: '_a', label: '', className: 'text-right', render: (i) => <Actions><Action icon={ExternalLink} label="Open" href={i.url} target="_blank" rel="noreferrer" /><Action icon={FileText} label="PDF" href={`${i.url}/pdf`} target="_blank" rel="noreferrer" /></Actions> },
         ]} />
       </TableCard>

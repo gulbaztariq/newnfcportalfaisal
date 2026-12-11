@@ -10,17 +10,21 @@
 const ADMIN_MODULES = {
   dashboard: 'Dashboard',
   users: 'Users',
-  vcards: 'Profiles & templates',
+  vcards: 'Profiles',
+  templates: 'Profile templates',
   shortlinks: 'Short links & QR',
   domains: 'Custom domains',
   stores: 'WhatsApp stores',
-  orders: 'Orders & NFC products',
+  orders: 'Orders',
+  products: 'NFC products & categories',
   invoices: 'Invoices',
   finance: 'Finance & expenses',
   inventory: 'Inventory & vendors',
   analytics: 'Profit analytics',
-  plans: 'Plans & subscriptions',
-  payments: 'Payments & transactions',
+  plans: 'Plans',
+  subscriptions: 'Subscriptions',
+  payments: 'Cash payments',
+  transactions: 'Transactions',
   coupons: 'Coupon codes',
   affiliations: 'Affiliations',
   masters: 'Currencies, locations & languages',
@@ -45,8 +49,8 @@ const COMPANY_MODULES = {
 const keysOf = (mods) => Object.keys(mods).flatMap((m) => [`${m}.view`, `${m}.manage`]);
 
 const DEFAULTS = {
-  manager: ['dashboard', 'users', 'vcards', 'shortlinks', 'domains', 'stores', 'orders', 'invoices', 'announcements'].flatMap((m) => [`${m}.view`, `${m}.manage`]).concat(['finance.view', 'inventory.view', 'analytics.view', 'plans.view', 'payments.view']),
-  supervisor: ['dashboard.view', 'orders.view', 'orders.manage', 'vcards.view', 'shortlinks.view', 'inventory.view', 'users.view'],
+  manager: ['dashboard', 'users', 'vcards', 'templates', 'shortlinks', 'domains', 'stores', 'orders', 'products', 'invoices', 'announcements'].flatMap((m) => [`${m}.view`, `${m}.manage`]).concat(['finance.view', 'inventory.view', 'analytics.view', 'plans.view', 'subscriptions.view', 'payments.view', 'transactions.view']),
+  supervisor: ['dashboard.view', 'orders.view', 'orders.manage', 'products.view', 'products.manage', 'vcards.view', 'templates.view', 'shortlinks.view', 'inventory.view', 'users.view'],
   company_manager: ['vcards', 'leads', 'stores', 'shortlinks', 'orders', 'analytics', 'members'].flatMap((m) => [`${m}.view`, `${m}.manage`]),
   company_supervisor: ['vcards.view', 'leads.view', 'leads.manage', 'analytics.view', 'orders.view'],
 };
@@ -75,11 +79,11 @@ const clean = (list, company) => {
 
 /* admin API path prefix -> module */
 const ADMIN_PATHS = [
-  [/^\/dashboard/, 'dashboard'], [/^\/(users|admins)/, 'users'], [/^\/(vcards|templates)/, 'vcards'], [/^\/(short-links|links)/, 'shortlinks'],
-  [/^\/custom-domains/, 'domains'], [/^\/whatsapp-stores/, 'stores'], [/^\/(nfc-cards|product-categories|nfc-orders|orders|orders-meta|order-sources|products|customers|organisations|guest-customers|contact-tags)/, 'orders'],
+  [/^\/dashboard/, 'dashboard'], [/^\/(users|admins)/, 'users'], [/^\/vcards/, 'vcards'], [/^\/templates/, 'templates'], [/^\/(short-links|links)/, 'shortlinks'],
+  [/^\/custom-domains/, 'domains'], [/^\/whatsapp-stores/, 'stores'], [/^\/(nfc-cards|product-categories|products)/, 'products'], [/^\/(nfc-orders|orders|orders-meta|order-sources|customers|organisations|guest-customers|contact-tags)/, 'orders'],
   [/^\/invoices/, 'invoices'], [/^\/(finance|expenses|partners|accounts|courier-settlements)/, 'finance'],
   [/^\/(inventory|vendors|purchases|stock)/, 'inventory'], [/^\/analytics/, 'analytics'],
-  [/^\/(plans|subscriptions)/, 'plans'], [/^\/(transactions|cash-payments)/, 'payments'], [/^\/coupon-codes/, 'coupons'],
+  [/^\/plans/, 'plans'], [/^\/subscriptions/, 'subscriptions'], [/^\/cash-payments/, 'payments'], [/^\/transactions/, 'transactions'], [/^\/coupon-codes/, 'coupons'],
   [/^\/(affiliations|withdrawals)/, 'affiliations'], [/^\/(currencies|countries|states|cities|languages)/, 'masters'],
   [/^\/(send-email|sent-emails)/, 'email'], [/^\/announcements/, 'announcements'],
   [/^\/(features|about-us|front-testimonials|front-faqs|enquiries|email-subscribers|front-blogs)/, 'cms'],

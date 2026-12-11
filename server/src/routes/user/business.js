@@ -103,6 +103,12 @@ r.get('/orders/:id', wrap(async (req, res) => {
   res.json({ data: j, invoice: invoice && { ...invoice.toJSON(), url: `${appUrl}/invoice/${invoice.token}` }, links: links.map(withUrl), steps: orders.STEPS, labels: orders.LABELS });
 }));
 r.get('/invoices', wrap(async (req, res) => {
+  // plan payments are invoices too (paid, or unpaid while a manual payment waits for approval); the ones not yet issued are made here
+  const txs = await M.Transaction.findAll({ where: { user_id: req.user.id, purpose: 'subscription', status: { [Op.in]: ['paid', 'pending'] } }, attributes: ['id'], order: [['id', 'DESC']], limit: 100 });
+  if (txs.length) {
+    const have = new Set((await M.Invoice.findAll({ where: { transaction_id: txs.map((t) => t.id) }, attributes: ['transaction_id'] })).map((i) => i.transaction_id));
+    for (const t of txs.filter((x) => !have.has(x.id))) await invoices.fromTransaction(t.id, req.user.id).catch(() => {});
+  }
   const rows = await M.Invoice.findAll({ where: { user_id: req.user.id, status: { [Op.ne]: 'draft' } }, order: [['id', 'DESC']], attributes: ['id', 'number', 'type', 'status', 'total', 'paid_amount', 'currency_icon', 'issue_date', 'due_date', 'token'] });
   res.json({ data: rows.map((i) => ({ ...i.toJSON(), url: `${appUrl}/invoice/${i.token}` })) });
 }));

@@ -22,8 +22,8 @@ export const adminMenu = (user) => filterMenu([
   {
     group: 'Sales', items: [
       { label: 'Orders', icon: ShoppingBag, to: '/admin/orders', perm: 'orders' },
-      { label: 'Products', icon: Nfc, to: '/admin/products', perm: 'orders' },
-      { label: 'Categories', icon: Tags, to: '/admin/product-categories', perm: 'orders' },
+      { label: 'Products', icon: Nfc, to: '/admin/products', perm: 'products' },
+      { label: 'Categories', icon: Tags, to: '/admin/product-categories', perm: 'products' },
       { label: 'Order sources', icon: Globe2, to: '/admin/order-sources', perm: 'orders' },
       { label: 'Invoices', icon: FileText, to: '/admin/invoices', perm: 'invoices' },
       MODULES.shortLinksMenu && { label: 'Short links & QR', icon: QrCode, to: '/admin/short-links', perm: 'shortlinks' },
@@ -50,7 +50,7 @@ export const adminMenu = (user) => filterMenu([
       user?.role === 'super_admin' && { label: 'Staff & roles', icon: ShieldCheck, to: '/admin/admins', perm: 'super' },
       user?.role === 'super_admin' && { label: 'WhatsApp leads', icon: MessageSquareText, to: '/admin/whatsapp-leads', perm: 'super' },
       { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
-      { label: 'Profile Templates', icon: LayoutTemplate, to: '/admin/templates', perm: 'vcards' },
+      { label: 'Profile Templates', icon: LayoutTemplate, to: '/admin/templates', perm: 'templates' },
       { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Custom Domains', icon: Link2, to: '/admin/custom-domains', perm: 'domains' },
       { label: 'WhatsApp Stores', icon: Store, to: '/admin/whatsapp-stores', perm: 'stores' },
@@ -59,9 +59,9 @@ export const adminMenu = (user) => filterMenu([
   {
     group: 'Revenue', items: [
       { label: 'Plans', icon: Package, to: '/admin/plans', perm: 'plans' },
-      { label: 'Subscriptions', icon: Receipt, to: '/admin/subscriptions', perm: 'plans' },
+      { label: 'Subscriptions', icon: Receipt, to: '/admin/subscriptions', perm: 'subscriptions' },
       { label: 'Cash Payments', icon: Banknote, to: '/admin/cash-payments', perm: 'payments' },
-      { label: 'Transactions', icon: ArrowLeftRight, to: '/admin/transactions', perm: 'payments' },
+      { label: 'Transactions', icon: ArrowLeftRight, to: '/admin/transactions', perm: 'transactions' },
       { label: 'Coupon Codes', icon: TicketPercent, to: '/admin/coupon-codes', perm: 'coupons' },
       { label: 'Affiliations', icon: Network, perm: 'affiliations', children: [{ label: 'Affiliation Users', to: '/admin/affiliations' }, { label: 'Withdrawals', to: '/admin/withdrawals' }] },
     ],
@@ -106,7 +106,6 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
       { label: 'Stamp cards', icon: Stamp, to: '/user/stamps', perm: 'vcards' },
       { label: 'Google reviews', icon: Star, to: '/user/reviews', perm: 'vcards' },
       { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
-      { label: 'Email signature', icon: Mail, to: '/user/signatures', perm: 'vcards' },
       { label: 'Virtual Background', icon: MonitorPlay, to: '/user/virtual-background', perm: 'vcards' },
     ],
   },
@@ -115,7 +114,6 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
       { label: 'Leads', icon: MessageSquareText, to: '/user/enquiries', perm: 'leads' },
       { label: 'Appointments', icon: CalendarClock, to: '/user/appointments', perm: 'leads' },
       { label: 'Subscribers', icon: MailCheck, to: '/user/subscribers', perm: 'leads' },
-      { label: 'Integrations', icon: Zap, to: '/user/webhooks', perm: 'leads' },
     ],
   },
   {

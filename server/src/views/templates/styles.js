@@ -40,11 +40,11 @@ button{-webkit-tap-highlight-color:transparent}
 
 /* ------------------------------------------------------------------ actions + save */
 .actions{display:flex;gap:6px;padding:24px 20px 0}
-.act{flex:1 1 0;min-width:0;height:72px;padding:0 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:999px;background:var(--chip);color:var(--p);border:0;cursor:pointer;font:inherit;font-size:10.5px;font-weight:600;letter-spacing:-.01em;transition:transform .3s var(--ease),background .25s,color .25s,box-shadow .3s}
+.act{flex:1 1 0;min-width:0;min-height:72px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:999px;background:var(--chip);color:var(--p);border:0;cursor:pointer;font:inherit;font-size:10.5px;font-weight:600;letter-spacing:-.01em;transition:transform .3s var(--ease),background .25s,color .25s,box-shadow .3s}
 .act i{font-size:22px;line-height:1}
-.act span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);opacity:.75;transition:color .25s,opacity .25s}
-.act:hover{transform:translateY(-3px);background:var(--p);color:var(--onp);box-shadow:0 14px 26px -14px var(--p)}
-.act:hover span{color:inherit;opacity:1}
+.act span{max-width:100%;overflow:visible;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.15;color:var(--tx);opacity:.75;transition:color .25s,opacity .25s}
+.wrap .act:hover{transform:translateY(-3px);background:var(--p);color:var(--onp);box-shadow:0 14px 26px -14px var(--p)}
+.wrap .act:hover span{color:inherit;opacity:1}
 .act:active{transform:scale(.94)}
 .save{position:relative;overflow:hidden;margin:14px 20px 0;display:flex;align-items:center;justify-content:center;gap:10px;height:56px;border-radius:999px;background:var(--p);color:var(--onp);font-weight:600;font-size:16px;letter-spacing:-.01em;box-shadow:0 18px 34px -16px var(--p);transition:transform .3s var(--ease),box-shadow .3s}
 .save i{font-size:20px}
@@ -70,7 +70,7 @@ a.row:hover{background:var(--chip)}
 a.row:hover .go{transform:translateX(3px);color:var(--p)}
 .social{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px}
 .social a{aspect-ratio:1;border-radius:18px;display:grid;place-items:center;font-size:22px;background:var(--card);border:1px solid var(--line);color:var(--p);box-shadow:var(--sh);transition:transform .3s var(--ease),background .25s,color .25s,box-shadow .3s}
-.social a:hover{background:var(--p);color:var(--onp);transform:translateY(-3px);box-shadow:0 14px 26px -14px var(--p)}
+.wrap .social a:hover{background:var(--p);color:var(--onp);transform:translateY(-3px);box-shadow:0 14px 26px -14px var(--p)}
 .links{display:grid;gap:10px}
 .links a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px 15px 20px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);font-weight:600;box-shadow:var(--sh);transition:transform .3s var(--ease),border-color .25s,box-shadow .3s}
 .links a i{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--p);transition:transform .3s var(--ease),background .25s,color .25s}
@@ -173,7 +173,7 @@ form.enq label{font-size:13px;color:var(--muted)}
 .appt .slot.on{background:var(--p);color:var(--onp);border-color:var(--p)}
 
 /* ------------------------------------------------------------------ chrome */
-.foot{text-align:center;padding:36px 20px 40px;color:var(--muted);font-size:12px}
+.foot{text-align:center;padding:36px 20px 12px;color:var(--muted);font-size:12px}
 .foot a{color:var(--p);font-weight:600}
 .legal{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-bottom:10px}
 .legal a{color:var(--muted);font-weight:500}
@@ -184,7 +184,7 @@ form.enq label{font-size:13px;color:var(--muted)}
 .sticky .main{background:var(--p);color:var(--onp);width:54px}
 /* every card has an "Add to contact" button that stays at the bottom while scrolling; the quick-action docks sit just above it */
 .addbar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(440px,calc(100% - 24px));height:50px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:.01em;text-decoration:none;background:var(--p);color:var(--onp);box-shadow:0 14px 30px -12px var(--p),0 4px 14px rgba(0,0,0,.18);transition:transform .2s}
-.s-qr{scroll-margin-bottom:170px}body:has(.addbar){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.s-qr{scroll-margin-bottom:170px}
 .addbar:active{transform:translateX(-50%) scale(.98)}
 .addbar i{font-size:19px}
 .addbar~.sticky{bottom:calc(72px + env(safe-area-inset-bottom))!important}
@@ -531,7 +531,7 @@ form.enq label{font-size:13px;color:var(--muted)}
 .l-luxe .box,.l-luxe .links a,.l-luxe .social a,.l-luxe .pays a,.l-luxe .post,.l-luxe .prod,.l-luxe .embed{background:color-mix(in srgb,var(--p) 5%,transparent);border-color:color-mix(in srgb,var(--p) 22%,transparent);box-shadow:none}
 .l-luxe .row>i:not(.go),.l-luxe .links a i,.l-luxe .pays a i{background:transparent;border:1px solid color-mix(in srgb,var(--p) 40%,transparent);border-radius:50%}
 .l-luxe .social a{border-radius:50%}
-.l-luxe .foot{padding-bottom:46px}
+.l-luxe .foot{padding-bottom:16px}
 
 /* playful: blob portrait, colourful chips, bouncy hovers */
 .l-playful{--r:28px}
