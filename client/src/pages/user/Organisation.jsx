@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  Users, Plus, Building2, IdCard, UserCog, Trash2, Lock, LockOpen, Ban, KeyRound, Upload, Download, Megaphone, MoreHorizontal, Copy, Wand2,
+  BarChart3, Users, Plus, Building2, IdCard, UserCog, Trash2, Lock, LockOpen, Ban, KeyRound, Upload, Download, Megaphone, MoreHorizontal, Copy, Wand2,
   ShieldCheck, Globe, Mail, Phone, MapPin, FileSpreadsheet, CircleCheck, TriangleAlert, Pencil, Send, Search,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
@@ -369,6 +369,7 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
               <Menu>
                 <MenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={`Actions for ${fullName(m)}`}><MoreHorizontal /></Button></MenuTrigger>
                 <MenuContent>
+                  <MenuItem icon={BarChart3} onSelect={() => { window.location.href = `/user/company-analytics?member=${m.id}`; }}>View analytics</MenuItem>
                   <MenuItem icon={Pencil} onSelect={() => setDialog(['details', m])}>Edit details & locks</MenuItem>
                   {meta.is_owner && (m.org_status || 'active') === 'active' && <MenuItem icon={UserCog} onSelect={() => run(api.post(`/user/organisation/members/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})}>Sign in as this user</MenuItem>}
                   <MenuItem icon={KeyRound} onSelect={() => setDialog(['password', m])}>Reset password</MenuItem>

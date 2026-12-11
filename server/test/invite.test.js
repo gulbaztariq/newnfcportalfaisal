@@ -150,3 +150,18 @@ test('an organisation owner signs in as one of their users and comes back; locke
   assert.equal((await c.post('/api/auth/leave-impersonation')).status, 200);
   assert.equal((await c.get('/api/auth/me')).body.user.id, boss.id);
 });
+
+test('an organisation owner sees the analytics of every user, or of one user', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const stranger = await makeUser({});
+  const tpl = (await M.Template.findOne({ where: { slug: 'vcard1' } })) || (await M.Template.create({ name: 'An tpl', slug: 'vcard1', status: true, defaults: {} }));
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'An Co', seats: 3 });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
+  const mine = await M.Vcard.create({ user_id: a.id, name: 'Member card', url_alias: `an${++seq}x`, status: true, template_id: tpl.id });
+  await M.VcardView.create({ vcard_id: mine.id, ip_hash: 'h1', user_agent: 'iPhone', referrer: '', device: 'mobile' });
+  const c = client(ctx.base); await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' });
+  const all = await c.get('/api/user/analytics/company'); assert.equal(all.status, 200, all.text);
+  assert.ok(all.body.people.some((p) => p.id === a.id)); assert.ok(all.body.cards.some((x) => x.id === mine.id));
+  assert.equal((await c.get(`/api/user/analytics/company?member=${a.id}`)).status, 200);
+  assert.equal((await c.get(`/api/user/analytics/company?member=${stranger.id}`)).status, 404);
+});
