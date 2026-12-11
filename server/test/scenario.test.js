@@ -26,7 +26,7 @@ const PASS = 'Member-Pass-2026!';
 before(async () => {
   ctx = await boot(); setMail({ configured: true, fails: false }); await settings.set({ login_otp_enable: '0', enforce_2fa_staff: '0', google_client_id: 'cid', google_client_secret: 'csecret' });
   owner = await makeUser({}); outsider = await makeUser({});
-  const plan = await M.Plan.create({ name: 'Business', price: 10, frequency: 'yearly', no_of_vcards: 10, no_of_organization_users: 3, custom_duration_days: 365, storage_limit: 500, features: { organisation: true, enquiry_form: true, custom_qrcode: true, analytics: true, newsletter: true, appointments: true, products: true, social_links: true } });
+  const plan = await M.Plan.create({ name: 'Business', price: 10, frequency: 'yearly', no_of_vcards: 10, no_of_organization_users: 3, custom_duration_days: 365, storage_limit: 500, features: { contact_details: true, organisation: true, enquiry_form: true, custom_qrcode: true, analytics: true, newsletter: true, appointments: true, products: true, social_links: true } });
   await subs.activate(owner.id, plan); await subs.activate(outsider.id, plan);
   tplA = await M.Template.create({ name: 'Scenario A', slug: 'scn-a', status: true, defaults: {} });
   tplB = await M.Template.create({ name: 'Scenario B', slug: 'scn-b', status: true, defaults: {} });

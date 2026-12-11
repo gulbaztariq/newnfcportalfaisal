@@ -57,7 +57,8 @@ const TABS = [
 ];
 
 /* the plan feature each tab needs; tabs without an entry are always available */
-const TAB_FEATURE = { menu: 'menu', social: 'social_links', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi' };
+const CONTACT_KEYS = ['whatsapp', 'website']; // set under Contact details in the plan; the other networks are Social links
+const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi' };
 
 export default function VcardEditor() {
   const { id } = useParams();
@@ -112,7 +113,7 @@ export default function VcardEditor() {
   const moveSocial = (k, d) => { const i = filledKeys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= filledKeys.length) return; const next = [...filledKeys]; [next[i], next[j]] = [next[j], next[i]]; form.set('extras', { ...v.extras, social_order: next }); };
   const toggleSocial = (k, on) => form.set('extras', { ...v.extras, social_order: v.extras?.social_order?.length ? v.extras.social_order : filledKeys, social_off: on ? (v.extras?.social_off || []).filter((x) => x !== k) : [...new Set([...(v.extras?.social_off || []), k])] });
   const locked = (f) => !features[f];
-  const tabLocked = (k) => !!data && !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]];
+  const tabLocked = (k) => !!data && (k === 'social' ? locked('social_links') && locked('contact_details') : !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]]);
   const tabList = [...TABS.filter(([k]) => !tabLocked(k)), ...TABS.filter(([k]) => tabLocked(k))]; // what the plan includes first, the rest after
   // fields locked by the user's organisation: read-only here (the server ignores changes to them as well)
   const orgLocks = new Set(user?.locked_fields || []);
@@ -222,12 +223,15 @@ export default function VcardEditor() {
                 <Card data-pv="contact">
                   <CardHeader title="Contact details" />
                   <CardBody className="grid gap-4 sm:grid-cols-2">
+                    {locked('contact_details') && <div className="sm:col-span-2"><Upgrade what="Contact details (phone, WhatsApp, e-mail, location)" /></div>}
+                    <fieldset disabled={locked('contact_details')} className={locked('contact_details') ? 'contents opacity-50' : 'contents'}>
                     {lk('email', <Field label={ll('E-mail', 'email')} error={form.errors.email}><Input {...form.input('email')} type="email" /></Field>)}
                     {lk('phone', <Field label={ll('Phone', 'phone')}><div className="flex gap-2"><Input aria-label="Country code" className="w-20" placeholder="+1" value={v.region_code || ''} onChange={(e) => form.set('region_code', e.target.value.replace(/\D/g, ''))} /><Input aria-label="Phone number" {...form.input('phone')} className="flex-1" /></div></Field>)}
                     {lk('alternative_email', <Field label={ll('Alternative e-mail', 'alternative_email')}><Input {...form.input('alternative_email')} type="email" /></Field>)}
                     {lk('alternative_phone', <Field label={ll('Alternative phone', 'alternative_phone')}><Input {...form.input('alternative_phone')} /></Field>)}
                     {lk('location', <Field label={ll('Location', 'location')}><Input {...form.input('location')} /></Field>)}
                     {lk('location_url', <Field label={ll('Google Maps link', 'location_url')} error={form.errors.location_url}><Input {...form.input('location_url')} type="url" placeholder="https://maps.google.com/..." /></Field>)}
+                    </fieldset>
                     <div className="sm:col-span-2"><SwitchRow id="hide_email" title="Hide my e-mail on the public card" description="Visitors will not see or save your e-mail addresses. Use this if the e-mail is a personal inbox." checked={!!v.extras?.hide_email} onChange={(x) => form.set('extras', { ...v.extras, hide_email: x })} /></div>
                     <Field label="Birthday"><Input {...form.input('dob')} type="date" /></Field>
                   </CardBody>
@@ -266,11 +270,11 @@ export default function VcardEditor() {
               <Card>
                 <CardHeader icon={Share2} title={ll('Social links', 'social_links')} description="Only filled-in networks appear on your card" />
                 <CardBody>
-                  {locked('social_links') ? <Upgrade what="Social links" /> : (
+                  {locked('social_links') && locked('contact_details') ? <Upgrade what="Social links" /> : (
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground">Switch a network off to hide it without deleting the link, and use the arrows to put your accounts in the order you want visitors to see them.</p>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {socialRows.map(([k, I, l], idx) => {
+                        {socialRows.filter(([k]) => (locked('social_links') ? CONTACT_KEYS.includes(k) : locked('contact_details') ? !CONTACT_KEYS.includes(k) : true)).map(([k, I, l], idx) => {
                           const has = !!v.social_links[k]; const off = offSet.has(k); const bad = has && !/^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(String(v.social_links[k]).trim());
                           return (
                             <div key={k} className={cn('flex items-center gap-2 rounded-2xl border p-2 pl-3 transition focus-within:border-primary', bad ? 'border-danger/60' : has && !off ? 'border-primary/30 bg-primary-soft/40' : 'border-border', off && 'opacity-60')}>

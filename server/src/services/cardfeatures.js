@@ -16,10 +16,19 @@ async function need(v, key, message = 'Not found', status = 404) {
   if (!(await featuresOf(v))[key]) throw new HttpError(status, message);
 }
 
+const CONTACT_LINKS = ['whatsapp', 'website'];
+
 /** a copy of the card with everything its plan does not include switched off or emptied */
 function restrictCard(card, f) {
   const c = { ...card };
-  if (!f.social_links) c.social_links = {};
+  // contact details (phone, WhatsApp, e-mail, location, website) are their own plan feature, apart from the social networks
+  const sl = { ...(c.social_links || {}) };
+  if (!f.social_links) for (const k of Object.keys(sl)) if (!CONTACT_LINKS.includes(k)) delete sl[k];
+  if (!f.contact_details) {
+    for (const k of CONTACT_LINKS) delete sl[k];
+    for (const k of ['phone', 'alternative_phone', 'email', 'alternative_email', 'location', 'location_url']) c[k] = null;
+  }
+  c.social_links = sl;
   if (!f.custom_links) c.custom_links = [];
   if (!f.payment_links) c.payment_links = [];
   if (!f.enquiry_form) c.enable_enquiry_form = false;

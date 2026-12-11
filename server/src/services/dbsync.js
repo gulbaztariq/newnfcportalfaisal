@@ -46,6 +46,7 @@ async function safeSync(log = () => {}) {
   const moved = await alignSubscriptionKinds();
   if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
   if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
+  if (await contactFeature()) added.push('card plans: Contact details switched on');
   if (await menuFeature()) added.push('card plans: Menu / catalogue switched on');
   if (await loyaltyBasics()) added.push('loyalty plans: analytics and social links switched on');
   return added;
@@ -65,6 +66,17 @@ async function splitPermissions() {
     if (next.size !== u.permissions.length) { await u.update({ permissions: [...next] }); n += 1; }
   }
   await settings.set({ perms_split_done: '1' });
+  return n;
+}
+
+/** contact details became their own plan feature: existing card plans keep them, once (later choices are kept) */
+async function contactFeature() {
+  const settings = require('./settings');
+  if ((await settings.get('contact_feature_done')) === '1') return 0;
+  const { Plan } = require('../models');
+  let n = 0;
+  for (const plan of await Plan.findAll({ where: { kind: 'cards' } })) { await plan.update({ features: { ...(plan.features || {}), contact_details: true } }); n += 1; }
+  await settings.set({ contact_feature_done: '1' });
   return n;
 }
 

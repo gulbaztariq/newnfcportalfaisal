@@ -676,7 +676,7 @@ pages.get('/:alias/contact.vcf', wrap(async (req, res, next) => {
   const v = await findVcard(req.params.alias);
   if (!v || (await lockedBy(req, v))) return next();
   countEvent(req, v, 'save');
-  res.set('Content-Type', 'text/vcard; charset=utf-8').set('Content-Disposition', `attachment; filename="${v.url_alias}.vcf"`).send(vcardFile(v, { appUrl }));
+  res.set('Content-Type', 'text/vcard; charset=utf-8').set('Content-Disposition', `attachment; filename="${v.url_alias}.vcf"`).send(vcardFile(cardfeatures.restrictCard(v.toJSON(), await cardfeatures.featuresOf(v)), { appUrl }));
 }));
 
 pages.get('/:alias/wallet.pkpass', wrap(async (req, res, next) => {
