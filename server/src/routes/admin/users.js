@@ -320,6 +320,18 @@ module.exports = function usersRouter(role) {
       return owner;
     };
     r.get('/:id/timeline', wrap(async (req, res) => res.json({ data: await org.timeline(await ownerOf(req.params.id)) })));
+    r.post('/:id/organisation/members', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      validate(req.body, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email', contact: 'phone' });
+      const limit = await org.seatLimit(owner);
+      if ((await org.seatsUsed(owner)) >= limit) fail(422, `This organisation allows ${limit} user(s). Raise "Number of users" on the organisation first.`);
+      const email = String(req.body.email).toLowerCase().trim();
+      if (await User.findOne({ where: { email } })) fail(422, 'Validation failed', { email: 'This e-mail is already registered' });
+      const { member, invite_url, invite_sent } = await org.createMember(owner, { ...pick(req.body, ['first_name', 'last_name', 'contact', 'region_code', 'job_title']), email, company_role: org.ROLES.includes(req.body.company_role) ? req.body.company_role : 'member' }, { notify: true });
+      org.logEvent(owner.id, req.user, 'member_added', `Added ${member.fullName()} as ${member.company_role}`, { member_id: member.id });
+      audit(req, 'organisation.member', 'user', owner.id, { member: member.id });
+      res.status(201).json({ data: member, invite_url, invite_sent, message: 'User added to the organisation' });
+    }));
     r.post('/:id/organisation/import', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
       const csv = String(req.body.csv || '');

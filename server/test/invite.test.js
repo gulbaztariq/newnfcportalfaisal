@@ -84,3 +84,18 @@ test('company owner adds a member with a name and e-mail: member gets an invitat
   const outsider = await makeUser(); const oc = client(ctx.base); await oc.post('/api/auth/login', { email: outsider.email, password: 'Passw0rd!x' });
   assert.notEqual((await oc.post(`/api/user/organisation/members/${quiet.body.data.id}/resend-invite`)).status, 200, 'only the owner');
 });
+
+test('super admin adds a user to an organisation: seat limit and duplicate e-mail are enforced', async () => {
+  const admin = await makeUser({ role: 'super_admin' });
+  const owner = await makeUser({ is_organisation: true, company_role: 'owner' });
+  const plan = await M.Plan.create({ name: `Org plan ${++seq}`, price: 1, frequency: 'yearly', no_of_vcards: 10, no_of_organization_users: 5, custom_duration_days: 365, features: { organisation: true } });
+  await subs.activate(owner.id, plan); await M.Organisation.create({ owner_id: owner.id, name: 'Seat Co', seats: 1 });
+  const c = client(ctx.base); assert.equal((await c.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' })).status, 200);
+  const email = `orgmember_${++seq}@example.test`;
+  const r = await c.post(`/api/admin/users/${owner.id}/organisation/members`, { first_name: 'Zed', email, company_role: 'supervisor' });
+  assert.equal(r.status, 201, r.text);
+  const m = await M.User.findOne({ where: { email } }); assert.equal(m.organisation_id, owner.id); assert.equal(m.company_role, 'supervisor');
+  assert.equal((await c.post(`/api/admin/users/${owner.id}/organisation/members`, { first_name: 'Two', email: `x_${++seq}@example.test` })).status, 422, 'seat limit');
+  await M.Organisation.update({ seats: 5 }, { where: { owner_id: owner.id } });
+  assert.equal((await c.post(`/api/admin/users/${owner.id}/organisation/members`, { first_name: 'Dup', email })).status, 422, 'duplicate e-mail');
+});

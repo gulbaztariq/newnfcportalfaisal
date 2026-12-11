@@ -34,7 +34,7 @@ function SectionTitle({ icon: Icon, title, hint }) {
   );
 }
 
-export default function Users({ role = 'user' }) {
+export default function Users({ role = 'user', orgOnly = false }) {
   const { user: me } = useAuth();
   const canManage = can(me, 'users.manage'); // view-only staff see the list and details, not the actions that change users
   const isAdmin = role === 'admin';
@@ -48,7 +48,7 @@ export default function Users({ role = 'user' }) {
   const loadRoles = () => api.get('/admin/admins/roles').then(({ data }) => setRoles(data.data)).catch(() => setRoles([]));
   useEffect(() => { if (isAdmin) loadRoles(); }, [isAdmin, tab]); // eslint-disable-line -- the counts follow staff added or removed on the other tab
   const navigate = useNavigate();
-  const list = useList(endpoint);
+  const list = useList(endpoint, orgOnly ? { type: 'organisation' } : {});
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -142,17 +142,17 @@ export default function Users({ role = 'user' }) {
 
   return (
     <>
-      <PageHeader title={isAdmin ? 'Staff & roles' : 'Users'} description={isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
+      <PageHeader title={isAdmin ? 'Staff & roles' : orgOnly ? 'Organisations' : 'Users'} description={orgOnly ? 'Companies with their own users. Add an organisation, set how many users it can have, then add its users. The organisation owner makes managers and supervisors and chooses what each can do.' : isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
         {!isAdmin && canManage && <ExportMenu what="users" base="/api/admin/export" />}
-        {!isAdmin && MODULES.organisation && <Button variant="outline" onClick={() => openForm(null, true)}><Building2 />Add organisation</Button>}
-        {canManage && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>}
+        {!isAdmin && MODULES.organisation && canManage && <Button variant={orgOnly ? 'primary' : 'outline'} onClick={() => openForm(null, true)}><Building2 />Add organisation</Button>}
+        {canManage && !orgOnly && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>}
       </PageHeader>
       {isAdmin && <div className="mb-5"><Segmented id="staff-tab" value={tab} onChange={setTab} options={[{ value: 'staff', label: 'Staff' }, { value: 'roles', label: `Roles${roles ? ` (${roles.length})` : ''}` }]} /></div>}
       {isAdmin && tab === 'roles' && meta && <StaffRoles roles={roles} modules={meta.modules} reload={() => { loadRoles(); list.reload(); }} />}
       <div className={isAdmin && tab === 'roles' ? 'hidden' : undefined}>
-      <TableCard title={`All ${isAdmin ? 'staff' : 'users'}`} list={list} toolbar={<>
+      <TableCard title={orgOnly ? 'All organisations' : `All ${isAdmin ? 'staff' : 'users'}`} list={list} toolbar={<>
         {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
-        {!isAdmin && MODULES.organisation && <FilterSelect value={list.params.type} onChange={(v) => list.set({ type: v })} placeholder="All accounts" options={[{ value: 'organisation', label: 'Organisations' }, { value: 'member', label: 'Organisation users' }, { value: 'individual', label: 'Individuals' }]} />}
+        {!isAdmin && !orgOnly && MODULES.organisation && <FilterSelect value={list.params.type} onChange={(v) => list.set({ type: v })} placeholder="All accounts" options={[{ value: 'organisation', label: 'Organisations' }, { value: 'member', label: 'Organisation users' }, { value: 'individual', label: 'Individuals' }]} />}
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Deactivated' }]} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search name or e-mail..." />
       </>}>
@@ -325,10 +325,29 @@ function UserLinks({ user }) {
   );
 }
 
+/** add one user to an organisation: they get an invitation e-mail to choose their password */
+function AddOrgUser({ ownerId, onClose, onSaved }) {
+  const f = useForm({ first_name: '', last_name: '', email: '', contact: '', company_role: 'member' });
+  const [saving, setSaving] = useState(false);
+  const save = async () => { setSaving(true); try { await run(api.post(`/admin/users/${ownerId}/organisation/members`, f.values)); onSaved(); onClose(); } catch (ex) { f.setErrors(ex.errors); } finally { setSaving(false); } };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} icon={UserPlus} title="Add user to organisation" description="They get an e-mail to choose a password and share the organisation's plan."
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Add user</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="First name" htmlFor="f-first_name" required error={f.errors.first_name}><Input {...f.input('first_name')} /></Field>
+        <Field label="Last name" htmlFor="f-last_name" error={f.errors.last_name}><Input {...f.input('last_name')} /></Field>
+        <Field label="E-mail" htmlFor="f-email" required error={f.errors.email} className="sm:col-span-2"><Input {...f.input('email')} type="email" /></Field>
+        <Field label="Role" className="sm:col-span-2" hint="Managers and supervisors work on the company account; the organisation owner chooses what each can do."><Select value={f.values.company_role} onChange={(x) => f.set('company_role', x)} options={[{ value: 'member', label: 'Member (own card only)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Manager' }]} /></Field>
+      </div>
+    </Dialog>
+  );
+}
+
 const ORG_STATUS_TONE = { active: 'success', locked: 'warning', blocked: 'danger' };
 function OrganisationCard({ u, onChanged }) {
   const o = u.organisation_profile;
   const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [rev, setRev] = useState(0);
   if (o.member_of) {
     return (
@@ -360,7 +379,8 @@ function OrganisationCard({ u, onChanged }) {
       <Card className="overflow-hidden lg:col-span-2">
         <CardHeader icon={UsersIcon} title={`Users (${o.members.length})`} actions={<div className="flex gap-2">
           <ButtonLink as={Link} to={`/admin/orders/new?organisation=${u.id}`} size="sm" variant="outline"><ShoppingBag />New order</ButtonLink>
-          <Button size="sm" onClick={() => setImporting(true)} disabled={o.members.length >= o.seats_limit}><Upload />Import CSV</Button>
+          <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={o.members.length >= o.seats_limit}><Upload />Import CSV</Button>
+          <Button size="sm" onClick={() => setAdding(true)} disabled={o.members.length >= o.seats_limit}><UserPlus />Add user</Button>
         </div>} />
         <DataTable rows={o.members} empty={<EmptyState icon={UsersIcon} title="No users yet" description="Import them from a CSV file, or the organisation adds them from its own portal." />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} to={`/admin/users/${m.id}`} /> },
@@ -370,6 +390,7 @@ function OrganisationCard({ u, onChanged }) {
         ]} />
       </Card>
       <OrganisationJourney ownerId={u.id} rev={rev} />
+      {adding && <AddOrgUser ownerId={u.id} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
       {importing && <ImportUsers meta={{ is_owner: true }} seatsLeft={Math.max(0, o.seats_limit - o.members.length)} endpoint={`/admin/users/${u.id}/organisation/import`} onClose={() => setImporting(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
     </div>
   );
