@@ -18,9 +18,11 @@ const withUrl = (l) => ({ ...l.toJSON(), short_url: shortlinks.shortUrl(l.code) 
 /* ------------------------------------------------------------ short links */
 r.get('/short-links', wrap(async (req, res) => {
   await featuresOf(req);
-  const rows = await M.ShortLink.findAll({ where: { user_id: req.user.id }, order: [['id', 'DESC']], include: [{ model: M.Vcard, attributes: ['id', 'name', 'url_alias'] }, { model: M.WhatsappStore, attributes: ['id', 'name', 'url_alias'] }] });
+  const team = await require('../../services/organisation').teamUserIds(req.user); // an organisation owner also sees their users' links
+  const rows = await M.ShortLink.findAll({ where: { user_id: team }, order: [['id', 'DESC']], include: [{ model: M.Vcard, attributes: ['id', 'name', 'url_alias'] }, { model: M.WhatsappStore, attributes: ['id', 'name', 'url_alias'] }] });
+  const names = team.length > 1 ? await require('../../services/organisation').nameMap(team) : {};
   const sub = await subs.current(req.user.id);
-  res.json({ data: rows.map(withUrl), enabled: !!req._features?.url_shortener, limit: sub?.plan?.no_of_short_links || 0 });
+  res.json({ data: rows.map((l) => ({ ...withUrl(l), owner_name: l.user_id !== req.user.id ? names[l.user_id] || null : null })), enabled: !!req._features?.url_shortener, limit: sub?.plan?.no_of_short_links || 0 });
 }));
 async function targetOf(req, b, row) {
   validate(b, { title: 'max:150', note: 'max:500' }, { title: 'Link title', note: 'Note' });
@@ -72,14 +74,14 @@ r.delete('/short-links/:id', wrap(async (req, res) => {
   res.json({ message: 'Deleted' });
 }));
 r.get('/short-links/:id/qrcode', wrap(async (req, res) => {
-  const link = await M.ShortLink.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  const link = await M.ShortLink.findOne({ where: { id: req.params.id, user_id: await require('../../services/organisation').teamUserIds(req.user) } });
   if (!link) fail(404, 'Not found');
   const opts = { width: Math.min(2000, Number(req.query.size) || 600), margin: 2, errorCorrectionLevel: 'M' };
   if (req.query.format === 'svg') return res.type('image/svg+xml').set('Content-Disposition', `attachment; filename="${link.code}.svg"`).send(await QRCode.toString(shortlinks.shortUrl(link.code), { ...opts, type: 'svg' }));
   res.type('image/png').set('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${link.code}.png"`).send(await QRCode.toBuffer(shortlinks.shortUrl(link.code), opts));
 }));
 r.get('/short-links/:id/stats', wrap(async (req, res) => {
-  const link = await M.ShortLink.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+  const link = await M.ShortLink.findOne({ where: { id: req.params.id, user_id: await require('../../services/organisation').teamUserIds(req.user) } });
   if (!link) fail(404, 'Not found');
   const clicks = await M.ShortLinkClick.findAll({ where: { short_link_id: link.id, created_at: { [Op.gte]: dayjs().subtract(30, 'day').toDate() } }, attributes: ['device', 'created_at'], raw: true });
   const days = {}; for (let i = 29; i >= 0; i -= 1) days[dayjs().subtract(i, 'day').format('YYYY-MM-DD')] = 0;

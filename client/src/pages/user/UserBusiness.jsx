@@ -146,7 +146,7 @@ export function UserShortLinks() {
                 <div className="flex items-start gap-4">
                   <img src={`/api/user/short-links/${l.id}/qrcode?size=240`} alt="QR code" className="size-20 shrink-0 rounded-xl border border-border bg-white p-1" loading="lazy" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{l.title || l.vcard?.name || l.code}</p>
+                    <p className="truncate font-medium">{l.title || l.vcard?.name || l.code}</p>{l.owner_name && <p className="truncate text-xs text-muted-foreground">{l.owner_name}</p>}
                     <button type="button" onClick={() => copy(l.short_url)} className="flex min-h-6 max-w-full cursor-pointer items-center gap-1 truncate font-mono text-xs text-primary hover:underline">{l.short_url.replace(/^https?:\/\//, '')}<Copy className="size-3 shrink-0" /></button>
                     <p className="mt-1 truncate text-xs text-muted-foreground">→ {l.target_type === 'url' ? l.target_url : l.vcard ? `Profile /${l.vcard.url_alias}` : l.whatsapp_store ? `Store /s/${l.whatsapp_store.url_alias}` : 'Not activated'}</p>
                   </div>
@@ -156,8 +156,8 @@ export function UserShortLinks() {
                   <span className="flex-1" />
                   <Tip content="Scan analytics"><Button size="icon-sm" variant="ghost" onClick={() => setStats(l)}><BarChart3 /></Button></Tip>
                   <Tip content="Download QR (PNG)"><ButtonLink size="icon-sm" variant="ghost" href={`/api/user/short-links/${l.id}/qrcode?size=1200&download=1`}><QrCode /></ButtonLink></Tip>
-                  {!l.locked && <Tip content="Change destination"><Button size="icon-sm" variant="ghost" onClick={() => setEditing(l)}><Pencil /></Button></Tip>}
-                  {!l.locked && !l.nfc_order_id && l.title && <Tip content="Delete"><Button size="icon-sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Delete this link?', description: 'Printed QR codes using it stop working.' })) { await run(api.delete(`/user/short-links/${l.id}`)).catch(() => {}); load(); } }}><Trash2 /></Button></Tip>}
+                  {!l.locked && !l.owner_name && <Tip content="Change destination"><Button size="icon-sm" variant="ghost" onClick={() => setEditing(l)}><Pencil /></Button></Tip>}
+                  {!l.locked && !l.owner_name && !l.nfc_order_id && l.title && <Tip content="Delete"><Button size="icon-sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Delete this link?', description: 'Printed QR codes using it stop working.' })) { await run(api.delete(`/user/short-links/${l.id}`)).catch(() => {}); load(); } }}><Trash2 /></Button></Tip>}
                 </div>
               </Card>
             </motion.div>
