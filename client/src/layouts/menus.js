@@ -22,6 +22,8 @@ export const adminMenu = (user) => filterMenu([
   {
     group: 'Sales', items: [
       { label: 'Orders', icon: ShoppingBag, to: '/admin/orders', perm: 'orders' },
+      { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
+      { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Products', icon: Nfc, to: '/admin/products', perm: 'products' },
       { label: 'Categories', icon: Tags, to: '/admin/product-categories', perm: 'products' },
       { label: 'Order sources', icon: Globe2, to: '/admin/order-sources', perm: 'orders' },
@@ -49,9 +51,7 @@ export const adminMenu = (user) => filterMenu([
     group: 'Management', items: [
       user?.role === 'super_admin' && { label: 'Staff & roles', icon: ShieldCheck, to: '/admin/admins', perm: 'super' },
       user?.role === 'super_admin' && { label: 'WhatsApp leads', icon: MessageSquareText, to: '/admin/whatsapp-leads', perm: 'super' },
-      { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
       { label: 'Profile Templates', icon: LayoutTemplate, to: '/admin/templates', perm: 'templates' },
-      { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Custom Domains', icon: Link2, to: '/admin/custom-domains', perm: 'domains' },
       { label: 'WhatsApp Stores', icon: Store, to: '/admin/whatsapp-stores', perm: 'stores' },
     ],
