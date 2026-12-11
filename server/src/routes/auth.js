@@ -31,7 +31,7 @@ const publicUser = (u, impersonator) => ({
   is_organisation: !!u.is_organisation, organisation_id: u.organisation_id || null, company_role: u.company_role || (u.is_organisation ? 'owner' : null),
   locked_fields: org.lockedOf(u),
   permissions: perms.permissionsOf(u), is_staff: STAFF_ROLES.includes(u.role),
-  impersonating: !!impersonator, impersonator: impersonator ? { id: impersonator.id, name: impersonator.fullName() } : null,
+  impersonating: !!impersonator, impersonator: impersonator ? { id: impersonator.id, name: impersonator.fullName(), org: !!impersonator.is_organisation } : null,
 });
 
 async function sendVerification(user) {

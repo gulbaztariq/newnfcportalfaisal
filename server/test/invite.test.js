@@ -135,3 +135,18 @@ test('an organisation owner edits a member\'s card (member locks do not apply); 
   assert.equal((await M.Vcard.findByPk(mine.id)).job_title, 'Director', 'locked field changed by the organisation');
   assert.equal((await c.del(`/api/user/vcards/${mine.id}`)).status, 403, 'not deleted by the organisation');
 });
+
+test('an organisation owner signs in as one of their users and comes back; locked users and strangers are refused', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const b = await makeUser({}); const stranger = await makeUser({});
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Imp Co', seats: 3 });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id, b.id] });
+  await M.User.update({ org_status: 'locked' }, { where: { id: b.id } });
+  const c = client(ctx.base); await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' });
+  assert.equal((await c.post(`/api/user/organisation/members/${stranger.id}/impersonate`)).status, 404);
+  assert.equal((await c.post(`/api/user/organisation/members/${b.id}/impersonate`)).status, 422, 'locked');
+  assert.equal((await c.post(`/api/user/organisation/members/${a.id}/impersonate`)).status, 200);
+  const me = await c.get('/api/auth/me'); assert.equal(me.body.user.id, a.id); assert.equal(me.body.user.impersonating, true); assert.equal(me.body.user.impersonator.org, true);
+  assert.equal((await c.post('/api/auth/leave-impersonation')).status, 200);
+  assert.equal((await c.get('/api/auth/me')).body.user.id, boss.id);
+});

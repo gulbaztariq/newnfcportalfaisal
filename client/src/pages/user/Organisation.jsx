@@ -370,6 +370,7 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
                 <MenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={`Actions for ${fullName(m)}`}><MoreHorizontal /></Button></MenuTrigger>
                 <MenuContent>
                   <MenuItem icon={Pencil} onSelect={() => setDialog(['details', m])}>Edit details & locks</MenuItem>
+                  {meta.is_owner && (m.org_status || 'active') === 'active' && <MenuItem icon={UserCog} onSelect={() => run(api.post(`/user/organisation/members/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})}>Sign in as this user</MenuItem>}
                   <MenuItem icon={KeyRound} onSelect={() => setDialog(['password', m])}>Reset password</MenuItem>
                   {meta.is_owner || m.company_role !== 'manager' ? <MenuItem icon={ShieldCheck} onSelect={() => setDialog(['role', m])}>Role & permissions</MenuItem> : null}
                   <MenuSeparator />
