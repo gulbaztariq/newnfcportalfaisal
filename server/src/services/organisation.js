@@ -273,7 +273,16 @@ async function timeline(owner) {
   return items.sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
+/** ids of the user's own cards and, for an organisation owner, the cards of every user in the organisation (for viewing leads) */
+async function teamCardIds(user) {
+  const owners = [user.id];
+  if (user.is_organisation) owners.push(...(await M().User.findAll({ where: { organisation_id: user.id }, attributes: ['id'], raw: true })).map((u) => u.id));
+  return (await M().Vcard.findAll({ where: { user_id: owners }, attributes: ['id'], raw: true })).map((v) => v.id);
+}
+const ownerInclude = () => ({ model: M().User, attributes: ['id', 'first_name', 'last_name'] });
+
 module.exports = {
+  teamCardIds, ownerInclude,
   LOCKED_MESSAGE, ORG_STATUSES, ROLES, LOCKABLE, CARD_FIELDS, cleanLocks, lockedOf, isLocked, canSignIn, isLive, stripCardLocks, stripProfileLocks,
   cleanBrand, styleCard, applyBrand, profileOf, seatLimit, seatsUsed, randomPassword, credentialsMail, createMember, parseCsv, importMembers, announce, logEvent, timeline, fullName,
 };

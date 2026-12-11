@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
 import { MessageSquareText, ExternalLink, Trash2, Pencil, Webhook, Users, Plus, Copy, Send, RefreshCw, Zap } from 'lucide-react';
 import api from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/format';
 import {
   PageHeader, Card, CardHeader, CardBody, Button, Field, Input, Textarea, Select, Badge, EmptyState, Skeleton, Switch, SwitchRow,
@@ -39,6 +40,7 @@ function LeadDialog({ lead, onClose, onSaved }) {
 }
 
 export function UserEnquiries() {
+  const { user: me } = useAuth();
   const list = useList('/user/enquiries');
   const [open, setOpen] = useState(null);
   const counts = list.extra?.counts || {};
@@ -55,7 +57,7 @@ export function UserEnquiries() {
         <DataTable loading={list.loading} rows={list.rows} empty={<EmptyState icon={MessageSquareText} title="No leads here" description="Leads appear when visitors use the enquiry form or save your contact." />} columns={[
           { key: 'from', label: 'From', render: (e) => <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-full bg-primary-soft font-semibold text-primary">{(e.name || '?')[0]}</span><div><p className="font-medium">{e.name}</p><p className="text-xs text-muted-foreground">{e.email || e.phone}{e.source === 'whatsapp' && <Badge tone="success" className="ml-1.5">WhatsApp</Badge>}</p></div></div> },
           { key: 'status', label: 'Status', render: (e) => <FilterSelect value={e.status || 'new'} onChange={(v) => quick(e, v)} options={STATUSES.map(([value, l]) => ({ value, label: l }))} placeholder={label(e.status)} /> },
-          { key: 'card', label: 'Profile', render: (e) => <Badge tone="outline">{e.vcard?.name}</Badge> },
+          { key: 'card', label: 'Profile', render: (e) => <div><Badge tone="outline">{e.vcard?.name}</Badge>{e.vcard?.user && e.vcard.user.id !== me?.id && <p className="mt-0.5 text-xs text-muted-foreground">{e.vcard.user.first_name} {e.vcard.user.last_name}</p>}</div> },
           { key: 'msg', label: 'Message', className: 'whitespace-normal', render: (e) => <div className="max-w-md"><p className="text-sm text-muted-foreground">{e.message}</p>{!!(e.tags || []).length && <div className="mt-1 flex flex-wrap gap-1">{e.tags.map((t) => <Badge key={t} tone="outline">{t}</Badge>)}</div>}{e.notes && <p className="mt-1 text-xs italic text-muted-foreground">Note: {e.notes.slice(0, 80)}</p>}</div> },
           { key: 'date', label: 'Received', render: (e) => <span className="text-xs text-muted-foreground">{fmtDateTime(e.created_at)}</span> },
           { key: '_a', label: '', className: 'text-right', render: (e) => <Actions><Action icon={Pencil} label="Status, tags & notes" onClick={() => setOpen(e)} />{e.email && <Action icon={ExternalLink} label="Reply" href={`mailto:${e.email}`} />}{e.source === 'whatsapp' && e.wa_id && <Action icon={ExternalLink} label="Reply on WhatsApp" href={`https://wa.me/${e.wa_id}`} />}<Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(e)} /></Actions> },

@@ -165,3 +165,20 @@ test('an organisation owner sees the analytics of every user, or of one user', a
   assert.equal((await c.get(`/api/user/analytics/company?member=${a.id}`)).status, 200);
   assert.equal((await c.get(`/api/user/analytics/company?member=${stranger.id}`)).status, 404);
 });
+
+test('an organisation owner sees and follows up the leads of their users, not of strangers', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const stranger = await makeUser({});
+  const tpl = (await M.Template.findOne({ where: { slug: 'vcard1' } })) || (await M.Template.create({ name: 'Ld tpl', slug: 'vcard1', status: true, defaults: {} }));
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Lead Co', seats: 3 });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
+  const mine = await M.Vcard.create({ user_id: a.id, name: 'Member card', url_alias: `ld${++seq}x`, status: true, template_id: tpl.id });
+  const theirs = await M.Vcard.create({ user_id: stranger.id, name: 'Other', url_alias: `lo${++seq}x`, status: true, template_id: tpl.id });
+  const e1 = await M.VcardEnquiry.create({ vcard_id: mine.id, name: 'Lead One', email: 'l1@example.test', message: 'hi' });
+  const e2 = await M.VcardEnquiry.create({ vcard_id: theirs.id, name: 'Lead Two', email: 'l2@example.test', message: 'hi' });
+  const c = client(ctx.base); await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' });
+  const l = await c.get('/api/user/enquiries'); assert.equal(l.status, 200, l.text);
+  assert.ok(l.body.data.some((x) => x.id === e1.id)); assert.ok(!l.body.data.some((x) => x.id === e2.id));
+  assert.equal((await c.patch(`/api/user/enquiries/${e1.id}`, { status: 'contacted' })).status, 200);
+  assert.equal((await c.patch(`/api/user/enquiries/${e2.id}`, { status: 'contacted' })).status, 404);
+});
