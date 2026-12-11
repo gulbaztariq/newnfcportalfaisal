@@ -450,8 +450,8 @@ function TeamTable({ rows, onFocus, focusId, onExport }) {
  * @param admin     platform view: no card picker, shows platform totals
  * @param embedded  used inside the Dashboard page: a section heading instead of the page header
  */
-export function AnalyticsDashboard({ endpoint, admin = false, company = false, initialCard = 'all', embedded = false }) {
-  const [f, setF] = useState({ ...INITIAL, card: initialCard });
+export function AnalyticsDashboard({ endpoint, admin = false, company = false, initialCard = 'all', initialMember = 'all', embedded = false }) {
+  const [f, setF] = useState({ ...INITIAL, card: initialCard, member: initialMember });
   const [res, setRes] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -668,7 +668,7 @@ export function UserAnalytics() {
   const [params] = useSearchParams();
   return <AnalyticsDashboard endpoint="/user/analytics" initialCard={params.get('card') || 'all'} />;
 }
-export function CompanyAnalytics() { return <AnalyticsDashboard endpoint="/user/analytics/company" company />; }
+export function CompanyAnalytics() { const [params] = useSearchParams(); return <AnalyticsDashboard endpoint="/user/analytics/company" company initialMember={params.get('member') || 'all'} />; }
 export function AdminCardAnalytics() { return <AnalyticsDashboard endpoint="/admin/dashboard/card-analytics" admin />; }
 /** the old per-card address now opens the new dashboard filtered to that card */
 export function LegacyCardAnalytics() { const { id } = useParams(); return <Navigate to={`/user/analytics?card=${id}`} replace />; }
