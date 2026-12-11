@@ -238,7 +238,7 @@ const CSS = String.raw`
 .l-sxwave .sec{padding:28px 18px 0}
 .l-sxwave .box,.l-sxwave .links a,.l-sxwave .social a,.l-sxwave .pays a,.l-sxwave .post,.l-sxwave .prod{background:color-mix(in srgb,var(--bg) 60%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,#fff 46%,transparent);box-shadow:0 22px 40px -32px color-mix(in srgb,var(--p) 80%,#000)}
 .l-sxwave.is-dark .box,.l-sxwave.is-dark .links a,.l-sxwave.is-dark .social a,.l-sxwave.is-dark .x-chips span{border-color:color-mix(in srgb,#fff 12%,transparent)}
-.l-sxwave .foot{padding-bottom:60px}
+.l-sxwave .foot{padding-bottom:16px}
 .l-sxwave~.x-tabbar{position:fixed;z-index:20;left:50%;bottom:12px;transform:translateX(-50%);width:min(452px,calc(100% - 20px));display:grid;grid-template-columns:1fr auto 1fr;align-items:end;padding:8px 10px;border-radius:30px;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid var(--line);box-shadow:0 22px 46px -16px rgba(0,0,0,.45);animation:vc-bar .8s .8s var(--ease) both}
 .l-sxwave~.x-tabbar.x-static{position:static;transform:none;margin:0 auto 20px;animation:none}
 .l-sxwave~.x-tabbar .x-actions{display:grid;grid-template-columns:1fr 1fr}

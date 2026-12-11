@@ -142,7 +142,7 @@ async function fromTransaction(txId, userId) {
   const total = Number(t.amount);
   return create({
     type: 'subscription', transaction_id: t.id, user_id: t.user_id, customer_name: t.user ? [t.user.first_name, t.user.last_name].map((x) => (/^[\s\-.]*$/.test(x || '') ? '' : String(x).trim())).filter(Boolean).join(' ') || 'Customer' : 'Customer', customer_email: t.user?.email,
-    items: [{ description: plan ? `${plan.name} plan (${planTerm(plan)})` : 'Subscription', quantity: 1, unit_price: r2(total - tax + Number(t.subscription?.discount || 0)) }],
+    items: [{ description: plan ? `${plan.name} - ${plan.kind === 'loyalty' ? 'Loyalty (stamp card) plan' : 'Business card plan'} (${planTerm(plan)})` : 'Subscription', quantity: 1, unit_price: r2(total - tax + Number(t.subscription?.discount || 0)) }],
     discount: t.subscription?.discount || 0, tax_name: plan?.tax_name || 'Tax', tax_rate: plan?.tax_rate || 0,
     paid_amount: t.status === 'paid' ? total : 0, currency_code: plan?.currency?.currency_code, currency_icon: plan?.currency?.currency_icon,
     issue_date: dayjs(t.created_at).format('YYYY-MM-DD'),

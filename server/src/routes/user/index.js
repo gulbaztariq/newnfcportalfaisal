@@ -29,6 +29,7 @@ const org = require('../../services/organisation');
 const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());
 const { trackStorage, removeOwned, requireFeature, featuresOf, allowedTemplateIds, isLoyaltyOnly } = require('./helpers');
 const cardfeatures = require('../../services/cardfeatures');
+const shortlinks = require('../../services/shortlinks');
 const { render: renderCard, vcardCsp } = require('../../views/templates/render');
 const { TEMPLATES: CATALOG, CATEGORIES, metaOf } = require('../../views/templates/catalog');
 const custom = require('../../views/templates/custom');
@@ -127,7 +128,7 @@ r.get('/vcards/:id', wrap(async (req, res) => {
     M.VcardTestimonial.findAll({ where: { vcard_id: v.id } }),
   ]);
   const sub = await links.subFor(v, req.user.id);
-  res.json({ data: { ...hideSecret(v), services, gallery, testimonials }, features: sub?.plan?.features || {}, link_plan: sub?.linked ? { name: sub.plan?.name, ends_at: sub.ends_at } : null, app_url: appUrl });
+  res.json({ data: { ...hideSecret(v), services, gallery, testimonials }, features: sub?.plan?.features || {}, link_plan: sub?.linked ? { name: sub.plan?.name, ends_at: sub.ends_at } : null, app_url: appUrl, short_url: shortlinks.shortUrl((await shortlinks.forVcard(v)).code) });
 }));
 
 const sectionsOf = (x) => Object.fromEntries(Object.entries(x || {}).filter(([k]) => SECTION_KEYS.includes(k)).map(([k, val]) => [k, toBool(val)]));
@@ -287,8 +288,12 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
   if (!features.seo) for (const k of ['site_title', 'meta_keyword', 'meta_description', 'google_analytics']) delete data[k];
   if (data.google_analytics && !/^(G|UA|GT)-[A-Z0-9-]+$/i.test(data.google_analytics)) fail(422, 'Validation failed', { google_analytics: 'Use the measurement ID, e.g. G-XXXXXXX' });
 
-  // the card link is printed on QR codes and written into NFC cards, so it never changes after the card is created
-  if (b.url_alias && String(b.url_alias).toLowerCase() !== v.url_alias) fail(422, 'Validation failed', { url_alias: 'The card link cannot be changed because it may already be printed on QR codes or written into NFC cards.' });
+  // a custom card link (like /gulbaz) can be renamed while it is free. The /r/ links used by QR codes and NFC cards never change, so they keep working.
+  if (b.url_alias && String(b.url_alias).toLowerCase() !== v.url_alias) {
+    const alias = String(b.url_alias).toLowerCase();
+    if (RESERVED.has(alias) || await M.Vcard.findOne({ where: { url_alias: alias, id: { [Op.ne]: v.id } } })) fail(422, 'Validation failed', { url_alias: 'This link is not available. Try another one.' });
+    data.url_alias = alias;
+  }
   if (b.template_id && Number(b.template_id) !== v.template_id) {
     const allowed = sub?.plan?.templates?.map((t) => t.id) || [];
     if (!allowed.includes(Number(b.template_id))) fail(422, 'Validation failed', { template_id: 'This template is not included in your plan' });
@@ -479,6 +484,7 @@ const menuUpload = makeUpload('vcards', { maxMb: 8 }).array('pages', 10);
 r.post('/vcards/:id/menu', menuUpload, trackStorage, wrap(async (req, res) => {
   const v = await ownVcard(req);
   const files = req.files || [];
+  if (!(await cardfeatures.featuresOf(v)).menu) { for (const f of files) removeOwned(req, fileUrl('vcards', f)); fail(422, 'Menu / catalogue is not included in your plan. Upgrade to unlock it.'); }
   if (!files.length) fail(422, 'Validation failed', { pages: 'Choose one or more images' });
   const cur = Array.isArray(v.menu_pages) ? v.menu_pages : [];
   const added = files.map((f) => fileUrl('vcards', f));
@@ -705,8 +711,17 @@ r.post('/webhooks/:id/test', wrap(async (req, res) => {
 r.get('/webhooks/:id/deliveries', wrap(async (req, res) => { const h = await ownHook(req); res.json({ data: await M.WebhookDelivery.findAll({ where: { webhook_id: h.id }, order: [['id', 'DESC']], limit: 30 }) }); }));
 
 /* =========================================================== subscription */
+/** an owner of a business card plan is offered card plans only, an owner of a loyalty plan only loyalty plans; nothing yet or both held: both kinds */
+async function planKinds(userId) {
+  const cur = await links.userPlan(userId); const loy = await subs.loyalty(userId);
+  const hasCards = !!cur && cur.plan?.kind !== 'loyalty'; const hasLoyalty = !!loy || cur?.plan?.kind === 'loyalty';
+  if (hasLoyalty && !hasCards) return ['loyalty'];
+  if (hasCards && !hasLoyalty) return ['cards'];
+  return ['cards', 'loyalty'];
+}
 r.get('/plans', wrap(async (req, res) => {
-  const plans = await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] });
+  const kinds = await planKinds(req.user.id);
+  const plans = (await M.Plan.findAll({ where: { status: true }, include: [M.Currency, { model: M.Template, attributes: ['id', 'name'] }], order: [['price', 'ASC']] })).filter((p) => kinds.includes(p.kind || 'cards'));
   const s = await settings.publicSettings();
   const gateways = [...payments.NAMES, 'manual_payment'].filter((g) => s[`${g}_enable`] === '1').map((g) => g.replace('_payment', ''));
   // the bank details to pay into: the ones written in Settings > Invoices, else the active bank and wallet accounts that have their details filled in (Finance > Accounts)
@@ -726,7 +741,7 @@ const receiptUpload = makeUpload('receipts', { types: DOC_TYPES, maxMb: 5 }).sin
 r.post('/subscribe', receiptUpload, wrap(async (req, res) => {
   validate(req.body, { plan_id: 'required', payment_type: `required|in:free,manual,${payments.NAMES.join(',')}` });
   const plan = await M.Plan.findOne({ where: { id: req.body.plan_id, status: true } });
-  if (!plan) fail(404, 'Plan not found');
+  if (!plan || !(await planKinds(req.user.id)).includes(plan.kind || 'cards')) fail(404, 'Plan not found');
   let quote;
   try { quote = await subs.applyCoupon(plan, req.body.coupon ? String(req.body.coupon).toUpperCase() : null); } catch (e) { fail(422, e.message); }
 

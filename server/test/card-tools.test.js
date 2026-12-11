@@ -27,13 +27,19 @@ test('a new card gets a generated link; a typed link is ignored and two cards wi
   assert.equal(b.status, 201, b.text); assert.notEqual(b.body.data.url_alias, a.body.data.url_alias);
 });
 
-test('the card link cannot be changed by the owner; saving with the same link still works', async () => {
-  const v = await mk(owner);
-  const bad = await oc.put(`/api/user/vcards/${v.id}`, { name: 'Renamed', url_alias: 'something-else' });
-  assert.equal(bad.status, 422); assert.ok(bad.body.errors?.url_alias);
+test('the owner can rename the card link to a free one; taken or reserved links are refused; the same link still saves', async () => {
+  const v = await mk(owner); const other = await mk(owner);
+  const taken = await oc.put(`/api/user/vcards/${v.id}`, { name: 'Renamed', url_alias: other.url_alias });
+  assert.equal(taken.status, 422); assert.ok(taken.body.errors?.url_alias);
+  assert.equal((await oc.put(`/api/user/vcards/${v.id}`, { name: 'Renamed', url_alias: 'admin' })).status, 422, 'reserved');
   assert.equal((await M.Vcard.findByPk(v.id)).url_alias, v.url_alias, 'link untouched');
   const ok = await oc.put(`/api/user/vcards/${v.id}`, { name: 'Renamed', url_alias: v.url_alias.toUpperCase() });
-  assert.equal(ok.status, 200, ok.text); assert.equal((await M.Vcard.findByPk(v.id)).name, 'Renamed');
+  assert.equal(ok.status, 200, ok.text); assert.equal((await M.Vcard.findByPk(v.id)).url_alias, v.url_alias);
+  const fresh = `fresh-${Date.now().toString(36)}`;
+  const moved = await oc.put(`/api/user/vcards/${v.id}`, { name: 'Renamed', url_alias: fresh });
+  assert.equal(moved.status, 200, moved.text); assert.equal((await M.Vcard.findByPk(v.id)).url_alias, fresh);
+  assert.equal((await oc.get(`/api/user/vcards/check-alias?alias=${fresh}&id=${v.id}`)).body.available, true, 'own link counts as available');
+  assert.equal((await oc.get(`/api/user/vcards/check-alias?alias=${other.url_alias}&id=${v.id}`)).body.available, false);
 });
 
 test('live preview shows unsaved text and accounts without saving them, and is private to the owner', async () => {

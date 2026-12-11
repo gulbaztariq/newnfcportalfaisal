@@ -50,7 +50,7 @@ const SERIF = new Set(['Playfair Display', 'Lora', 'Cormorant Garamond', 'Fraunc
 const MONO = new Set(['JetBrains Mono', 'IBM Plex Mono']);
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const COLORS = ['primary', 'secondary', 'background', 'text', 'accent', 'heading', 'button', 'button_text', 'icon', 'border', 'surface', 'bg2'];
+const COLORS = ['primary', 'secondary', 'background', 'text', 'accent', 'heading', 'button', 'button_text', 'icon', 'hover', 'hover_icon', 'border', 'surface', 'bg2'];
 const FONT_KEYS = ['font', 'heading_font', 'name_font'];
 const ENUMS = {
   radius: ['sharp', 'soft', 'round'],
@@ -139,6 +139,7 @@ function customOf(t, { layout, bg, dark }) {
     vars.push(`--btn:${o.button}`, `--onbtn:${on}`); cls.push('c-btn');
   } else if (o.button_text) { vars.push(`--onbtn:${o.button_text}`); cls.push('c-onbtn'); }
   if (o.icon) { vars.push(`--icn:${o.icon}`); cls.push('c-icn'); }
+  if (o.hover || o.hover_icon) { const hv = o.hover || null; vars.push(`--hv:${hv || 'var(--p)'}`, `--hvc:${o.hover_icon || (hv ? readable(hv) : 'var(--onp)')}`); cls.push('c-hv'); }
   if (o.accent) vars.push(`--chip:color-mix(in srgb,${o.accent} ${dark ? 20 : 13}%,transparent)`, `--acc:${o.accent}`), cls.push('c-acc');
   if (o.border) vars.push(`--line:${o.border}`);
   if (o.surface) vars.push(`--card:${o.surface}`), cls.push('c-sf');
@@ -174,6 +175,8 @@ const CUSTOM_CSS = String.raw`
 .wrap.c-btn~.sticky .main{background:var(--btn);color:var(--onbtn)}
 .wrap.c-onbtn .save,.wrap.c-onbtn .btn{color:var(--onbtn)}
 .wrap.c-icn .x-a:not(:hover) i,.wrap.c-icn .social a:not(:hover),.wrap.c-icn .row>i:not(.go),.wrap.c-icn .act:not(:hover),.wrap.c-icn .links a i,.wrap.c-icn .pays a i,.wrap.c-icn .svc .ic,.wrap.c-icn .sec h3 i{color:var(--icn)}
+.wrap.c-hv .social a:hover,.wrap.c-hv .act:hover,.wrap.c-hv .links a:hover i,.wrap.c-hv .pays a:hover i{background:var(--hv);color:var(--hvc);border-color:var(--hv)}
+.wrap.c-hv .act:hover span,.wrap.c-hv .social a:hover i,.wrap.c-hv .social a:hover svg{color:var(--hvc)}
 .wrap.c-acc .company,.wrap.c-acc .hours .d.today,.wrap.c-acc .hours .d.today span:last-child,.wrap.c-acc .svc .more,.wrap.c-acc .prod .price,.wrap.c-acc .name i{color:var(--acc)}
 .wrap.c-acc .hours .d.today span:first-child:after{background:var(--acc)}
 .wrap.c-sf .box,.wrap.c-sf .links a,.wrap.c-sf .social a,.wrap.c-sf .pays a,.wrap.c-sf .post,.wrap.c-sf .prod,.wrap.c-sf .lcard{background:var(--card)}

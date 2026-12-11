@@ -29,7 +29,7 @@ const PALETTES = [
   ['Ocean', '#0369a1', '#06b6d4', '#f2f9fc', '#0c2a3f'], ['Neon night', '#22d3ee', '#f0abfc', '#05060d', '#eaf6ff'], ['Rose quartz', '#be185d', '#f9a8d4', '#fff5f8', '#4a1030'],
   ['Forest', '#166534', '#a3a35b', '#f6f8f3', '#142514'], ['Graphite', '#9ca3af', '#d4af37', '#0c0c0e', '#ececf0'], ['Sand', '#8a6f5a', '#c9a27e', '#faf7f2', '#2b2520'],
 ];
-const MORE_COLORS = [['heading', 'Headings'], ['accent', 'Accent'], ['button', 'Buttons'], ['button_text', 'Button text'], ['icon', 'Icons'], ['surface', 'Card surface'], ['border', 'Borders']];
+const MORE_COLORS = [['heading', 'Headings'], ['accent', 'Accent'], ['button', 'Buttons'], ['button_text', 'Button text'], ['icon', 'Icons'], ['hover', 'Icon hover background'], ['hover_icon', 'Icon hover colour'], ['surface', 'Card surface'], ['border', 'Borders']];
 const opt = (pairs, first = 'Template default') => [{ value: '', label: first }, ...pairs.map(([value, label]) => ({ value, label }))];
 const BG_TYPES = [['', 'Template'], ['solid', 'Solid'], ['linear', 'Gradient'], ['radial', 'Radial'], ['mesh', 'Soft mesh'], ['dots', 'Dots'], ['grid', 'Grid'], ['lines', 'Lines'], ['animated', 'Moving'], ['image', 'Image']];
 const PANELS = [['colors', Palette, 'Colours'], ['type', Type, 'Typography'], ['layout', LayoutTemplate, 'Layout'], ['background', ImageIcon, 'Background'], ['buttons', MousePointerClick, 'Buttons & icons'], ['motion', Sparkles, 'Animation']];

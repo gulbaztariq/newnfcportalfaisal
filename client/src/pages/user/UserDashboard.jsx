@@ -93,7 +93,6 @@ export default function UserDashboard() {
                 </Menu>
               )}
               {canCreate && <ButtonLink as={Link} to="/user/profiles/create" variant={d.vcards?.length ? 'ghost' : 'white'} className={d.vcards?.length ? 'border border-white/20 bg-white/10 text-white hover:bg-white/20' : ''}><Plus />New Profile</ButtonLink>}
-              <ButtonLink as={Link} to="/user/nfc-orders" className="border border-white/20 bg-white/10 text-white hover:bg-white/20"><Nfc />Order NFC card</ButtonLink>
             </div>
           </div>
           <div className="relative hidden size-40 md:block"><Ripples color="bg-white/10" /><span className="absolute inset-0 m-auto grid size-20 place-items-center rounded-full bg-linear-to-br from-violet-500 to-fuchsia-500 shadow-2xl"><Nfc className="size-9" /></span></div>
