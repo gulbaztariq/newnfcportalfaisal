@@ -23,6 +23,7 @@ export const adminMenu = (user) => filterMenu([
     group: 'Sales', items: [
       { label: 'Orders', icon: ShoppingBag, to: '/admin/orders', perm: 'orders' },
       { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
+      MODULES.organisation && { label: 'Organisations', icon: Building2, to: '/admin/organisations', perm: 'users' },
       { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Products', icon: Nfc, to: '/admin/products', perm: 'products' },
       { label: 'Categories', icon: Tags, to: '/admin/product-categories', perm: 'products' },

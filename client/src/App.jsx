@@ -167,6 +167,7 @@ export default function App() {
                 <Route path="dashboard" element={<A.Dashboard />} />
                 <Route path="admins" element={<A.Users role="admin" />} />
                 <Route path="users" element={<A.Users role="user" />} />
+                <Route path="organisations" element={MODULES.organisation ? <A.Users role="user" orgOnly /> : <Navigate to="/admin/dashboard" replace />} />
                 <Route path="users/:id" element={<A.UserDetail />} />
                 <Route path="templates" element={<A.Templates />} />
                 <Route path="profiles" element={<A.Vcards />} />
