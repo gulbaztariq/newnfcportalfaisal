@@ -79,11 +79,11 @@ r.delete('/vcards/:id/products/:pid', wrap(async (req, res) => {
 const myVcardIds = async (req) => (await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id'] })).map((v) => v.id);
 r.get('/appointments', wrap(async (req, res) => {
   const p = paginate(req);
-  const where = { vcard_id: await myVcardIds(req) };
+  const where = { vcard_id: await org.teamCardIds(req.user) };
   if (req.query.status) where.status = req.query.status;
   if (req.query.vcard_id) where.vcard_id = Number(req.query.vcard_id);
   if (req.query.from) where.date = { [Op.gte]: req.query.from };
-  const { rows, count } = await M.Appointment.findAndCountAll({ where, include: [{ model: M.Vcard, attributes: ['id', 'name', 'url_alias'] }], order: [['date', 'DESC'], ['from_time', 'DESC']], limit: p.limit, offset: p.offset });
+  const { rows, count } = await M.Appointment.findAndCountAll({ where, include: [{ model: M.Vcard, attributes: ['id', 'name', 'url_alias', 'user_id'], include: [org.ownerInclude()] }], order: [['date', 'DESC'], ['from_time', 'DESC']], limit: p.limit, offset: p.offset });
   res.json(paged(rows, count, p));
 }));
 r.get('/appointments/calendar', wrap(async (req, res) => {
@@ -179,7 +179,7 @@ r.delete('/vcards/:id/pages/:pid', wrap(async (req, res) => {
 /* ============================================ newsletter subscribers */
 r.get('/subscribers', wrap(async (req, res) => {
   const p = paginate(req);
-  const { rows, count } = await M.VcardSubscriber.findAndCountAll({ where: { vcard_id: await myVcardIds(req) }, include: [{ model: M.Vcard, attributes: ['id', 'name'] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
+  const { rows, count } = await M.VcardSubscriber.findAndCountAll({ where: { vcard_id: await org.teamCardIds(req.user) }, include: [{ model: M.Vcard, attributes: ['id', 'name', 'user_id'], include: [org.ownerInclude()] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
   res.json(paged(rows, count, p));
 }));
 r.delete('/subscribers/:sid', wrap(async (req, res) => {

@@ -717,13 +717,13 @@ for (const [path, Model, fields, rules] of [
 const LEAD_STATUS = ['new', 'contacted', 'qualified', 'won', 'lost'];
 r.get('/enquiries', wrap(async (req, res) => {
   const p = paginate(req);
-  const ids = (await M.Vcard.findAll({ where: { user_id: req.user.id }, attributes: ['id'] })).map((v) => v.id);
+  const ids = await org.teamCardIds(req.user); // an organisation owner also sees the enquiries of their users' cards
   const where = { vcard_id: ids };
   if (LEAD_STATUS.includes(req.query.status)) where.status = req.query.status;
   if (req.query.vcard_id && ids.includes(Number(req.query.vcard_id))) where.vcard_id = Number(req.query.vcard_id);
   const q = String(req.query.search || '').trim().slice(0, 80);
   if (q) where[Op.or] = ['name', 'email', 'phone', 'message', 'notes', 'tags'].map((f) => ({ [f]: { [Op.like]: `%${q.replace(/[%_]/g, '\\$&')}%` } }));
-  const { rows, count } = await M.VcardEnquiry.findAndCountAll({ where, include: [{ model: M.Vcard, attributes: ['id', 'name'] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
+  const { rows, count } = await M.VcardEnquiry.findAndCountAll({ where, include: [{ model: M.Vcard, attributes: ['id', 'name', 'user_id'], include: [org.ownerInclude()] }], order: [['id', 'DESC']], limit: p.limit, offset: p.offset });
   const tally = await M.VcardEnquiry.findAll({ where: { vcard_id: ids }, attributes: ['status', [fn('COUNT', col('id')), 'n']], group: ['status'], raw: true });
   const body = paged(rows, count, p);
   body.counts = Object.fromEntries(LEAD_STATUS.map((st) => [st, Number(tally.find((x) => (x.status || 'new') === st)?.n || 0)]));
@@ -732,7 +732,7 @@ r.get('/enquiries', wrap(async (req, res) => {
 /** follow-up fields the owner can change: status, tags, notes */
 r.patch('/enquiries/:id', wrap(async (req, res) => {
   const e = await M.VcardEnquiry.findByPk(req.params.id, { include: [M.Vcard] });
-  if (!e || e.vcard.user_id !== req.user.id) fail(404, 'Not found');
+  if (!e || !(await org.teamCardIds(req.user)).includes(e.vcard_id)) fail(404, 'Not found'); // an organisation owner also follows up their users' leads
   const b = req.body || {}; const data = {};
   if (b.status !== undefined) { if (!LEAD_STATUS.includes(b.status)) fail(422, 'Choose a valid status', { status: 'Choose a valid status' }); data.status = b.status; }
   if (b.tags !== undefined) {
@@ -745,7 +745,7 @@ r.patch('/enquiries/:id', wrap(async (req, res) => {
 }));
 r.delete('/enquiries/:id', wrap(async (req, res) => {
   const e = await M.VcardEnquiry.findByPk(req.params.id, { include: [M.Vcard] });
-  if (!e || e.vcard.user_id !== req.user.id) fail(404, 'Not found');
+  if (!e || !(await org.teamCardIds(req.user)).includes(e.vcard_id)) fail(404, 'Not found'); // an organisation owner also follows up their users' leads
   await e.destroy();
   res.json({ message: 'Deleted' });
 }));

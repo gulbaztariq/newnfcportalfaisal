@@ -48,7 +48,7 @@ async function ownOrder(req) {
 }
 r.get('/product-orders', wrap(async (req, res) => {
   const p = paginate(req);
-  const where = { vcard_id: await ownCards(req) };
+  const where = { vcard_id: await require('../../services/organisation').teamCardIds(req.user) };
   for (const k of ['status', 'payment_status', 'kind']) if (req.query[k]) where[k] = req.query[k];
   if (req.query.vcard_id) where.vcard_id = where.vcard_id.filter((id) => id === Number(req.query.vcard_id));
   const q = (req.query.search || '').trim();

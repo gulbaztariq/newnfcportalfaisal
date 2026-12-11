@@ -32,7 +32,7 @@ const SOCIAL_KIND = { social_static: 'static', social_dynamic: 'dynamic', social
 const LINK_KINDS = [{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }];
 const afterDisc = (price, t, v) => Math.max(0, t === 'percent' ? price * (1 - Math.min(100, Number(v) || 0) / 100) : t === 'fixed' ? price - (Number(v) || 0) : price);
 let lineId = 0;
-const newLink = () => ({ on: false, users: [], redirects: 0 });
+const newLink = () => ({ on: false, users: [], bulk: { on: false, name: '', kind: 'vcard', plan_id: '', price: '', count: '' } });
 const mkLine = (o = {}) => ({ key: ++lineId, product_id: '', variant: '', quantity: 1, unit_price: '', disc_type: 'fixed', disc_value: '', link: newLink(), ...o });
 const newLine = () => mkLine();
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -120,10 +120,16 @@ export default function OrderWizard() {
   const discountOf = (l) => (saleOf(l) === null ? 0 : (actualOf(l) - saleOf(l)) * (Number(l.quantity) || 1));
   // each product with its link switch on gets its own links, one per piece: every user has their own name, link type, plan and (optionally) plan price
   const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
-  const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
-  const redirectsOf = (l) => Math.max(0, Math.min(200, Math.floor(Number(l.link?.redirects)) || 0)); // extra redirect links: no plan, no user
-  const redirectSpecs = (l) => Array.from({ length: redirectsOf(l) }, (_, i) => ({ kind: 'redirect', names: [`Redirect link ${i + 1}`], title: `Redirect link ${i + 1}` }));
-  const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
+  // several links with the same plan: one name, one plan and a number; the links are named "Name 1", "Name 2"...
+  const bulkOf = (l) => (l.link?.bulk?.on ? { name: '', kind: 'vcard', plan_id: '', price: '', count: '', ...l.link.bulk } : null);
+  const bulkCount = (l) => Math.max(1, Math.min(500, Math.floor(Number(bulkOf(l)?.count)) || 1));
+  const linkCountOf = (l) => (bulkOf(l) ? bulkCount(l) : Math.max(1, Number(l.quantity) || 1));
+  const usersOf = (l) => {
+    const bk = bulkOf(l);
+    if (bk) return Array.from({ length: bulkCount(l) }, (_, i) => ({ name: bk.name.trim() ? (bulkCount(l) === 1 ? bk.name.trim() : `${bk.name.trim()} ${i + 1}`) : '', kind: bk.kind, plan_id: bk.plan_id, price: bk.price }));
+    return Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
+  };
+  const setBulk = (l, patch) => setLink(l, { bulk: { ...(l.link.bulk || {}), ...patch } });
   // the plans are priced apart from the cards: every link with a plan adds the plan price (or the price typed for it)
   const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price })));
   const payload = () => ({
@@ -196,7 +202,7 @@ export default function OrderWizard() {
   const setLink = (l, patch) => setLine(l.key, { link: { ...l.link, ...patch } });
   const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'redirect') { raw[i].plan_id = ''; raw[i].price = ''; } setLink(l, { users: raw }); };
   const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...(l.link.users?.[i] || {}), kind: u[0].kind, plan_id: u[0].plan_id } : l.link.users?.[0] || {})) }); };
-  const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l) + redirectsOf(l), 0);
+  const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
 
   const validate = () => {
     const e = {};
@@ -233,7 +239,7 @@ export default function OrderWizard() {
         customer_type: planChange ? 'existing' : 'guest', user_id: planChange ? form.customer.id : undefined, guest_customer_id: planChange ? undefined : form.guest?.id,
         advance_amount: form.advance_on ? form.advance_amount : undefined, advance_account_id: form.advance_on && form.advance_account_id ? form.advance_account_id : undefined,
       };
-      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => [...usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price, names: [u.name.trim()], title: u.name.trim() })), ...redirectSpecs(l)]) }));
+      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price, names: [u.name.trim()], title: u.name.trim() }))) }));
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
@@ -351,10 +357,27 @@ export default function OrderWizard() {
                               <div className="space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
-                                  {qty > 1 && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
+                                  {qty > 1 && !bulkOf(l) && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
                                 </div>
-                                <Field label="Redirect links to add" hint="Extra links that only open an address you set later. No user and no plan. Leave 0 for none."><Input type="text" inputMode="numeric" autoComplete="off" className="max-w-40" value={l.link.redirects || ''} placeholder="0" onChange={(e) => setLink(l, { redirects: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Field>
-                                {usersOf(l).map((u, k) => {
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/40 p-3">
+                                  <div><p className="text-sm font-medium">Many links with the same plan?</p><p className="text-xs text-muted-foreground">Type one name and a number. Links are named "Car sticker 1", "Car sticker 2"...</p></div>
+                                  <Segmented id={`bk-${l.key}`} value={l.link.bulk?.on ? 'yes' : 'no'} onChange={(v) => setBulk(l, { on: v === 'yes', count: l.link.bulk?.count || String(Math.max(1, Number(l.quantity) || 1)) })} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
+                                </div>
+                                {bulkOf(l) && (() => {
+                                  const bk = bulkOf(l); const pl = (meta.plans || []).find((x) => String(x.id) === String(bk.plan_id));
+                                  return (
+                                    <div className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-5">
+                                      <Field label="Name" required hint={bk.name.trim() ? `${bk.name.trim()} 1, ${bk.name.trim()} 2...` : undefined}><Input value={bk.name} autoComplete="off" onChange={(e) => setBulk(l, { name: e.target.value })} placeholder="e.g. Car sticker" /></Field>
+                                      <Field label="Number of links" required><Input type="text" inputMode="numeric" autoComplete="off" value={bk.count} placeholder="1" onChange={(e) => setBulk(l, { count: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Field>
+                                      <Field label="Link type"><Select value={bk.kind} onChange={(v) => setBulk(l, { kind: v, ...(v === 'redirect' ? { plan_id: '', price: '' } : {}) })} options={LINK_KINDS} /></Field>
+                                      {bk.kind === 'redirect'
+                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
+                                        : <Field label="Plan" required={bk.kind === 'vcard'}><Select value={bk.plan_id} onChange={(v) => setBulk(l, { plan_id: v, price: '' })} placeholder="Choose a plan" allowEmpty={bk.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>}
+                                      {bk.kind !== 'redirect' && (bk.kind === 'vcard' || bk.plan_id) ? <Field label="Plan price (each)" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={bk.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setBulk(l, { price: decimal(e.target.value) })} /></Field> : <span />}
+                                    </div>
+                                  );
+                                })()}
+                                {!bulkOf(l) && usersOf(l).map((u, k) => {
                                   const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
                                   return (
                                     <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_7rem]">
