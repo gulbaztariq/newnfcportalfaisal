@@ -76,9 +76,9 @@ const COMMON = `
 & .cs-owner{display:flex;align-items:center;gap:12px}
 & .cs-owner p{margin:0;font-size:13px;opacity:.9;display:grid}
 & .cs-owner b{font-size:18px}
-& .cs-av{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none}
-& .cs .avatar{width:100%;height:100%;object-fit:cover;display:block}
-& .cs .avatar.ph{display:grid;place-items:center;font-weight:700;background:rgba(127,127,127,.2)}
+& .cs-av{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none;display:grid;place-items:center;background:rgba(127,127,127,.18)}
+& .cs .cs-av .avatar{position:static;inset:auto;float:none;margin:0;padding:0;transform:none;border:0;box-shadow:none;width:100%;height:100%;max-width:none;border-radius:50%;object-fit:cover;object-position:center;display:block}
+& .cs .cs-av .avatar.ph{display:grid;place-items:center;font-weight:700;font-size:20px;line-height:1;background:transparent;color:inherit}
 & .cs-card{border-radius:20px;padding:16px;border:1px solid rgba(127,127,127,.28)}
 & .cs-row{display:flex;justify-content:space-between;align-items:center;margin:6px 0;gap:12px}
 & .cs-row span{opacity:.7}
