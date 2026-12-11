@@ -43,6 +43,8 @@ async function safeSync(log = () => {}) {
   if (await dropOldStampUnique(log)) added.push('stamp_programs: one-campaign limit removed');
   const tpl = await syncTemplates(log);
   if (tpl) added.push(`${tpl} new template(s)`);
+  const retired = await retireTemplates(log);
+  if (retired) added.push(`${retired} template(s) removed`);
   const moved = await alignSubscriptionKinds();
   if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
   if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
@@ -124,9 +126,9 @@ async function dropOldStampUnique(log = () => {}) {
 /** Every template of the catalogue gets its database row (the one cards, plans and the picker use). Existing rows are left alone. Returns how many were added. */
 async function syncTemplates(log = () => {}) {
   const { Template } = require('../models');
-  const { TEMPLATES } = require('../views/templates/catalog');
+  const { TEMPLATES, RETIRED } = require('../views/templates/catalog');
   const fresh = [];
-  for (const t of TEMPLATES) {
+  for (const t of TEMPLATES.filter((x) => !RETIRED.includes(x.slug))) {
     const [row, created] = await Template.findOrCreate({ where: { slug: t.slug }, defaults: { name: t.name, profession: t.profession, defaults: t.defaults } });
     if (!row.defaults || !Object.keys(row.defaults).length) await row.update({ defaults: t.defaults });
     if (created) { fresh.push(row); log(`+ template ${t.slug} ${t.name}`); }
@@ -147,6 +149,19 @@ async function syncTemplates(log = () => {}) {
   return fresh.length;
 }
 
+/** designs taken out of the offer: removed when no profile or link uses them, otherwise only switched off so nobody can pick them */
+async function retireTemplates(log = () => {}) {
+  const { Template, Vcard, ShortLink } = require('../models');
+  const { RETIRED } = require('../views/templates/catalog');
+  let gone = 0;
+  for (const row of await Template.findAll({ where: { slug: RETIRED } })) {
+    const used = (await Vcard.count({ where: { template_id: row.id } })) + (await ShortLink.count({ where: { template_id: row.id } }));
+    if (used) { if (row.status) { await row.update({ status: false }); log(`~ template ${row.slug} switched off (still used by ${used})`); } continue; }
+    await row.setPlans([]); await row.destroy(); gone += 1; log(`- template ${row.slug} ${row.name} removed`);
+  }
+  return gone;
+}
+
 /** a subscription keeps a copy of its plan's kind; when a plan was switched to Loyalty, subscriptions made earlier still sit in the card-plan slot */
 async function alignSubscriptionKinds() {
   const { Subscription, Plan } = require('../models');
@@ -161,4 +176,4 @@ async function alignSubscriptionKinds() {
   return n;
 }
 
-module.exports = { safeSync, syncTemplates, alignSubscriptionKinds };
+module.exports = { safeSync, syncTemplates, retireTemplates, alignSubscriptionKinds };

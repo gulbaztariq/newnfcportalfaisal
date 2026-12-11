@@ -379,3 +379,16 @@ test('social-only pages through the real route: selectable preview, public page,
     assert.ok(/href="https:\/\/[^"]*instagram/.test(r.text), 'the demo profile shows its social links');
   }
 });
+
+test('retired designs are never created and are removed when nothing uses them', async () => {
+  const dbsync = require('../src/services/dbsync'); const { RETIRED } = require('../src/views/templates/catalog'); const { Template, Vcard, User } = require('../src/models');
+  await dbsync.syncTemplates();
+  assert.equal(await Template.count({ where: { slug: RETIRED } }), 0, 'not created by the sync');
+  const free = await Template.create({ name: 'Old free', slug: 'vcard3', status: true, defaults: {} });
+  const used = await Template.create({ name: 'Old used', slug: 'vcard5', status: true, defaults: {} });
+  const u = await User.create({ first_name: 'T', email: `ret_${Date.now()}@example.test`, password: 'x', role: 'user' });
+  await Vcard.create({ user_id: u.id, template_id: used.id, name: 'c', url_alias: `ret${Date.now()}`, status: true });
+  await dbsync.retireTemplates();
+  assert.equal(await Template.findByPk(free.id), null, 'unused one removed');
+  assert.equal((await Template.findByPk(used.id)).status, false, 'used one switched off');
+});
