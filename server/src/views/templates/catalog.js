@@ -80,7 +80,12 @@ const metaOf = (t) => ({ featured: FEATURED.has(t.slug), category: categoryOf(t)
 
 const T = (slug, name, profession, layout, primary, secondary, background, text, font) => ({ slug, name, profession, layout, defaults: { primary, secondary, background, text, font } });
 
+/** designs taken out of the offer: never created, removed from the database when no profile uses them (their code stays so a profile that still uses one keeps rendering) */
+const RETIRED = ['vcard3', 'vcard5', 'vcard6', 'vcard8', 'vcard35', 'vcard45', 'vcard95', 'vcard97', 'vcard106', 'vcard110', 'vcard113', 'vcard114', 'vcard115', 'vcard116', 'vcard117', 'vcard120', 'vcard121', 'vcard125', 'vcard130', 'vcard131', 'vcard135', 'vcard137',
+  'vcard148', 'vcard152', 'vcard159', 'vcard160', 'vcard162', 'vcard167', 'vcard172', 'vcard174', 'vcard182', 'vcard188'];
+
 module.exports = {
+  RETIRED,
   FONTS: F,
   SOCIAL_LAYOUTS,
   BAR_LAYOUTS,
