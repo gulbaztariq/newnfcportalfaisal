@@ -157,18 +157,27 @@ app.use((err, req, res, _next) => {
   res.status(status).send(errorPage(status, status === 404 ? 'Not found' : 'Something went wrong', message));
 });
 
+/** the same safe upgrade as Settings > General > Upgrade database: missing columns and tables, new templates and the one-time data steps. A failure is logged and the app still runs. Runs once per process. */
+let upgrading = null;
+function upgradeOnce() {
+  upgrading ||= (async () => {
+    try { await sequelize.authenticate(); const added = await require('./services/dbsync').safeSync(); if (added.length) console.log(`[db] upgraded: ${added.join(', ')}`); } catch (e) { console.error('[db] automatic upgrade failed:', e.original?.sqlMessage || e.message); }
+  })();
+  return upgrading;
+}
+
 async function start() {
   if (config.isProd && (config.jwtSecret === 'dev-secret' || config.jwtSecret.startsWith('change-me'))) {
     throw new Error('Set a strong JWT_SECRET environment variable before running in production');
   }
   await sequelize.authenticate();
   if (config.db.dialect === 'sqlite') await sequelize.query('PRAGMA foreign_keys = ON');
-  // the same safe upgrade as Settings > General > Upgrade database: missing columns and tables, new templates and the one-time data steps. A failure is logged and the app still starts.
-  try { const added = await require('./services/dbsync').safeSync(); if (added.length) console.log(`[db] upgraded: ${added.join(', ')}`); } catch (e) { console.error('[db] automatic upgrade failed:', e.original?.sqlMessage || e.message); }
+  await upgradeOnce();
   require('./services/jobs').start();
   require('./services/wagateway').start(); // WhatsApp QR numbers (idle unless switched on in Admin > WhatsApp leads)
   app.listen(config.port, '0.0.0.0', () => console.log(`Server running on ${config.appUrl} (port ${config.port})`));
 }
 if (require.main === module) start().catch((e) => { console.error('Failed to start:', e.message); process.exit(1); });
+else if (config.env !== 'test') upgradeOnce(); // started by a host's loader (cPanel / Passenger) that calls listen itself: start() never runs there, so upgrade on load
 
 module.exports = app;
