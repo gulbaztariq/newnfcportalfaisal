@@ -254,30 +254,10 @@ function BankAccountsCard({ v, form }) {
 }
 
 export function PaymentLinksTab({ v, form, locked, Upgrade }) {
-  const list = v.payment_links || [];
-  const upd = (i, patch) => form.set('payment_links', list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
     <>
     {v.sections?.payments === false && <div className="rounded-2xl border border-warning/30 bg-warning-soft p-4 text-sm">The <b>Pay Me</b> section is switched off, so nothing here is shown on your card. Turn it on under <b>Design &rsaquo; Sections</b>.</div>}
     <BankAccountsCard v={v} form={form} />
-    <Card>
-      <CardHeader icon={Wallet} title="Payment links" description="Let people pay you straight from your card (PayPal.me, Stripe links, UPI...)"
-        actions={!locked('payment_links') && <Button size="sm" onClick={() => form.set('payment_links', [...list, { label: '', url: '', type: 'link' }])}><Plus />Add</Button>} />
-      <CardBody>
-        {locked('payment_links') ? <Upgrade what="Payment links" /> : !list.length ? <EmptyState icon={Wallet} title="No payment links yet" /> : (
-          <div className="space-y-2">
-            {list.map((l, i) => (
-              <motion.div layout key={i} className="flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3">
-                <div className="w-40"><Select value={l.type} onChange={(x) => upd(i, { type: x })} options={PAY_TYPES} /></div>
-                <Input className="min-w-36 flex-1" placeholder="Label, e.g. Pay with PayPal" value={l.label} onChange={(e) => upd(i, { label: e.target.value })} />
-                <Input className="min-w-52 flex-[2]" placeholder="https://" value={l.url} onChange={(e) => upd(i, { url: e.target.value })} />
-                <Button variant="danger-soft" size="icon" onClick={() => form.set('payment_links', list.filter((_, j) => j !== i))} aria-label="Remove"><Trash2 /></Button>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </CardBody>
-    </Card>
     </>
   );
 }
