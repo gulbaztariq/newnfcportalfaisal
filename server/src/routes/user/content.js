@@ -8,6 +8,7 @@ const { wrap, fail, validate, pick, toBool, paginate, paged } = require('../../u
 const { makeUpload, fileUrl, removeFile } = require('../../middleware/upload');
 const { trackStorage, removeOwned, ownVcardOf, featuresOf, requireFeature } = require('./helpers');
 const mail = require('../../services/mail');
+const { issueToken, IMP_COOKIE } = require('../../middleware/auth');
 const ai = require('../../services/ai');
 const subs = require('../../services/subscription');
 const perms = require('../../services/permissions');
@@ -272,6 +273,16 @@ r.post('/organisation/members', wrap(async (req, res) => {
   org.logEvent(owner.id, req.actor || req.user, 'member_added', `Added ${member.fullName()} as ${member.company_role}`, { member_id: member.id });
   // the password goes back to the manager once (they keep the members' logins); it is never stored in plain text
   res.status(201).json({ data: memberJson(member), password, invite_url, invite_sent, message: invite_url ? (invite_sent ? 'User added. An invitation to choose a password was e-mailed.' : 'User added. Share the invitation link with them.') : 'User added' });
+}));
+r.post('/organisation/members/:mid/impersonate', wrap(async (req, res) => {
+  if (req.actor) fail(403, 'Only the organisation owner can sign in as a user');
+  if (req.impersonator) fail(422, 'Go back to your own account first');
+  const m = await memberOf(req, { secrets: true });
+  if (!m.is_active || !org.canSignIn(m)) fail(422, 'Unlock this user first');
+  org.logEvent(m.organisation_id, req.user, 'member_impersonated', `Signed in as ${m.fullName()}`, { member_id: m.id });
+  issueToken(res, req.user, IMP_COOKIE); // a fresh session of the owner to come back to
+  issueToken(res, m);
+  res.json({ message: `You are now signed in as ${m.fullName()}` });
 }));
 r.post('/organisation/members/:mid/resend-invite', wrap(async (req, res) => {
   const m = await memberOf(req);
