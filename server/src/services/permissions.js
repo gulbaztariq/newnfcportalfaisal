@@ -42,7 +42,6 @@ const COMPANY_MODULES = {
   shortlinks: 'Short links',
   orders: 'NFC orders',
   analytics: 'Analytics',
-  billing: 'Plans & billing',
   members: 'Team members (add, lock, block, reset passwords, announcements)',
 };
 

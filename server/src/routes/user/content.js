@@ -253,7 +253,8 @@ r.get('/organisation/members', wrap(async (req, res) => {
   const members = await M.User.findAll({ where: { organisation_id: owner.id }, order: [['id', 'DESC']] });
   const counts = await M.Vcard.count({ where: { user_id: members.map((m) => m.id) }, group: ['user_id'] });
   const byUser = Object.fromEntries(counts.map((c) => [c.user_id, c.count]));
-  res.json({ data: members.map((m) => memberJson(m, byUser)), limit: await org.seatLimit(owner), modules: perms.COMPANY_MODULES, defaults: { manager: perms.DEFAULTS.company_manager, supervisor: perms.DEFAULTS.company_supervisor }, lockable: org.LOCKABLE, is_owner: !req.actor });
+  const planOf = Object.fromEntries(await Promise.all(members.map(async (m) => { const sub = await require('../../services/subscription').current(m.id); return [m.id, sub?.plan ? { name: sub.plan.name, ends_at: sub.ends_at } : null]; })));
+  res.json({ data: members.map((m) => ({ ...memberJson(m, byUser), plan: planOf[m.id] })), limit: await org.seatLimit(owner), modules: perms.COMPANY_MODULES, defaults: { manager: perms.DEFAULTS.company_manager, supervisor: perms.DEFAULTS.company_supervisor }, lockable: org.LOCKABLE, is_owner: !req.actor });
 }));
 r.post('/organisation/members', wrap(async (req, res) => {
   const owner = await orgOwner(req);
