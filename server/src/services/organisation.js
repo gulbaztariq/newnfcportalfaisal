@@ -279,10 +279,16 @@ async function teamCardIds(user) {
   if (user.is_organisation) owners.push(...(await M().User.findAll({ where: { organisation_id: user.id }, attributes: ['id'], raw: true })).map((u) => u.id));
   return (await M().Vcard.findAll({ where: { user_id: owners }, attributes: ['id'], raw: true })).map((v) => v.id);
 }
+/** the user's own id and, for an organisation owner, the ids of every user in the organisation (for viewing) */
+async function teamUserIds(user) {
+  if (!user.is_organisation) return [user.id];
+  return [user.id, ...(await M().User.findAll({ where: { organisation_id: user.id }, attributes: ['id'], raw: true })).map((u) => u.id)];
+}
+const nameMap = async (ids) => Object.fromEntries((await M().User.findAll({ where: { id: ids }, attributes: ['id', 'first_name', 'last_name', 'email'] })).map((u) => [u.id, `${u.first_name} ${u.last_name || ''}`.trim() || u.email]));
 const ownerInclude = () => ({ model: M().User, attributes: ['id', 'first_name', 'last_name'] });
 
 module.exports = {
-  teamCardIds, ownerInclude,
+  teamCardIds, ownerInclude, teamUserIds, nameMap,
   LOCKED_MESSAGE, ORG_STATUSES, ROLES, LOCKABLE, CARD_FIELDS, cleanLocks, lockedOf, isLocked, canSignIn, isLive, stripCardLocks, stripProfileLocks,
   cleanBrand, styleCard, applyBrand, profileOf, seatLimit, seatsUsed, randomPassword, credentialsMail, createMember, parseCsv, importMembers, announce, logEvent, timeline, fullName,
 };

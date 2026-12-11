@@ -27,8 +27,11 @@ async function card(l) {
 
 /** every link and card the signed-in e-mail owns, for the dashboard */
 r.get('/links', wrap(async (req, res) => {
-  const rows = await M.ShortLink.findAll({ where: { user_id: req.user.id, kind: { [Op.ne]: null } }, order: [['claimed_at', 'DESC'], ['id', 'DESC']] });
-  const data = []; for (const l of rows) data.push(await card(l));
+  const orgs = require('../../services/organisation');
+  const team = await orgs.teamUserIds(req.user); // an organisation owner also sees their users' links
+  const rows = await M.ShortLink.findAll({ where: { user_id: team, kind: { [Op.ne]: null } }, order: [['claimed_at', 'DESC'], ['id', 'DESC']] });
+  const names = team.length > 1 ? await orgs.nameMap(team) : {};
+  const data = []; for (const l of rows) data.push({ ...(await card(l)), owner_name: l.user_id !== req.user.id ? names[l.user_id] || null : null });
   res.json({ data });
 }));
 

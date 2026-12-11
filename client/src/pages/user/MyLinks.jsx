@@ -100,6 +100,7 @@ function LinkCard({ l, reload, ask }) {
         <Badge tone={tone} dot>{label}</Badge>
       </div>
       <p className="mt-4 truncate font-display text-lg font-semibold">{title}</p>
+      {l.owner_name && <p className="truncate text-xs font-medium text-primary">{l.owner_name}</p>}
       {l.redirect_url && <p className="truncate text-xs font-medium text-warning">Redirected to {l.redirect_url}</p>}
       <p className="truncate text-xs text-muted-foreground">{l.kind_label}{l.vcard?.occupation ? ` · ${l.vcard.occupation}` : ''}</p>
       <button type="button" onClick={copy} className="mt-3 flex cursor-pointer items-center gap-1.5 truncate text-left font-mono text-xs font-semibold text-primary hover:underline"><Copy className="size-3 shrink-0" />{l.short_url.replace(/^https?:\/\//, '')}</button>
@@ -109,13 +110,13 @@ function LinkCard({ l, reload, ask }) {
         <span className="flex items-center gap-1.5" title="The plan this card link was activated with. It can differ from the account plan in the sidebar."><CalendarClock className="size-3.5" />{l.plan?.name ? `Card plan: ${l.plan.name}` : 'Plan'}{l.expires_at ? ` · until ${fmtDate(l.expires_at)}` : ''}</span>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {l.state === 'details_pending' ? <Button size="sm" onClick={() => ask('details', l)}>Add details</Button> : (
+        {l.state === 'details_pending' ? (l.owner_name ? <Badge tone="warning">Waiting for their details</Badge> : <Button size="sm" onClick={() => ask('details', l)}>Add details</Button>) : (
           <>
             <ButtonLink size="sm" variant="outline" href={open} target="_blank" rel="noreferrer"><ExternalLink />Open</ButtonLink>
-            {l.vcard ? <ButtonLink as={Link} size="sm" to={`/user/profiles/${l.vcard.id}/edit`}><Pencil />Edit card</ButtonLink> : <Button size="sm" onClick={() => ask('destination', l)} disabled={l.locked}><Pencil />Edit link</Button>}
+            {l.vcard ? <ButtonLink as={Link} size="sm" to={`/user/profiles/${l.vcard.id}/edit`}><Pencil />Edit card</ButtonLink> : !l.owner_name && <Button size="sm" onClick={() => ask('destination', l)} disabled={l.locked}><Pencil />Edit link</Button>}
           </>
         )}
-        <Menu>
+        {!l.owner_name && <Menu>
           <MenuTrigger asChild><button type="button" className="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="More"><MoreHorizontal className="size-4" /></button></MenuTrigger>
           <MenuContent>
             <MenuItem icon={Copy} onSelect={copy}>Copy link</MenuItem>
@@ -126,7 +127,7 @@ function LinkCard({ l, reload, ask }) {
             <MenuItem icon={MailX} onSelect={() => ask('reset', l)}>Reset the e-mail</MenuItem>
             <MenuItem icon={ArrowRightLeft} onSelect={() => ask('move', l)}>Move to another e-mail</MenuItem>
           </MenuContent>
-        </Menu>
+        </Menu>}
       </div>
     </Card>
   );

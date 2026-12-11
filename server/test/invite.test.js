@@ -182,3 +182,18 @@ test('an organisation owner sees and follows up the leads of their users, not of
   assert.equal((await c.patch(`/api/user/enquiries/${e1.id}`, { status: 'contacted' })).status, 200);
   assert.equal((await c.patch(`/api/user/enquiries/${e2.id}`, { status: 'contacted' })).status, 404);
 });
+
+test('an organisation owner sees the links of their users, not of strangers', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const stranger = await makeUser({});
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Link Co', seats: 3 });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
+  const mk = (uid, t) => M.ShortLink.create({ code: `lk${++seq}${Math.random().toString(36).slice(2, 6)}`, title: t, user_id: uid, kind: 'redirect', target_type: 'url', target_url: 'https://example.com' });
+  const l1 = await mk(a.id, 'Member link'); const l2 = await mk(stranger.id, 'Stranger link');
+  const c = client(ctx.base); await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' });
+  const s = await c.get('/api/user/short-links'); assert.equal(s.status, 200, s.text);
+  assert.ok(s.body.data.some((x) => x.id === l1.id && x.owner_name)); assert.ok(!s.body.data.some((x) => x.id === l2.id));
+  const l = await c.get('/api/user/links'); assert.ok(l.body.data.some((x) => x.id === l1.id)); assert.ok(!l.body.data.some((x) => x.id === l2.id));
+  assert.equal((await c.get(`/api/user/short-links/${l1.id}/stats`)).status, 200);
+  assert.equal((await c.get(`/api/user/short-links/${l2.id}/stats`)).status, 404);
+});
