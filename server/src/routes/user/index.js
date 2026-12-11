@@ -24,6 +24,9 @@ const fs = require('fs');
 
 const r = express.Router();
 r.use(requireRole('user'), companyWorkspace);
+// an organisation account does not buy or change plans, earn affiliate money or delete itself: staff manage each user's plan from the admin panel
+r.use((req, _res, next) => (req.user.is_organisation && (/^\/(plans|subscribe|coupon|payment|transactions|affiliation|withdrawals)/.test(req.path) || (req.method === 'DELETE' && req.path === '/account'))
+  ? next(new HttpError(403, 'Plans and billing are managed by the administrator for organisation accounts.')) : next()));
 const org = require('../../services/organisation');
 // organisation members whose organisation locked card management
 const cardsUnlocked = (req, _res, next) => (org.isLocked(req.user, 'manage_cards') ? next(new HttpError(403, 'Your organisation manages your cards. Please contact your organisation administrator.')) : next());

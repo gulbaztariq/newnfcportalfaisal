@@ -62,7 +62,7 @@ export const adminMenu = (user) => filterMenu([
       { label: 'Plans', icon: Package, to: '/admin/plans', perm: 'plans' },
       { label: 'Subscriptions', icon: Receipt, to: '/admin/subscriptions', perm: 'subscriptions' },
       { label: 'Cash Payments', icon: Banknote, to: '/admin/cash-payments', perm: 'payments' },
-      { label: 'Transactions', icon: ArrowLeftRight, to: '/admin/transactions', perm: 'transactions' },
+      !user?.is_organisation && { label: 'Transactions', icon: ArrowLeftRight, to: '/admin/transactions', perm: 'transactions' },
       { label: 'Coupon Codes', icon: TicketPercent, to: '/admin/coupon-codes', perm: 'coupons' },
       { label: 'Affiliations', icon: Network, perm: 'affiliations', children: [{ label: 'Affiliation Users', to: '/admin/affiliations' }, { label: 'Withdrawals', to: '/admin/withdrawals' }] },
     ],
@@ -126,10 +126,10 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
   },
   {
     group: 'Account', items: [
-      { label: 'Plans & Billing', icon: Package, to: '/user/plans', perm: 'billing' },
-      { label: 'Transactions', icon: Receipt, to: '/user/transactions', perm: 'billing' },
-      { label: 'Invoices', icon: FileText, to: '/user/invoices', perm: 'billing' },
-      { label: 'Affiliation', icon: Wallet, to: '/user/affiliation', perm: 'billing' },
+      !user?.is_organisation && { label: 'Plans & Billing', icon: Package, to: '/user/plans', perm: 'billing' },
+      !user?.is_organisation && { label: 'Transactions', icon: Receipt, to: '/user/transactions', perm: 'billing' },
+      !user?.is_organisation && { label: 'Invoices', icon: FileText, to: '/user/invoices', perm: 'billing' },
+      !user?.is_organisation && { label: 'Affiliation', icon: Wallet, to: '/user/affiliation', perm: 'billing' },
       MODULES.organisation && { label: 'Organisation', icon: Building2, to: '/user/organisation', perm: 'members' },
       !['manager', 'supervisor'].includes(user?.company_role) && { label: 'Settings', icon: Settings, to: '/user/settings' },
       { label: 'Profile', icon: UserCircle, to: '/user/profile' },

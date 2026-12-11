@@ -361,6 +361,7 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
           { key: 'r', label: 'Role', render: (m) => <Badge tone={m.company_role === 'manager' ? 'primary' : m.company_role === 'supervisor' ? 'info' : 'neutral'}>{ROLE_LABEL[m.company_role] || 'Member'}</Badge> },
           { key: 's', label: 'Status', render: (m) => <StatusPill value={m.org_status} /> },
           { key: 'l', label: 'Locks', render: (m) => (m.locked_fields?.length ? <Tip content={m.locked_fields.map((k) => meta.lockable[k]).join(', ')}><span className="inline-flex items-center gap-1 text-sm text-warning"><Lock className="size-3.5" />{m.locked_fields.length}</span></Tip> : <span className="text-muted-foreground">-</span>) },
+          { key: 'p', label: 'Plan', render: (m) => (m.plan ? <div><p className="text-sm font-medium">{m.plan.name}</p><p className="text-xs text-muted-foreground">{m.plan.ends_at ? `until ${fmtDate(m.plan.ends_at)}` : 'no expiry'}</p></div> : <span className="text-muted-foreground">-</span>) },
           { key: 'c', label: 'Cards', render: (m) => <span className="font-medium">{m.vcards_count}</span> },
           { key: 'll', label: 'Last login', render: (m) => <span className="text-muted-foreground">{m.last_login_at ? fmtDate(m.last_login_at) : 'Never'}</span> },
           {
