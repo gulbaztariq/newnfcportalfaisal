@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Youtube as YtIcon, Instagram as InstaIcon, Linkedin as LinkedIcon } from '@/components/BrandIcons';
 import {
   Film, Image as ImageIcon, Code2, MapPin, Plus, Trash2, Wallet, FileText, QrCode, Download,
-  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck, Wifi, Car,
+  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck, Wifi, Car, Briefcase,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -66,6 +66,56 @@ export function CarTab({ v, form, locked, Upgrade, vcardId }) {
             {T('emergency2_phone', 'Emergency contact 2 phone', { maxLength: 25, inputMode: 'tel' })}
           </div>
           <Field label="Note for first responders"><Textarea rows={3} maxLength={300} value={c.note || ''} onChange={(e) => set({ note: e.target.value })} /></Field>
+        </CardBody>
+      </Card>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------- luggage details (lost baggage tag profiles) */
+export function BagTab({ v, form, locked, Upgrade, vcardId }) {
+  const c = (v.extras || {}).bag || {};
+  const set = (patch) => form.set('extras', { ...(v.extras || {}), bag: { enabled: true, ...c, ...patch } });
+  const [busy, setBusy] = useState(false);
+  if (locked('bag_details')) return <Card><CardHeader icon={Briefcase} title="Luggage details" /><CardBody><Upgrade what="Luggage details" /></CardBody></Card>;
+  const upload = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try { const fd = new FormData(); fd.append('photo', file); const d = await run(api.post(`/user/vcards/${vcardId}/bag-photo`, fd), 'Bag photo saved'); set({ photo: d.data.photo }); } catch { /* run() already showed the error */ } finally { setBusy(false); }
+  };
+  const drop = async () => { try { await run(api.delete(`/user/vcards/${vcardId}/bag-photo`), 'Bag photo removed'); set({ photo: '' }); } catch { /* shown */ } };
+  const T = (key, label, props = {}) => <Field label={label}><Input value={c[key] || ''} onChange={(e) => set({ [key]: e.target.value })} {...props} /></Field>;
+  return (
+    <>
+      <Card>
+        <CardHeader icon={Briefcase} title="Luggage details" description="Shown on your bag tag page so whoever finds the bag can recognise it and reach you." />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {T('tag', 'Tag number', { maxLength: 30, placeholder: 'e.g. NFC-1042', className: 'uppercase' })}
+            {T('brand', 'Brand', { maxLength: 40, placeholder: 'Samsonite' })}
+            {T('kind', 'Type of bag', { maxLength: 40, placeholder: 'Suitcase, backpack...' })}
+            {T('color', 'Colour', { maxLength: 30, placeholder: 'Blue' })}
+            {T('size', 'Size', { maxLength: 30, placeholder: 'Large / 28 in' })}
+            {T('trip', 'Trip (optional)', { maxLength: 80, placeholder: 'Lahore to Dubai, 14 Jan' })}
+            {T('reward', 'Reward (optional)', { maxLength: 80, placeholder: 'Reward for returning it' })}
+          </div>
+          <Field label="Bag photo" hint="A clear picture helps staff match the bag quickly (up to 5 MB)">
+            <div className="flex items-center gap-3">
+              {c.photo && <img src={c.photo} alt="" className="h-20 w-32 rounded-xl border object-cover" />}
+              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              {c.photo && <Button type="button" variant="outline" onClick={drop}>Remove</Button>}
+            </div>
+          </Field>
+          <Field label="Message to the finder"><Textarea rows={3} maxLength={300} value={c.note || ''} onChange={(e) => set({ note: e.target.value })} /></Field>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader icon={ShieldCheck} title="Other people to call" description="If you cannot answer, the finder can call these people. Add only numbers you are happy to share." />
+        <CardBody className="grid gap-4 sm:grid-cols-2">
+          {T('contact_name', 'Contact 1 name', { maxLength: 60 })}
+          {T('contact_phone', 'Contact 1 phone', { maxLength: 25, inputMode: 'tel' })}
+          {T('contact2_name', 'Contact 2 name', { maxLength: 60 })}
+          {T('contact2_phone', 'Contact 2 phone', { maxLength: 25, inputMode: 'tel' })}
         </CardBody>
       </Card>
     </>

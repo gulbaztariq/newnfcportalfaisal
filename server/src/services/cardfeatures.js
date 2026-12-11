@@ -48,6 +48,7 @@ function restrictCard(card, f) {
   if (c.extras?.hide_email) { c.email = null; c.alternative_email = null; } // the owner chose not to publish their e-mail address
   if (!f.menu) { c.menu_pages = []; c.menu_title = null; c.menu_desc = null; }
   if (!f.car_details && c.extras) c.extras = { ...c.extras, car: null };
+  if (!f.bag_details && c.extras) c.extras = { ...c.extras, bag: null };
   if (!f.wifi && c.extras) c.extras = { ...c.extras, wifi: null };
   return c;
 }

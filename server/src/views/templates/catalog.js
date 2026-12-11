@@ -50,7 +50,7 @@ const BAR_LAYOUTS = new Set(['local', 'shopfront', 'clinic', 'estate', 'bistro',
 const LINK_LAYOUTS = new Set(['lkember', 'lkmidnight', 'lkglass', 'lkmint', 'lkcream', 'lkneon', 'lkroyal', 'lksunset', 'lkmono', 'lkcandy']);
 // signature collection (signature.js): designs with their own page structure, category, description and default design
 const SIGNATURE_LAYOUTS = Object.keys(require('./signature').ARCH);
-const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Car Sticker'];
+const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Car Sticker', 'Luggage Tag'];
 const META = {};
 /** signature template: catalogue entry plus its gallery metadata. `extra` holds default custom options (see custom.js). */
 const S = (slug, name, profession, layout, category, description, [primary, secondary, background, text], font, extra = {}) => {
@@ -260,5 +260,11 @@ module.exports = {
     S('vcard193', 'Parking Pass', 'Signature: Car sticker', 'cstpass', 'Car Sticker', 'A gradient header with the car photo and a ticket-style pass that carries the plate.', ['#7c3aed', '#ec4899', '#f8fafc', '#111827'], F.jakarta),
     S('vcard194', 'Clean Owner', 'Signature: Car sticker', 'cstclean', 'Car Sticker', 'Calm and minimal: the owner first, a quiet plate card and one very large green call button.', ['#16a34a', '#86efac', '#ffffff', '#14201a'], F.inter),
     S('vcard195', 'Rescue Red', 'Signature: Car sticker', 'cstrescue', 'Car Sticker', 'Emergency first: a red banner, blood group and emergency contacts on top, then the plate and the owner.', ['#dc2626', '#f97316', '#fff7f5', '#1f1111'], F.archivo),
+    // luggage tag pages (signature9.js): lost-bag page with the bag photo, tag number, trip, reward and call buttons
+    S('vcard196', 'Bag Tag', 'Signature: Luggage tag', 'lugtag', 'Luggage Tag', 'A white luggage-tag shape with a strap and punched hole, the bag photo, tag number and big call buttons.', ['#2563eb', '#60a5fa', '#ffffff', '#111827'], F.outfit),
+    S('vcard197', 'Departure Board', 'Signature: Luggage tag', 'lugboard', 'Luggage Tag', 'An airport departure board in amber on black: tag number, trip and reward in flight-board lines.', ['#f59e0b', '#fbbf24', '#0b0d12', '#e5e7eb'], F.chakra),
+    S('vcard198', 'Boarding Pass', 'Signature: Luggage tag', 'lugpass', 'Luggage Tag', 'A ticket with a dashed tear-off edge that carries the bag photo, tag number and trip as pass fields.', ['#0ea5e9', '#38bdf8', '#f1f5f9', '#0f172a'], F.jakarta),
+    S('vcard199', 'Clean Return', 'Signature: Luggage tag', 'lugclean', 'Luggage Tag', 'Calm and minimal: the owner first, one very large call button and the bag details in a quiet card.', ['#0f766e', '#5eead4', '#ffffff', '#10201f'], F.inter),
+    S('vcard200', 'Found It', 'Signature: Luggage tag', 'lugfound', 'Luggage Tag', 'A friendly green thank-you banner, the reward up front and round call buttons for whoever found the bag.', ['#16a34a', '#86efac', '#f7fff9', '#112016'], F.nunito),
   ],
 };

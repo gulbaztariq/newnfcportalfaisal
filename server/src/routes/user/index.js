@@ -247,6 +247,18 @@ const cleanCar = (c, old, features) => {
   };
   return out;
 };
+/** luggage tag details: text only here; the photo has its own upload and is kept as it was */
+const cleanBag = (c, old, features) => {
+  if (!features.bag_details || !c || typeof c !== 'object') return null;
+  const s = (val, n) => String(val ?? '').trim().slice(0, n).replace(/[\r\n]+/g, ' ');
+  return {
+    enabled: toBool(c.enabled), tag: s(c.tag, 30).toUpperCase(), brand: s(c.brand, 40), kind: s(c.kind, 40), color: s(c.color, 30), size: s(c.size, 30),
+    trip: s(c.trip, 80), reward: s(c.reward, 80), note: String(c.note ?? '').trim().slice(0, 300),
+    contact_name: s(c.contact_name, 60), contact_phone: s(c.contact_phone, 25).replace(/[^\d+ ()-]/g, ''),
+    contact2_name: s(c.contact2_name, 60), contact2_phone: s(c.contact2_phone, 25).replace(/[^\d+ ()-]/g, ''),
+    photo: old?.photo || '',
+  };
+};
 const cleanWifi = (w, features) => {
   if (!w || typeof w !== 'object') return null;
   const ssid = cutStr(w.ssid, 32); const security = ['WPA', 'WEP', 'nopass'].includes(w.security) ? w.security : 'WPA';
@@ -385,6 +397,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
       ...cleanSocialPrefs(x), hide_email: toBool(x.hide_email),
       wifi: cleanWifi(x.wifi, features),
       car: cleanCar(x.car, v.extras?.car, features),
+      bag: cleanBag(x.bag, v.extras?.bag, features),
     };
   } else delete data.extras;
   if (b.qr_settings) {
@@ -532,6 +545,24 @@ r.delete('/vcards/:id/car-photo', wrap(async (req, res) => {
   const x = v.extras || {};
   if (x.car?.photo) { removeOwned(req, x.car.photo); await v.update({ extras: { ...x, car: { ...x.car, photo: '' } } }); }
   res.json({ data: { photo: '' }, message: 'Car photo removed' });
+}));
+
+const bagUpload = makeUpload('vcards', { maxMb: 5 }).single('photo');
+r.post('/vcards/:id/bag-photo', bagUpload, trackStorage, wrap(async (req, res) => {
+  const v = await ownVcard(req);
+  if (!(await cardfeatures.featuresOf(v)).bag_details) { if (req.file) removeOwned(req, fileUrl('vcards', req.file)); fail(422, 'Luggage details are not included in your plan. Upgrade to unlock them.'); }
+  if (!req.file) fail(422, 'Validation failed', { photo: 'Choose a picture of the bag' });
+  const x = v.extras || {}; const bag = x.bag || {};
+  if (bag.photo) removeOwned(req, bag.photo);
+  const photo = fileUrl('vcards', req.file);
+  await v.update({ extras: { ...x, bag: { ...bag, photo } } });
+  res.json({ data: { photo }, message: 'Bag photo saved' });
+}));
+r.delete('/vcards/:id/bag-photo', wrap(async (req, res) => {
+  const v = await ownVcard(req);
+  const x = v.extras || {};
+  if (x.bag?.photo) { removeOwned(req, x.bag.photo); await v.update({ extras: { ...x, bag: { ...x.bag, photo: '' } } }); }
+  res.json({ data: { photo: '' }, message: 'Bag photo removed' });
 }));
 
 r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, res) => {

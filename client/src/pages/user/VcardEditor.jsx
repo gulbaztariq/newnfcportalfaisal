@@ -15,7 +15,7 @@ import CopyToCards from './CopyToCards';
 import DesignStudio, { LivePreview, useDesignHistory, designOf, themePayload } from './DesignStudio';
 import { toast } from 'sonner';
 import AiButton from '@/components/AiButton';
-import { MediaTab, PaymentLinksTab, LegalTab, WifiTab, CarTab, QrTab, AppointmentsTab, ProductsTab, BlogTab, PagesTab, AdvancedExtras } from './EditorExtras';
+import { MediaTab, PaymentLinksTab, LegalTab, WifiTab, CarTab, BagTab, QrTab, AppointmentsTab, ProductsTab, BlogTab, PagesTab, AdvancedExtras } from './EditorExtras';
 import { GripVertical, Eye, EyeOff, BookOpen, Upload } from 'lucide-react';
 import { Copy } from 'lucide-react';
 import { Film, Package, CalendarClock, Newspaper, FileStack, Wallet as WalletIcon, QrCode as QrIcon, Scale, BarChart3 } from 'lucide-react';
@@ -52,13 +52,13 @@ const TABS = [
   ['basic', IdCard, 'Basic details'], ['design', Palette, 'Design'], ['menu', BookOpen, 'Menu / catalogue'], ['media', Film, 'Media & embeds'], ['social', Share2, 'Social links'],
   ['links', Link2, 'Custom links'], ['services', Briefcase, 'Services'], ['products', Package, 'Products'], ['gallery', Images, 'Gallery'],
   ['testimonials', MessageSquareQuote, 'Testimonials'], ['appointments', CalendarClock, 'Appointments'], ['blog', Newspaper, 'Blog'],
-  ['pages', FileStack, 'Custom pages'], ['payments', WalletIcon, 'Payments & bank accounts'], ['hours', Clock, 'Business hours'], ['wifi', Wifi, 'Wi-Fi'], ['car', Car, 'Car details'], ['qr', QrIcon, 'QR code'],
+  ['pages', FileStack, 'Custom pages'], ['payments', WalletIcon, 'Payments & bank accounts'], ['hours', Clock, 'Business hours'], ['wifi', Wifi, 'Wi-Fi'], ['car', Car, 'Car details'], ['bag', Briefcase, 'Luggage details'], ['qr', QrIcon, 'QR code'],
   ['legal', Scale, 'Terms & privacy'], ['advanced', Settings2, 'Advanced & SEO'],
 ];
 
 /* the plan feature each tab needs; tabs without an entry are always available */
 const CONTACT_KEYS = ['whatsapp', 'website']; // set under Contact details in the plan; the other networks are Social links
-const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details' };
+const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details', bag: 'bag_details' };
 
 export default function VcardEditor() {
   const { id } = useParams();
@@ -374,6 +374,7 @@ export default function VcardEditor() {
             {tab === 'blog' && <BlogTab vcardId={id} alias={data.url_alias} locked={locked} Upgrade={Upgrade} onChanged={() => setRev((r) => r + 1)} />}
             {tab === 'pages' && <PagesTab vcardId={id} alias={data.url_alias} locked={locked} Upgrade={Upgrade} onChanged={() => setRev((r) => r + 1)} />}
             {tab === 'payments' && <PaymentLinksTab v={v} form={form} locked={locked} Upgrade={Upgrade} />}
+            {tab === 'bag' && <BagTab v={v} form={form} locked={locked} Upgrade={Upgrade} vcardId={id} />}
             {tab === 'car' && <CarTab v={v} form={form} locked={locked} Upgrade={Upgrade} vcardId={id} />}
             {tab === 'wifi' && <WifiTab v={v} form={form} locked={locked} Upgrade={Upgrade} />}
             {tab === 'qr' && <QrTab v={v} form={form} locked={locked} vcardId={id} alias={data.url_alias} rev={rev} />}
