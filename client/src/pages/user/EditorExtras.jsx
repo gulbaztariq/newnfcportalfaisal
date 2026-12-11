@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Youtube as YtIcon, Instagram as InstaIcon, Linkedin as LinkedIcon } from '@/components/BrandIcons';
 import {
   Film, Image as ImageIcon, Code2, MapPin, Plus, Trash2, Wallet, FileText, QrCode, Download,
-  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck, Wifi,
+  CalendarClock, Package, Copy, Landmark, Smartphone, Pencil, Newspaper, FileStack, X, Globe2, Upload, CheckCircle2, Clock3, ShieldCheck, Wifi, Car,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -19,6 +19,58 @@ const RichText = lazy(() => import('@/components/ui/RichText'));
 const Editor = (p) => <Suspense fallback={<Skeleton className="h-48 rounded-xl" />}><RichText {...p} /></Suspense>;
 const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
 export const LANGUAGES = [['en', 'English'], ['ar', 'Arabic (RTL)'], ['ur', 'Urdu (RTL)'], ['fa', 'Persian (RTL)'], ['hi', 'Hindi'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'], ['pt', 'Portuguese'], ['it', 'Italian'], ['tr', 'Turkish'], ['ru', 'Russian'], ['zh', 'Chinese'], ['vi', 'Vietnamese']];
+
+/* ------------------------------------------------------------- car details (car sticker profiles) */
+export function CarTab({ v, form, locked, Upgrade, vcardId }) {
+  const c = (v.extras || {}).car || {};
+  const set = (patch) => form.set('extras', { ...(v.extras || {}), car: { enabled: true, ...c, ...patch } });
+  const [busy, setBusy] = useState(false);
+  if (locked('car_details')) return <Card><CardHeader icon={Car} title="Car details" /><CardBody><Upgrade what="Car details" /></CardBody></Card>;
+  const upload = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try { const fd = new FormData(); fd.append('photo', file); const d = await run(api.post(`/user/vcards/${vcardId}/car-photo`, fd), 'Car photo saved'); set({ photo: d.data.photo }); } catch { /* run() already showed the error */ } finally { setBusy(false); }
+  };
+  const drop = async () => { try { await run(api.delete(`/user/vcards/${vcardId}/car-photo`), 'Car photo removed'); set({ photo: '' }); } catch { /* shown */ } };
+  const T = (key, label, props = {}) => <Field label={label} error={form.errors[`car_${key}`]}><Input value={c[key] || ''} onChange={(e) => set({ [key]: e.target.value })} {...props} /></Field>;
+  return (
+    <>
+      <Card>
+        <CardHeader icon={Car} title="Car details" description="Shown on your sticker page: the number plate, the car and its photo." />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {T('reg', 'Number plate', { maxLength: 20, placeholder: 'e.g. ABC 123', className: 'uppercase' })}
+            {T('make', 'Make', { maxLength: 40, placeholder: 'Toyota' })}
+            {T('model', 'Model', { maxLength: 40, placeholder: 'Corolla' })}
+            {T('color', 'Colour', { maxLength: 30, placeholder: 'White' })}
+            {T('year', 'Year', { maxLength: 4, inputMode: 'numeric', placeholder: '2022' })}
+          </div>
+          <Field label="Car photo" hint="A clear picture helps people confirm they are scanning the right car (up to 5 MB)">
+            <div className="flex items-center gap-3">
+              {c.photo && <img src={c.photo} alt="" className="h-20 w-32 rounded-xl border object-cover" />}
+              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              {c.photo && <Button type="button" variant="outline" onClick={drop}>Remove</Button>}
+            </div>
+          </Field>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader icon={ShieldCheck} title="Emergency information" description="Shown to anyone who scans the sticker, so add only what you are happy to share." />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Blood group"><Select value={c.blood_group || ''} allowEmpty placeholder="Not shown" onChange={(x) => set({ blood_group: x })} options={['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => ({ value: b, label: b }))} /></Field>
+            {T('insurance', 'Insurance company', { maxLength: 80 })}
+            {T('emergency_name', 'Emergency contact 1 name', { maxLength: 60 })}
+            {T('emergency_phone', 'Emergency contact 1 phone', { maxLength: 25, inputMode: 'tel' })}
+            {T('emergency2_name', 'Emergency contact 2 name', { maxLength: 60 })}
+            {T('emergency2_phone', 'Emergency contact 2 phone', { maxLength: 25, inputMode: 'tel' })}
+          </div>
+          <Field label="Note for first responders"><Textarea rows={3} maxLength={300} value={c.note || ''} onChange={(e) => set({ note: e.target.value })} /></Field>
+        </CardBody>
+      </Card>
+    </>
+  );
+}
 
 /* ------------------------------------------------------------- media */
 export function MediaTab({ v, form, locked, Upgrade, vcardId, onVideo }) {

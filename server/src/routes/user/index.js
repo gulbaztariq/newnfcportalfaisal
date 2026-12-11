@@ -234,6 +234,19 @@ const cleanSocial = (o, strict = false) => {
   return out;
 };
 /** the Wi-Fi a card offers: a name (max 32), a password (8-63, none for an open network) and the security type */
+/** car sticker details: only text is accepted here; the photo is set by its own upload and kept as it was */
+const cleanCar = (c, old, features) => {
+  if (!features.car_details || !c || typeof c !== 'object') return null;
+  const s = (val, n) => String(val ?? '').trim().slice(0, n).replace(/[\r\n]+/g, ' ');
+  const out = {
+    enabled: toBool(c.enabled), reg: s(c.reg, 20).toUpperCase(), make: s(c.make, 40), model: s(c.model, 40), color: s(c.color, 30), year: s(c.year, 4).replace(/\D/g, ''),
+    blood_group: /^(A|B|AB|O)[+-]$/.test(String(c.blood_group || '')) ? c.blood_group : '', note: String(c.note ?? '').trim().slice(0, 300),
+    emergency_name: s(c.emergency_name, 60), emergency_phone: s(c.emergency_phone, 25).replace(/[^\d+ ()-]/g, ''),
+    emergency2_name: s(c.emergency2_name, 60), emergency2_phone: s(c.emergency2_phone, 25).replace(/[^\d+ ()-]/g, ''),
+    insurance: s(c.insurance, 80), photo: old?.photo || '',
+  };
+  return out;
+};
 const cleanWifi = (w, features) => {
   if (!w || typeof w !== 'object') return null;
   const ssid = cutStr(w.ssid, 32); const security = ['WPA', 'WEP', 'nopass'].includes(w.security) ? w.security : 'WPA';
@@ -371,6 +384,7 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
       dob_icon: /^ri-[a-z0-9-]{2,40}$/.test(String(x.dob_icon || '')) ? x.dob_icon : '', store_id: storeId, whatsapp_text: str(x.whatsapp_text, 300).replace(/[\r\n]+/g, ' '),
       ...cleanSocialPrefs(x), hide_email: toBool(x.hide_email),
       wifi: cleanWifi(x.wifi, features),
+      car: cleanCar(x.car, v.extras?.car, features),
     };
   } else delete data.extras;
   if (b.qr_settings) {
@@ -500,6 +514,24 @@ r.put('/vcards/:id/menu', wrap(async (req, res) => {
   for (const u of cur.filter((x) => !keep.includes(x))) removeOwned(req, u);
   await v.update({ menu_pages: keep });
   res.json({ data: { menu_pages: keep }, message: 'Menu updated' });
+}));
+
+const carUpload = makeUpload('vcards', { maxMb: 5 }).single('photo');
+r.post('/vcards/:id/car-photo', carUpload, trackStorage, wrap(async (req, res) => {
+  const v = await ownVcard(req);
+  if (!(await cardfeatures.featuresOf(v)).car_details) { if (req.file) removeOwned(req, fileUrl('vcards', req.file)); fail(422, 'Car details are not included in your plan. Upgrade to unlock them.'); }
+  if (!req.file) fail(422, 'Validation failed', { photo: 'Choose a picture of the car' });
+  const x = v.extras || {}; const car = x.car || {};
+  if (car.photo) removeOwned(req, car.photo);
+  const photo = fileUrl('vcards', req.file);
+  await v.update({ extras: { ...x, car: { ...car, photo } } });
+  res.json({ data: { photo }, message: 'Car photo saved' });
+}));
+r.delete('/vcards/:id/car-photo', wrap(async (req, res) => {
+  const v = await ownVcard(req);
+  const x = v.extras || {};
+  if (x.car?.photo) { removeOwned(req, x.car.photo); await v.update({ extras: { ...x, car: { ...x.car, photo: '' } } }); }
+  res.json({ data: { photo: '' }, message: 'Car photo removed' });
 }));
 
 r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, res) => {

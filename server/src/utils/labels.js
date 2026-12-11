@@ -7,7 +7,7 @@ const FEATURE_LABELS = {
   password: 'Password protection', hide_branding: 'Hide branding', custom_css: 'Custom CSS', custom_fonts: 'Custom fonts',
   custom_qrcode: 'Custom QR code', allow_custom_domain: 'Custom domain', business_directory: 'Business directory listing',
   whatsapp_store: 'WhatsApp store', ai_tools: 'AI writing tools', organisation: 'Organisation / team', affiliation: 'Affiliation', nfc_cards: 'NFC cards',
-  contact_details: 'Contact details (phone, WhatsApp, e-mail, location)', menu: 'Menu / catalogue', url_shortener: 'Dynamic links & QR', custom_code: 'Own code design (HTML/JS)', wifi: 'Wi-Fi connect button', stamp_cards: 'Stamp cards (loyalty)',
+  car_details: 'Car details (number plate, photo, emergency info)', contact_details: 'Contact details (phone, WhatsApp, e-mail, location)', menu: 'Menu / catalogue', url_shortener: 'Dynamic links & QR', custom_code: 'Own code design (HTML/JS)', wifi: 'Wi-Fi connect button', stamp_cards: 'Stamp cards (loyalty)',
 };
 
 function transactionInvoice(t) {

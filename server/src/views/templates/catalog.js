@@ -50,7 +50,7 @@ const BAR_LAYOUTS = new Set(['local', 'shopfront', 'clinic', 'estate', 'bistro',
 const LINK_LAYOUTS = new Set(['lkember', 'lkmidnight', 'lkglass', 'lkmint', 'lkcream', 'lkneon', 'lkroyal', 'lksunset', 'lkmono', 'lkcandy']);
 // signature collection (signature.js): designs with their own page structure, category, description and default design
 const SIGNATURE_LAYOUTS = Object.keys(require('./signature').ARCH);
-const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media'];
+const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Car Sticker'];
 const META = {};
 /** signature template: catalogue entry plus its gallery metadata. `extra` holds default custom options (see custom.js). */
 const S = (slug, name, profession, layout, category, description, [primary, secondary, background, text], font, extra = {}) => {
@@ -254,5 +254,11 @@ module.exports = {
     S('vcard188', 'Dark Luxury', 'Signature: Social media', 'smdark', 'Premium Social Media', 'Black and gold: a breathing gold frame, a letter-spaced serif name and hairline rows with gold icon medallions.', ['#d4af37', '#f1d98a', '#0a0a0b', '#f4efe6'], F.playfair),
     S('vcard189', 'Creative Influencer', 'Signature: Social media', 'smcreator', 'Premium Social Media', 'A tilted portrait on a living blob, a huge highlighted name and chunky brand-coloured sticker cards in a bento grid.', ['#e8421f', '#7c3aed', '#fff7ed', '#1a1a1a'], F.syne),
     S('vcard190', 'Glassmorphism', 'Signature: Social media', 'smglass', 'Premium Social Media', 'Drifting colour orbs behind frosted glass cards, each with a soft glow in its network colour.', ['#6366f1', '#ec4899', '#0b1020', '#ffffff'], F.manrope),
+    // car sticker pages (signature8.js): number plate, car photo, call / WhatsApp / SMS the owner and emergency information
+    S('vcard191', 'Street Plate', 'Signature: Car sticker', 'cstplate', 'Car Sticker', 'A big yellow number plate, the car photo and round Call, WhatsApp and SMS buttons for the owner.', ['#2563eb', '#60a5fa', '#ffffff', '#111827'], F.barlow),
+    S('vcard192', 'Night Shield', 'Signature: Car sticker', 'cstnight', 'Car Sticker', 'A dark page with a glowing cyan number plate and glass buttons that stand out at night.', ['#0891b2', '#22d3ee', '#070b14', '#e6f6ff'], F.chakra),
+    S('vcard193', 'Parking Pass', 'Signature: Car sticker', 'cstpass', 'Car Sticker', 'A gradient header with the car photo and a ticket-style pass that carries the plate.', ['#7c3aed', '#ec4899', '#f8fafc', '#111827'], F.jakarta),
+    S('vcard194', 'Clean Owner', 'Signature: Car sticker', 'cstclean', 'Car Sticker', 'Calm and minimal: the owner first, a quiet plate card and one very large green call button.', ['#16a34a', '#86efac', '#ffffff', '#14201a'], F.inter),
+    S('vcard195', 'Rescue Red', 'Signature: Car sticker', 'cstrescue', 'Car Sticker', 'Emergency first: a red banner, blood group and emergency contacts on top, then the plate and the owner.', ['#dc2626', '#f97316', '#fff7f5', '#1f1111'], F.archivo),
   ],
 };
