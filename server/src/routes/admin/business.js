@@ -674,7 +674,7 @@ r.post('/orders/:id/add-items', wrap(async (req, res) => {
   const q = await orders.quote(jsonList(req.body.items), { collection: true, priceOverride: true, orderType: o.order_type || 'nfc_profile' });
   const planRows = [];
   for (const sp of specs) {
-    if (sp.kind === 'review' || !sp.planId) continue;
+    if (sp.kind === 'redirect' || !sp.planId) continue;
     const plan = await M.Plan.findByPk(sp.planId, { attributes: ['id', 'name', 'price'] }); if (!plan) continue;
     const typed = sp.price !== undefined && sp.price !== null && sp.price !== '';
     planRows.push({ name: `Plan: ${plan.name}`, unit_price: typed ? Math.max(0, r2(sp.price)) : r2(plan.price) });

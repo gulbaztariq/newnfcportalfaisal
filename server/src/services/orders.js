@@ -135,7 +135,7 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
  */
 async function applyPlanCharges(q, specs, extraDiscount = {}) {
   const { Plan } = M();
-  const wanted = (Array.isArray(specs) ? specs : []).filter((x) => x && x.kind !== 'review' && Number(x.plan_id) > 0).slice(0, 500);
+  const wanted = (Array.isArray(specs) ? specs : []).filter((x) => x && x.kind !== 'redirect' && Number(x.plan_id) > 0).slice(0, 500);
   q.plan_lines = [];
   const finish = async () => {
     // one more discount on the whole order (cards and plans): a flat amount or a percentage

@@ -32,7 +32,7 @@ const SOCIAL_KIND = { social_static: 'static', social_dynamic: 'dynamic', social
 const LINK_KINDS = [{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }];
 const afterDisc = (price, t, v) => Math.max(0, t === 'percent' ? price * (1 - Math.min(100, Number(v) || 0) / 100) : t === 'fixed' ? price - (Number(v) || 0) : price);
 let lineId = 0;
-const newLink = () => ({ on: false, users: [] });
+const newLink = () => ({ on: false, users: [], redirects: 0 });
 const mkLine = (o = {}) => ({ key: ++lineId, product_id: '', variant: '', quantity: 1, unit_price: '', disc_type: 'fixed', disc_value: '', link: newLink(), ...o });
 const newLine = () => mkLine();
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -121,9 +121,11 @@ export default function OrderWizard() {
   // each product with its link switch on gets its own links, one per piece: every user has their own name, link type, plan and (optionally) plan price
   const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
   const linkCountOf = (l) => Math.max(1, Number(l.quantity) || 1);
+  const redirectsOf = (l) => Math.max(0, Math.min(200, Math.floor(Number(l.link?.redirects)) || 0)); // extra redirect links: no plan, no user
+  const redirectSpecs = (l) => Array.from({ length: redirectsOf(l) }, (_, i) => ({ kind: 'redirect', names: [`Redirect link ${i + 1}`], title: `Redirect link ${i + 1}` }));
   const usersOf = (l) => Array.from({ length: linkCountOf(l) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
   // the plans are priced apart from the cards: every link with a plan adds the plan price (or the price typed for it)
-  const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id) || undefined, price: u.price === '' ? undefined : u.price })));
+  const planSpecs = () => linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price })));
   const payload = () => ({
     links: planSpecs(), order_discount_type: form.order_discount_type === 'percent' ? 'percent' : 'fixed', order_discount_value: form.order_discount_value === '' ? undefined : form.order_discount_value,
     items: valid.map((l) => ({ product_id: l.product_id, variant: l.variant, quantity: l.quantity, unit_price: saleOf(l) === null ? l.unit_price : actualOf(l), customization: false })),
@@ -192,9 +194,9 @@ export default function OrderWizard() {
     return Promise.resolve(pool.filter((p) => (!t || `${p.name} ${p.sku || ''} ${p.category || ''} ${srcName(p.order_source_id) || ''}`.toLowerCase().includes(t))).slice(0, 500));
   };
   const setLink = (l, patch) => setLine(l.key, { link: { ...l.link, ...patch } });
-  const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'review') raw[i].plan_id = ''; setLink(l, { users: raw }); };
+  const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'redirect') { raw[i].plan_id = ''; raw[i].price = ''; } setLink(l, { users: raw }); };
   const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...(l.link.users?.[i] || {}), kind: u[0].kind, plan_id: u[0].plan_id } : l.link.users?.[0] || {})) }); };
-  const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
+  const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l) + redirectsOf(l), 0);
 
   const validate = () => {
     const e = {};
@@ -217,7 +219,7 @@ export default function OrderWizard() {
     }
     if (new Set(valid.map((l) => `${l.product_id}|${l.variant}`)).size < valid.length) e.products = 'Two lines have the same product and option. Raise the quantity of one line instead.';
     else if (linkLines.some((l) => usersOf(l).some((u) => !u.name.trim()))) e.products = 'Enter the name of every user or link that gets a link';
-    else if (linkLines.some((l) => usersOf(l).some((u) => u.kind !== 'review' && !u.plan_id))) e.products = 'Choose a plan for every link that needs one';
+    else if (linkLines.some((l) => usersOf(l).some((u) => u.kind === 'vcard' && !u.plan_id))) e.products = 'Choose a plan for every link that needs one';
     return e;
   };
   const create = async () => {
@@ -231,7 +233,7 @@ export default function OrderWizard() {
         customer_type: planChange ? 'existing' : 'guest', user_id: planChange ? form.customer.id : undefined, guest_customer_id: planChange ? undefined : form.guest?.id,
         advance_amount: form.advance_on ? form.advance_amount : undefined, advance_account_id: form.advance_on && form.advance_account_id ? form.advance_account_id : undefined,
       };
-      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), price: u.price === '' ? undefined : u.price, names: [u.name.trim()], title: u.name.trim() }))) }));
+      const d = await run(api.post('/admin/orders', { ...body, links: linkLines.flatMap((l) => [...usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price, names: [u.name.trim()], title: u.name.trim() })), ...redirectSpecs(l)]) }));
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
@@ -351,16 +353,17 @@ export default function OrderWizard() {
                                   <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
                                   {qty > 1 && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
                                 </div>
+                                <Field label="Redirect links to add" hint="Extra links that only open an address you set later. No user and no plan. Leave 0 for none."><Input type="text" inputMode="numeric" autoComplete="off" className="max-w-40" value={l.link.redirects || ''} placeholder="0" onChange={(e) => setLink(l, { redirects: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Field>
                                 {usersOf(l).map((u, k) => {
                                   const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
                                   return (
                                     <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_7rem]">
                                       <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
                                       <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
-                                      {u.kind !== 'review'
-                                        ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${money(cur, x.price)}` }))} /></Field>
-                                        : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
-                                      {u.kind !== 'review' ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: decimal(e.target.value) })} /></Field> : <span />}
+                                      {u.kind === 'redirect'
+                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
+                                        : <Field label="Plan" required={u.kind === 'vcard'} hint={u.kind === 'review' ? 'Optional' : undefined}><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder={u.kind === 'review' ? 'No plan (optional)' : 'Choose a plan'} allowEmpty={u.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${money(cur, x.price)}` }))} /></Field>}
+                                      {u.kind !== 'redirect' && (u.kind === 'vcard' || u.plan_id) ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: decimal(e.target.value) })} /></Field> : <span />}
                                     </div>
                                   );
                                 })}

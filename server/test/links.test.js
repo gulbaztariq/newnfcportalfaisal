@@ -38,7 +38,7 @@ const clearCooldown = () => M.LinkOtp.destroy({ where: {} });
 test('admin generates links of each kind with their own plan; bad input is refused; ordinary users cannot', async () => {
   const made = await gen([{ kind: 'vcard', plan_id: planRich.id, qty: 2, template_id: tpl.id }, { kind: 'redirect', plan_id: planMonthly.id, preset_url: 'https://example.com/menu' }, { kind: 'review', plan_id: planMonthly.id }], { user_id: customer.id });
   assert.equal(made.length, 4); assert.deepEqual(made.map((l) => l.kind).sort(), ['redirect', 'review', 'vcard', 'vcard']);
-  for (const l of made) { assert.equal(l.state, 'unclaimed'); assert.equal(l.ordered_for, customer.id); assert.ok(!l.user_id); assert.ok(l.plan_id); assert.match(l.short_url, /\/r\//); }
+  for (const l of made) { assert.equal(l.state, 'unclaimed'); assert.equal(l.ordered_for, customer.id); assert.ok(!l.user_id); assert.equal(!!l.plan_id, l.kind !== 'redirect', 'a redirect link has no plan, the others do'); assert.match(l.short_url, /\/r\//); }
   assert.equal(new Set(made.map((l) => l.code)).size, 4);
   assert.equal((await admin.post('/api/admin/links/generate', { links: [{ kind: 'vcard' }] })).status, 422, 'plan required');
   assert.equal((await admin.post('/api/admin/links/generate', { links: [{ kind: 'nope', plan_id: planMonthly.id }] })).status, 422, 'unknown kind');
@@ -48,7 +48,7 @@ test('admin generates links of each kind with their own plan; bad input is refus
   assert.equal((await nobody.get('/api/auth/me')).body.user.email, customer.email, 'customer is signed in');
   assert.equal((await nobody.post('/api/admin/links/generate', { links: [{ kind: 'vcard', plan_id: planMonthly.id }] })).status, 403);
   const list = await admin.get(`/api/admin/short-links?ordered_for=${customer.id}`);
-  assert.equal(list.body.data.length, 4); assert.ok(list.body.data.every((l) => l.plan_name && l.state === 'unclaimed'));
+  assert.equal(list.body.data.length, 4); assert.ok(list.body.data.every((l) => (l.kind === 'redirect' ? !l.plan_name : l.plan_name) && l.state === 'unclaimed'));
 });
 
 test('opening an unclaimed link goes to the claim page; the public info shows the fixed kind (the visitor does not pick)', async () => {
@@ -75,8 +75,7 @@ test('claim with an e-mailed code: redirect link', async () => {
   assert.equal(ok.status, 200, ok.text); assert.equal(ok.body.user.email, addr);
   assert.equal((await v.get('/api/auth/me')).body.user.email, addr, 'signed in after the claim');
   const row = await M.ShortLink.findByPk(l.id);
-  assert.equal(row.claimed_email, addr); assert.ok(row.user_id); assert.equal(row.target_url, 'https://example.com/a'); assert.ok(row.expires_at, 'plan length sets the expiry');
-  const days = (new Date(row.expires_at) - Date.now()) / 86400000; assert.ok(days > 27 && days < 32, `monthly plan, got ${days} days`);
+  assert.equal(row.claimed_email, addr); assert.ok(row.user_id); assert.equal(row.target_url, 'https://example.com/a'); assert.equal(row.expires_at, null, 'a redirect link has no plan, so it never expires');
   const go = await client(ctx.base).get(`/r/${l.code}`); assert.equal(go.status, 302); assert.equal(go.headers.get('location'), 'https://example.com/a');
   assert.equal((await client(ctx.base).post(`/api/public/links/${l.code}/claim/start`, { email: email() })).status, 409, 'one link, one e-mail');
 });
@@ -153,7 +152,9 @@ test('the owner dashboard lists exactly their links, as cards', async () => {
   assert.equal((await v2.post(`/api/public/links/${b.code}/claim/verify`, { email: addr, code: lastCode(addr), details: { url: 'https://example.com/two' } })).status, 200, 'one e-mail owns many links');
   const mine = (await v2.get('/api/user/links')).body.data;
   assert.equal(mine.length, 2); assert.deepEqual(mine.map((x) => x.kind).sort(), ['redirect', 'vcard']);
-  assert.ok(mine.every((x) => x.state === 'active' && x.short_url && x.plan?.name && x.expires_at));
+  assert.ok(mine.every((x) => x.state === 'active' && x.short_url));
+  assert.ok(mine.find((x) => x.kind === 'vcard').plan?.name && mine.find((x) => x.kind === 'vcard').expires_at, 'a card link has its plan');
+  assert.ok(!mine.find((x) => x.kind === 'redirect').plan && !mine.find((x) => x.kind === 'redirect').expires_at, 'a redirect link has none');
   assert.ok(mine.find((x) => x.kind === 'vcard').vcard.url);
   const stranger = client(ctx.base); await stranger.post('/api/auth/login', { email: customer.email, password: 'Passw0rd!x' });
   assert.equal((await stranger.get('/api/user/links')).body.data.length, 0);
@@ -236,12 +237,15 @@ test('old links (made before this feature) keep their behaviour', async () => {
   assert.equal((await client(ctx.base).get(`/api/public/links/${legacy.code}`)).status, 404, 'not a managed link');
 });
 
-test('a review link needs no plan and never expires; a business card or redirect link still needs one', async () => {
+test('a review link may have a plan or none; a redirect link never has one; a business card link needs one', async () => {
   const r = await admin.post('/api/admin/links/generate', { links: [{ kind: 'review', qty: 2 }] });
   assert.equal(r.status, 201, r.text);
   assert.equal(r.body.data.length, 2);
   assert.ok(r.body.data.every((l) => l.kind === 'review' && l.plan_id === null));
-  assert.equal((await admin.post('/api/admin/links/generate', { links: [{ kind: 'redirect' }] })).status, 422);
+  const rd = await admin.post('/api/admin/links/generate', { links: [{ kind: 'redirect', plan_id: planMonthly.id, qty: 3 }] });
+  assert.equal(rd.status, 201, rd.text); assert.equal(rd.body.data.length, 3); assert.ok(rd.body.data.every((l) => l.kind === 'redirect' && l.plan_id === null), 'a plan sent with a redirect link is ignored');
+  const rv = await admin.post('/api/admin/links/generate', { links: [{ kind: 'review', plan_id: planMonthly.id }] });
+  assert.equal(rv.status, 201, rv.text); assert.equal(rv.body.data[0].plan_id, planMonthly.id, 'a review link can carry a plan');
   assert.equal((await admin.post('/api/admin/links/generate', { links: [{ kind: 'vcard' }] })).status, 422);
 });
 

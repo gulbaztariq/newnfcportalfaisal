@@ -128,14 +128,15 @@ function AddLinkDialog({ order, onClose, onDone }) {
   const [kind, setKind] = useState('vcard');
   const [planId, setPlanId] = useState('');
   const [name, setName] = useState('');
+  const [count, setCount] = useState('1');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { api.get('/admin/lookups').then(({ data }) => setPlans(data.plans.map((x) => ({ value: String(x.id), label: x.name })))).catch(() => {}); }, []);
   const save = async () => {
-    if (kind !== 'review' && !planId) { setErr('Choose a plan'); return; }
+    if (kind === 'vcard' && !planId) { setErr('Choose a plan'); return; }
     setBusy(true);
     try {
-      const spec = { kind, plan_id: kind === 'review' ? undefined : Number(planId), ...(name.trim() ? { names: [name.trim()] } : { qty: 1, title: `Order ${order.order_number}` }) };
+      const spec = { kind, plan_id: kind === 'redirect' ? undefined : Number(planId) || undefined, ...(kind === 'redirect' ? { qty: Math.min(200, Math.max(1, Number(count) || 1)), title: `Order ${order.order_number}` } : name.trim() ? { names: [name.trim()] } : { qty: 1, title: `Order ${order.order_number}` }) };
       const { data } = await api.post('/admin/links/generate', { order_id: order.id, links: [spec] });
       toast.success(data.message); onDone(data.data[0]);
     } catch (e) { setErr(e.errors ? Object.values(e.errors)[0] : e.message); } finally { setBusy(false); }
@@ -145,8 +146,10 @@ function AddLinkDialog({ order, onClose, onDone }) {
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Create link</Button></>}>
       <div className="space-y-4">
         <Field label="Link type"><Select value={kind} onChange={(v) => { setKind(v); setErr(''); }} options={[{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'redirect', label: 'Redirect link' }, { value: 'review', label: 'Review link' }]} /></Field>
-        {kind !== 'review' && <Field label="Plan" required error={err === 'Choose a plan' ? err : undefined} hint="Counts from when the link is activated"><Select value={planId} onChange={(v) => { setPlanId(v); setErr(''); }} placeholder="Choose a plan" options={plans} /></Field>}
-        <Field label="Full name of the user" hint="Optional. The card is made in this name."><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>
+        {kind !== 'redirect' && <Field label="Plan" required={kind === 'vcard'} error={err === 'Choose a plan' ? err : undefined} hint={kind === 'review' ? 'Optional. Counts from when the link is activated' : 'Counts from when the link is activated'}><Select value={planId} onChange={(v) => { setPlanId(v); setErr(''); }} placeholder={kind === 'review' ? 'No plan (optional)' : 'Choose a plan'} allowEmpty={kind === 'review'} options={plans} /></Field>}
+        {kind === 'redirect'
+          ? <Field label="How many redirect links" hint="No plan and no user. You set where each one opens later."><Input value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" autoComplete="off" className="max-w-40" /></Field>
+          : <Field label="Full name of the user" hint="Optional. The card is made in this name."><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></Field>}
         {err && err !== 'Choose a plan' && <p className="text-sm text-danger">{err}</p>}
       </div>
     </Dialog>
@@ -162,7 +165,7 @@ function AddItemsDialog({ order, onClose, onDone }) {
   useEffect(() => { api.get('/admin/orders-meta').then(({ data }) => setMeta(data)); }, []);
   const cur = meta?.currency || 'Rs';
   const usersOf = (l) => Array.from({ length: Math.max(1, Number(l.quantity) || 1) }, (_, i) => ({ name: '', kind: 'vcard', plan_id: '', price: '', ...(l.link.users?.[i] || {}) }));
-  const setUser = (l, i, patch) => { const raw = usersOf(l); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'review') raw[i].plan_id = ''; set(l.key, { link: { ...l.link, users: raw } }); };
+  const setUser = (l, i, patch) => { const raw = usersOf(l); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'redirect') { raw[i].plan_id = ''; raw[i].price = ''; } set(l.key, { link: { ...l.link, users: raw } }); };
   const sellable = (p) => (p?.variants || []).filter((v) => v.enabled !== false);
   const set = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const search = (q) => { const t = q.trim().toLowerCase(); return Promise.resolve((meta?.products || []).filter((p) => !t || `${p.name} ${p.sku || ''} ${p.category || ''}`.toLowerCase().includes(t)).slice(0, 200)); };
@@ -175,8 +178,8 @@ function AddItemsDialog({ order, onClose, onDone }) {
     try {
       const items = valid.map((l) => ({ product_id: l.p.id, variant: l.variant, quantity: l.quantity, unit_price: l.price === '' ? undefined : l.price }));
       const linkLines = valid.filter((l) => l.link.on);
-      if (linkLines.some((l) => usersOf(l).some((u) => u.kind !== 'review' && !u.plan_id))) { setErr('Choose a plan for every link that needs one'); setBusy(false); return; }
-      const links = linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'review' ? undefined : Number(u.plan_id), name: u.name.trim() || undefined, price: u.price === '' ? undefined : u.price })));
+      if (linkLines.some((l) => usersOf(l).some((u) => u.kind === 'vcard' && !u.plan_id))) { setErr('Choose a plan for every link that needs one'); setBusy(false); return; }
+      const links = linkLines.flatMap((l) => usersOf(l).map((u) => ({ kind: u.kind, plan_id: u.kind === 'redirect' ? undefined : Number(u.plan_id) || undefined, name: u.name.trim() || undefined, price: u.kind === 'redirect' || u.price === '' ? undefined : u.price })));
       const { data } = await api.post(`/admin/orders/${order.id}/add-items`, { items, links });
       toast.success(data.message); onDone();
     } catch (e) { setErr(e.errors ? Object.values(e.errors)[0] : e.message); } finally { setBusy(false); }
@@ -213,10 +216,10 @@ function AddItemsDialog({ order, onClose, onDone }) {
                         <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`}><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
                         <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={[{ value: 'vcard', label: 'Business card (Profile)' }, { value: 'review', label: 'Review link' }, { value: 'redirect', label: 'Redirect link' }]} /></Field>
                         <div className="grid items-start gap-3 sm:col-span-2 sm:grid-cols-[1fr_9rem]">
-                        {u.kind !== 'review'
-                          ? <Field label="Plan" required><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder="Choose a plan" options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${cur} ${Number(x.price).toLocaleString('en-US')}` }))} /></Field>
-                          : <Field label="Plan" hint="A review link has no plan"><Input value="No plan" readOnly /></Field>}
-                        {u.kind !== 'review' ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field> : <span />}
+                        {u.kind === 'redirect'
+                          ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
+                          : <Field label="Plan" required={u.kind === 'vcard'} hint={u.kind === 'review' ? 'Optional' : undefined}><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder={u.kind === 'review' ? 'No plan (optional)' : 'Choose a plan'} allowEmpty={u.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${cur} ${Number(x.price).toLocaleString('en-US')}` }))} /></Field>}
+                        {u.kind !== 'redirect' && (u.kind === 'vcard' || u.plan_id) ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field> : <span />}
                                               </div>
                       </div>
                     );

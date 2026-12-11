@@ -66,8 +66,8 @@ function checkDestination(kind, url, { required = false } = {}) {
 async function checkSpec({ kind, planId, names }) {
   cleanNames(names);
   if (!KINDS.includes(kind)) errs('link', 'Choose a link type');
-  const plan = planId ? await M.Plan.findOne({ where: { id: planId, status: true }, attributes: ['id'] }) : null;
-  if (!plan && kind !== 'review') errs('link_plan_id', 'Choose a plan for this link');
+  const plan = planId && kind !== 'redirect' ? await M.Plan.findOne({ where: { id: planId, status: true }, attributes: ['id'] }) : null; // a redirect link has no plan; a review link may have one
+  if (!plan && kind === 'vcard') errs('link_plan_id', 'Choose a plan for this link');
 }
 
 /** Create `qty` unclaimed links. `ordered_for` is only a reference to the customer; the owner is whoever claims the link. */
@@ -85,8 +85,8 @@ async function generate({ kind, planId, qty = 1, names, templateId, presetUrl, o
   const who = cleanNames(names);
   const n = who ? who.length : Math.min(200, Math.max(1, parseInt(qty, 10) || 1));
   // a review link may have no plan (it then never expires); a business card or a redirect link needs one
-  const plan = planId ? await M.Plan.findOne({ where: { id: planId, status: true } }) : null;
-  if (!plan && kind !== 'review') errs('plan_id', 'Choose a plan for this link');
+  const plan = planId && kind !== 'redirect' ? await M.Plan.findOne({ where: { id: planId, status: true } }) : null;
+  if (!plan && kind === 'vcard') errs('plan_id', 'Choose a plan for this link');
   let template = null;
   if (kind === 'vcard' && templateId) {
     template = await M.Template.findOne({ where: { id: templateId, status: true } });
