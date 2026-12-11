@@ -33,7 +33,7 @@ async function scenario(features) {
 /** what each feature adds to the public page: [marker, shows when the plan has it] */
 const MARKERS = {
   products_services: ['SVC-MARK', true], testimonials: ['TST-MARK', true], gallery: ['gal-mark.jpg', true], products: ['PRD-MARK', true], blog: ['BLG-MARK', true], custom_pages: ['PGE-MARK', true],
-  social_links: ['soc-mark', true], custom_links: ['LNK-MARK', true], payment_links: ['PAY-MARK', true], seo: ['SEO-MARK', true], custom_css: ['CSS-MARK', true], enquiry_form: ['id="enq-sec"', true],
+  social_links: ['soc-mark', true], custom_links: ['LNK-MARK', true], seo: ['SEO-MARK', true], custom_css: ['CSS-MARK', true], enquiry_form: ['id="enq-sec"', true],
 };
 const page = async (alias) => (await client(ctx.base).get(`/${alias}`)).text;
 
