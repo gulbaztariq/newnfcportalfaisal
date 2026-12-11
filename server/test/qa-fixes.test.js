@@ -7,7 +7,7 @@ let ctx; let u; let card; let c; let plan;
 before(async () => {
   ctx = await boot(); u = await makeUser({});
   const cur = await M.Currency.create({ currency_name: 'Pak Rupee', currency_icon: 'Rs', currency_code: 'PKR' });
-  plan = await M.Plan.create({ name: 'QA plan', price: 1500, frequency: 'yearly', no_of_vcards: 3, custom_duration_days: 730, currency_id: cur.id, features: { custom_links: true, enquiry_form: true } });
+  plan = await M.Plan.create({ name: 'QA plan', price: 1500, frequency: 'yearly', no_of_vcards: 3, custom_duration_days: 730, currency_id: cur.id, features: { contact_details: true, custom_links: true, enquiry_form: true } });
   await require('../src/services/subscription').activate(u.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'qa-t', status: true });
   card = await M.Vcard.create({ user_id: u.id, template_id: tpl.id, url_alias: `qa-${Date.now()}`, name: 'QA card', email: 'qa@example.com', status: true, enable_enquiry_form: true });
@@ -34,7 +34,7 @@ test('a custom link without text, or a bank account without a number, is refused
 test('hide e-mail removes the address from the public card', () => {
   const { restrictCard } = require('../src/services/cardfeatures');
   assert.equal(restrictCard({ email: 'a@b.co', alternative_email: 'c@d.co', extras: { hide_email: true } }, {}).email, null);
-  assert.equal(restrictCard({ email: 'a@b.co', extras: {} }, {}).email, 'a@b.co');
+  assert.equal(restrictCard({ email: 'a@b.co', extras: {} }, { contact_details: true }).email, 'a@b.co');
 });
 
 test('the transaction list carries the plan currency', async () => {

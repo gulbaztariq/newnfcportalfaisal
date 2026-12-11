@@ -131,7 +131,7 @@ const PLAN_FEATURES = [
   'affiliation', 'custom_qrcode', 'iframes', 'allow_custom_domain', 'nfc_cards',
   'products', 'appointments', 'instagram_embed', 'linkedin_embed', 'payment_links', 'pwa', 'virtual_background',
   'custom_pages', 'newsletter', 'business_directory', 'whatsapp_store', 'ai_tools', 'organisation',
-  'url_shortener', 'custom_code', 'wifi', 'stamp_cards', 'google_reviews', 'stamp_branding', 'menu',
+  'url_shortener', 'custom_code', 'wifi', 'stamp_cards', 'google_reviews', 'stamp_branding', 'menu', 'contact_details',
 ];
 const Plan = sequelize.define('plan', {
   name: { type: T.STRING(100), allowNull: false },
