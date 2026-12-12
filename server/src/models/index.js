@@ -49,6 +49,8 @@ const User = sequelize.define('user', {
   organisation_id: T.INTEGER, // member of the organisation owned by this user id
   org_status: { type: T.STRING(10), defaultValue: 'active' }, // set by the organisation: active | locked (no sign-in) | blocked (no sign-in, cards hidden)
   locked_fields: json('locked_fields', []), // card / profile fields the organisation locked for this member
+  org_group: T.STRING(60), // department / team inside the organisation (Sales, HR...)
+  org_suspended: { type: T.BOOLEAN, defaultValue: false }, // the organisation is suspended by staff: its owner's and users' cards are offline
   timezone: T.STRING(60),
   // e-mail login code (sent on every sign-in when enabled) + brute-force lockout
   login_otp_hash: T.STRING(128),
@@ -83,6 +85,17 @@ const Organisation = sequelize.define('organisation', {
   country: T.STRING(120),
   seats: { type: T.INTEGER, defaultValue: 0 }, // number of users allowed, 0 = the plan's organisation-user limit
   brand: json('brand', {}), // team card design: { template: slug, primary, secondary, background, text, font }
+  card_defaults: json('card_defaults', {}), // what every new card of the team starts with: { sections:{key:bool}, custom_links:[{label,url}] }
+  invite_code: T.STRING(40), // anyone with the join link can ask to join; the admin approves
+  require_approval: { type: T.BOOLEAN, defaultValue: false }, // new cards of users wait for the admin's approval
+  max_users: { type: T.INTEGER, defaultValue: 0 }, // set by staff, 0 = no limit
+  max_cards: { type: T.INTEGER, defaultValue: 0 }, // cards per user, set by staff, 0 = the user's plan decides
+  suspended: { type: T.BOOLEAN, defaultValue: false }, // staff switch: every card of the organisation is offline
+  notes: T.TEXT, // staff only: contract and account notes
+  contract_renewal: T.DATEONLY,
+  contact_person: T.STRING(150),
+  report_frequency: { type: T.STRING(10), defaultValue: 'off' }, // off | weekly | monthly: summary e-mailed to the admin
+  last_report_at: T.DATE,
 });
 User.hasOne(Organisation, { foreignKey: 'owner_id', onDelete: 'CASCADE' }); Organisation.belongsTo(User, { as: 'owner', foreignKey: 'owner_id' });
 
@@ -278,6 +291,7 @@ const Vcard = sequelize.define('vcard', {
   custom_domain: T.STRING(191),
   custom_domain_status: T.STRING(20), // pending | approved | rejected
   organisation_id: T.INTEGER,
+  approval: T.STRING(10), // organisation cards: null (approved) | pending | rejected
 });
 Vcard.prototype.toJSON = vcardToJSON;
 Vcard.belongsTo(User, { foreignKey: 'user_id' }); User.hasMany(Vcard, { foreignKey: 'user_id' });

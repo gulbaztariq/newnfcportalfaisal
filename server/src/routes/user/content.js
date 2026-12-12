@@ -255,10 +255,12 @@ r.get('/organisation/members', wrap(async (req, res) => {
   const counts = await M.Vcard.count({ where: { user_id: members.map((m) => m.id) }, group: ['user_id'] });
   const byUser = Object.fromEntries(counts.map((c) => [c.user_id, c.count]));
   const planOf = Object.fromEntries(await Promise.all(members.map(async (m) => { const sub = await require('../../services/subscription').current(m.id); return [m.id, sub?.plan ? { name: sub.plan.name, ends_at: sub.ends_at } : null]; })));
-  res.json({ data: members.map((m) => ({ ...memberJson(m, byUser), plan: planOf[m.id] })), limit: await org.seatLimit(owner), modules: perms.COMPANY_MODULES, defaults: { manager: perms.DEFAULTS.company_manager, supervisor: perms.DEFAULTS.company_supervisor }, lockable: org.LOCKABLE, is_owner: !req.actor });
+  const cardSt = await require('../../services/orgcontrol').cardStatuses(members.map((m) => m.id));
+  res.json({ data: members.map((m) => ({ ...memberJson(m, byUser), plan: planOf[m.id], card_status: cardSt[m.id]?.status, views: cardSt[m.id]?.views || 0 })), limit: await org.seatLimit(owner), modules: perms.COMPANY_MODULES, defaults: { manager: perms.DEFAULTS.company_manager, supervisor: perms.DEFAULTS.company_supervisor }, lockable: org.LOCKABLE, is_owner: !req.actor });
 }));
 r.post('/organisation/members', wrap(async (req, res) => {
   const owner = await orgOwner(req);
+  if ((await require('../../services/orgcontrol').usersLeft(owner)) < 1) fail(422, 'This organisation has reached its limit of users. Please contact the administrator.');
   validate(req.body, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email', password: 'min:8|max:100', contact: 'phone', job_title: 'max:150' });
   if (req.actor && req.body.company_role === 'manager') fail(403, 'Only the organisation owner can add managers');
   const email = String(req.body.email).toLowerCase().trim();

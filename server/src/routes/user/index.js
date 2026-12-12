@@ -127,6 +127,8 @@ r.post('/vcards', cardsUnlocked, wrap(async (req, res) => {
   validate(req.body, { name: 'required|max:120', template_id: 'required' });
   const check = await subs.canCreateVcard(req.user.id);
   if (!check.ok) fail(422, check.reason);
+  const oc = require('../../services/orgcontrol');
+  if (!req.actor && (await oc.cardsLeft(req.user)) < 1) fail(422, 'Your organisation allows a limited number of cards per user and you have reached it.');
   // the card link is generated, never typed: it stays fixed for the life of the card
   const alias = await require('../../services/onboarding').freeAlias(req.body.name);
   const allowed = check.sub.plan.templates.map((t) => t.id);
@@ -137,7 +139,15 @@ r.post('/vcards', cardsUnlocked, wrap(async (req, res) => {
     first_name: req.user.first_name, last_name: req.user.last_name, email: req.user.email, theme: tpl.defaults || {},
     sections: { contact: true, social: true, services: true, gallery: true, testimonials: true, hours: true, qr: true, enquiry: true },
   });
-  res.status(201).json({ data: hideSecret(v), message: 'Profile created successfully' });
+  if (req.user.organisation_id && !req.actor) {
+    const o = await M.Organisation.findOne({ where: { owner_id: req.user.organisation_id } });
+    if (o) {
+      await oc.defaultsToCard(v, o).catch(() => {});
+      if (o.require_approval && !['manager', 'supervisor'].includes(req.user.company_role)) { await v.update({ approval: 'pending', status: false }); org.logEvent(o.owner_id, req.user, 'card_pending', `${req.user.fullName()} created the card "${v.name}" (waiting for approval)`, { vcard_id: v.id }); }
+      else org.logEvent(o.owner_id, req.user, 'card_created', `${req.user.fullName()} created the card "${v.name}"`, { vcard_id: v.id });
+    }
+  }
+  res.status(201).json({ data: hideSecret(v), message: v.approval === 'pending' ? 'Card created. It goes live when your organisation approves it.' : 'Profile created successfully' });
 }));
 
 r.get('/vcards/:id', wrap(async (req, res) => {
@@ -446,7 +456,9 @@ r.put('/vcards/:id', vcardUpload, trackStorage, wrap(async (req, res) => {
     if (dom && (await M.Vcard.findOne({ where: { custom_domain: dom, id: { [Op.ne]: v.id } } }))) fail(422, 'Validation failed', { custom_domain: 'This domain is already used' });
     if (dom !== (v.custom_domain || '')) { data.custom_domain = dom || null; data.custom_domain_status = dom ? 'pending' : null; }
   }
+  if (!req.actor && ['pending', 'rejected'].includes(v.approval)) data.status = false; // a card waiting for approval stays hidden until the organisation approves it
   await v.update(data);
+  if (req.user.organisation_id && !req.actor) org.logEvent(req.user.organisation_id, req.user, 'card_edited', `${req.user.fullName()} edited the card "${v.name}"`, { vcard_id: v.id });
   res.json({ data: hideSecret(v), message: 'Profile updated successfully' });
 }));
 
@@ -950,6 +962,7 @@ r.get('/export/:what', wrap(async (req, res) => {
 
 r.use(require('./selling'));
 r.use(require('./content'));
+r.use(require('./orgcontrol'));
 r.use(require('./store'));
 r.use(require('./business'));
 r.use(require('./links'));

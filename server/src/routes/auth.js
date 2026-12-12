@@ -117,6 +117,7 @@ r.post('/login', authLimiter, wrap(async (req, res) => {
   if (!user.is_active) fail(403, 'Your account is deactivated. Please contact the administrator.');
   if (!org.canSignIn(user)) fail(403, org.LOCKED_MESSAGE);
   await security.clearFailures(user);
+  if (user.organisation_id) org.logEvent(user.organisation_id, user, 'member_login', `${user.fullName()} signed in`, { member_id: user.id });
   await completeLogin(req, res, user);
 }));
 
@@ -253,6 +254,30 @@ r.post('/register', authLimiter, wrap(async (req, res) => {
   }
   issueToken(res, user);
   res.status(201).json({ user: publicUser(user) });
+}));
+
+/* ---------------------------------------------------- organisation join link: a person asks to join, the organisation admin approves */
+const joinOrg = async (code) => {
+  const o = code && String(code).length >= 8 ? await require('../models').Organisation.findOne({ where: { invite_code: String(code) } }) : null;
+  const owner = o ? await User.findByPk(o.owner_id) : null;
+  if (!o || !owner || !owner.is_active || o.suspended) fail(404, 'This join link is not valid any more');
+  return { o, owner };
+};
+r.get('/join/:code', wrap(async (req, res) => { const { o } = await joinOrg(req.params.code); res.json({ data: { name: o.name, logo: o.logo } }); }));
+r.post('/join/:code', authLimiter, wrap(async (req, res) => {
+  const { o, owner } = await joinOrg(req.params.code);
+  validate(req.body, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email|max:191', password: 'required|min:8|max:100' });
+  if (req.body.password !== req.body.password_confirmation) fail(422, 'Validation failed', { password_confirmation: 'Passwords do not match' });
+  await checkBotAndDomain(req);
+  const oc = require('../services/orgcontrol');
+  if ((await oc.usersLeft(owner)) < 1) fail(422, 'This organisation cannot take more people right now');
+  const email = String(req.body.email).toLowerCase().trim();
+  if (await User.findOne({ where: { email } })) fail(422, 'Validation failed', { email: 'This e-mail is already registered. Sign in, or ask the organisation admin to add you.' });
+  const { member } = await org.createMember(owner, { first_name: req.body.first_name, last_name: req.body.last_name, email, password: req.body.password, company_role: 'member' }, { notify: false, company: o });
+  await member.update({ org_status: 'pending' });
+  org.logEvent(owner.id, member, 'join_request', `${member.fullName()} (${email}) asked to join with the join link`, { member_id: member.id });
+  mail.send({ to: owner.email, subject: `${o.name}: a new person wants to join`, html: `<p>${mail.esc(member.fullName())} (${mail.esc(email)}) used your join link. Open Organisation &gt; Approvals to accept or reject the request.</p>` }).catch(() => {});
+  res.status(201).json({ message: 'Thank you! Your request was sent. You can sign in once the organisation approves it.' });
 }));
 
 /* ---------------------------------------------------- e-mail verification */

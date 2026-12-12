@@ -150,11 +150,24 @@ module.exports = function usersRouter(role) {
       const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
       for (const l of ls) if (!viaLink[l.user_id] && l.plan && (!l.expires_at || new Date(l.expires_at) >= new Date())) viaLink[l.user_id] = l.plan;
     }
+    // organisation overview: users, cards, links, views and state of each organisation on the page
+    const statOrgs = rows.filter((x) => x.is_organisation).map((x) => x.id); const ostat = {};
+    if (statOrgs.length) {
+      const X = require('../../models');
+      const [mem, orgRows] = await Promise.all([User.findAll({ where: { organisation_id: statOrgs }, attributes: ['id', 'organisation_id'], raw: true }), Organisation.findAll({ where: { owner_id: statOrgs } })]);
+      const ownerOf = {}; for (const m of mem) ownerOf[m.id] = m.organisation_id; for (const id of statOrgs) ownerOf[id] = id;
+      const people = Object.keys(ownerOf).map(Number);
+      const [cards, lks] = await Promise.all([X.Vcard.findAll({ where: { user_id: people }, attributes: ['user_id', 'views', 'status'] }), X.ShortLink.count({ where: { [Op.or]: [{ user_id: people }, { organisation_id: statOrgs }], kind: { [Op.ne]: null } }, group: ['user_id'] })]);
+      for (const id of statOrgs) ostat[id] = { cards: 0, live_cards: 0, views: 0, links: 0 };
+      for (const c of cards) { const s = ostat[ownerOf[c.user_id]]; if (s) { s.cards += 1; s.views += c.views || 0; if (c.status) s.live_cards += 1; } }
+      for (const l of lks) { const s = ostat[ownerOf[l.user_id]]; if (s) s.links += l.count; }
+      for (const o of orgRows) Object.assign(ostat[o.owner_id] || {}, { suspended: !!o.suspended, max_users: o.max_users || 0, max_cards: o.max_cards || 0, contract_renewal: o.contract_renewal, contact_person: o.contact_person });
+    }
     const roleIds = role === 'admin' ? [...new Set(rows.map((u) => u.staff_role_id).filter(Boolean))] : [];
     const roleNames = roleIds.length ? Object.fromEntries((await StaffRole.findAll({ where: { id: roleIds }, attributes: ['id', 'name'] })).map((x) => [x.id, x.name])) : {};
     res.json(paged(rows.map((u) => ({
       ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: cardSub(u)?.plan || viaLink[u.id] || null, plan_via_link: !cardSub(u) && !!viaLink[u.id], loyalty_plan: loySub(u)?.plan || null }),
-      members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined,
+      members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined, org_stats: u.is_organisation ? ostat[u.id] : undefined,
       organisation_name: u.organisation_id ? orgNames[u.organisation_id] || null : undefined,
     })), count, p));
   }));
@@ -335,6 +348,8 @@ module.exports = function usersRouter(role) {
       const owner = await ownerOf(req.params.id);
       const ids = [...new Set((Array.isArray(req.body.user_ids) ? req.body.user_ids : []).map(Number).filter(Boolean))];
       if (!ids.length) fail(422, 'Validation failed', { user_ids: 'Choose at least one user' });
+      const room = await require('../../services/orgcontrol').usersLeft(owner);
+      if (ids.length > room) fail(422, `This organisation can take ${room} more user(s). Raise its user limit first.`);
       const users = await User.findAll({ where: { id: ids, role: 'user', is_organisation: false, organisation_id: null } });
       if (users.length !== ids.length) fail(422, 'Validation failed', { user_ids: 'Only individual users can be assigned (not organisations, staff or members of another organisation)' });
       const company_role = org.ROLES.includes(req.body.company_role) ? req.body.company_role : 'member';
@@ -352,6 +367,27 @@ module.exports = function usersRouter(role) {
       res.json({ message: 'User removed from the organisation' });
     }));
     /* delete the organisation: the admin and all its users become individual users again (accounts, plans and cards are kept) */
+    /* staff controls: suspend, allowances, notes and contract (never shown to the organisation) */
+    r.patch('/:id/organisation/control', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const row = await Organisation.findOne({ where: { owner_id: owner.id } });
+      if (!row) fail(404, 'Organisation not found');
+      const b = req.body; const data = {}; const oc = require('../../services/orgcontrol');
+      const whole = (v, max) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
+      if (b.max_users !== undefined) data.max_users = whole(b.max_users, 100000);
+      if (b.max_cards !== undefined) data.max_cards = whole(b.max_cards, 1000);
+      if (b.notes !== undefined) data.notes = String(b.notes || '').slice(0, 5000) || null;
+      if (b.contact_person !== undefined) data.contact_person = String(b.contact_person || '').slice(0, 150) || null;
+      if (b.contract_renewal !== undefined) { const d = String(b.contract_renewal || ''); if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) fail(422, 'Validation failed', { contract_renewal: 'Use a date like 2027-01-31' }); data.contract_renewal = d || null; }
+      await row.update(data);
+      if (b.suspended !== undefined && toBool(b.suspended) !== !!row.suspended) {
+        await oc.setSuspended(owner, toBool(b.suspended));
+        org.logEvent(owner.id, req.user, toBool(b.suspended) ? 'org_suspended' : 'org_reactivated', toBool(b.suspended) ? 'Organisation suspended: all its cards are offline' : 'Organisation reactivated: its cards are live again');
+        audit(req, toBool(b.suspended) ? 'organisation.suspend' : 'organisation.reactivate', 'user', owner.id, {});
+      }
+      if (Object.keys(data).length) audit(req, 'organisation.control', 'user', owner.id, { fields: Object.keys(data) });
+      res.json({ data: await row.reload(), message: 'Saved' });
+    }));
     r.delete('/:id/organisation', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
       const name = (await Organisation.findOne({ where: { owner_id: owner.id } }))?.name || owner.fullName();

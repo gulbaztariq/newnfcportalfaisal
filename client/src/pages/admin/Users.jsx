@@ -16,7 +16,7 @@ import StaffRoles from './StaffRoles';
 import ExportMenu from '@/components/ExportMenu';
 import {
   PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, ButtonLink, Field, Input, Select, Switch, ImageUpload, Badge, StatusBadge,
-  UserCell, Avatar, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, Checkbox, useList, useForm, run, confirm,
+  UserCell, Avatar, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, Checkbox, Textarea, useList, useForm, run, confirm,
 } from '@/components/ui';
 
 const blank = { first_name: '', last_name: '', email: '', contact: '', region_code: '', password: '', password_confirmation: '', is_active: true, plan_id: '', avatar: null, role: 'manager', permissions: null, access: 'custom' };
@@ -124,7 +124,12 @@ export default function Users({ role = 'user', orgOnly = false }) {
     isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'super_admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'super_admin' ? 'Super admin' : u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
     isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' || u.role === 'super_admin' ? 'Everything' : `${(() => { const p = Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []; return Object.keys(meta?.modules || {}).filter((m) => p.includes(`${m}.view`) || p.includes(`${m}.manage`)).length; })()} modules`}</span> },
     !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.is_organisation ? <span className="text-muted-foreground">-</span> : u.plan || u.loyalty_plan ? <span className="flex flex-wrap gap-1">{u.plan && <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (via card link)' : ''}</Badge>}{u.loyalty_plan && <Badge tone="info">{u.loyalty_plan.name}</Badge>}</span> : <span className="text-muted-foreground">-</span>) },
-    !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
+    !isAdmin && !orgOnly && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
+    orgOnly && { key: 'ocards', label: 'Cards', render: (u) => <span className="text-sm"><b className="font-medium">{u.org_stats?.live_cards ?? 0}</b> live<span className="block text-xs text-muted-foreground">of {u.org_stats?.cards ?? 0}</span></span> },
+    orgOnly && { key: 'olinks', label: 'Links', render: (u) => <span className="font-medium">{u.org_stats?.links ?? 0}</span> },
+    orgOnly && { key: 'oviews', label: 'Views', render: (u) => <span className="font-medium">{u.org_stats?.views ?? 0}</span> },
+    orgOnly && { key: 'ostate', label: 'State', render: (u) => (u.org_stats?.suspended ? <Badge tone="danger" dot>Suspended</Badge> : <Badge tone="success" dot>Active</Badge>) },
+    orgOnly && { key: 'orenew', label: 'Renewal', render: (u) => (u.org_stats?.contract_renewal ? <span className={cn('text-sm whitespace-nowrap', new Date(u.org_stats.contract_renewal) < new Date() ? 'text-danger' : 'text-muted-foreground')}>{fmtDate(u.org_stats.contract_renewal)}</span> : <span className="text-muted-foreground">-</span>) },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
     { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
     { key: 'created', label: 'Joined', className: 'whitespace-nowrap', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
@@ -398,6 +403,35 @@ export function AssignUsers({ ownerId, onClose, onSaved }) {
   );
 }
 
+/* staff only: suspend, allowances, contract and notes. The organisation never sees this card */
+function OrgControlCard({ ownerId, profile, onSaved }) {
+  const [f, setF] = useState({ max_users: String(profile.max_users || 0), max_cards: String(profile.max_cards || 0), contact_person: profile.contact_person || '', contract_renewal: profile.contract_renewal || '', notes: profile.notes || '' });
+  const [busy, setBusy] = useState(false); const [errs, setErrs] = useState({});
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const save = async (extra = {}) => { setBusy(true); setErrs({}); try { await run(api.patch(`/admin/users/${ownerId}/organisation/control`, { ...f, ...extra })); onSaved(); } catch (e) { setErrs(e.errors || {}); } finally { setBusy(false); } };
+  const toggle = async () => {
+    const on = !profile.suspended;
+    if (on && !(await confirm({ title: 'Suspend this organisation?', description: 'Every card of the organisation (its admin and all its users) goes offline for visitors. Nothing is deleted and you can reactivate it at any time.', confirmText: 'Suspend', tone: 'danger' }))) return;
+    await save({ suspended: on });
+  };
+  return (
+    <Card className="lg:col-span-3">
+      <CardHeader icon={ShieldCheck} title="Staff controls" description="Only staff see this: limits, contract and notes" actions={<Button size="sm" variant={profile.suspended ? 'primary' : 'outline'} className={profile.suspended ? '' : 'text-danger'} onClick={toggle} loading={busy}>{profile.suspended ? 'Reactivate organisation' : 'Suspend organisation'}</Button>} />
+      <CardBody className="space-y-4">
+        {profile.suspended && <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger">This organisation is suspended: all its cards are offline.</p>}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Most users" hint="0 = no limit" error={errs.max_users}><Input type="number" min="0" value={f.max_users} onChange={(e) => set('max_users', e.target.value)} /></Field>
+          <Field label="Most cards per user" hint="0 = the user's plan decides" error={errs.max_cards}><Input type="number" min="0" value={f.max_cards} onChange={(e) => set('max_cards', e.target.value)} /></Field>
+          <Field label="Contact person" error={errs.contact_person}><Input value={f.contact_person} onChange={(e) => set('contact_person', e.target.value)} placeholder="Who handles this account" /></Field>
+          <Field label="Contract renewal" error={errs.contract_renewal}><Input type="date" value={f.contract_renewal} onChange={(e) => set('contract_renewal', e.target.value)} /></Field>
+        </div>
+        <Field label="Notes" hint="Contract terms, agreements, anything to remember"><Textarea rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+        <div className="flex justify-end"><Button onClick={() => save()} loading={busy}>Save</Button></div>
+      </CardBody>
+    </Card>
+  );
+}
+
 const ORG_ROLES = [{ value: 'member', label: 'User (own cards)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Admin (manager)' }];
 
 /* the organisation's links: the super admin ticks the generated links that belong to it; its admin sees them in a table */
@@ -510,6 +544,7 @@ function OrganisationCard({ u, onChanged }) {
           </Actions> },
         ]} />
       </Card>
+      <OrgControlCard ownerId={u.id} profile={o} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />
       <OrgLinks ownerId={u.id} onSaved={() => setRev((r) => r + 1)} />
       <OrganisationJourney ownerId={u.id} rev={rev} />
       {adding && <AssignUsers ownerId={u.id} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}

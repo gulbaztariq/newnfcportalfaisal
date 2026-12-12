@@ -64,10 +64,12 @@ async function overdueInvoices() {
 }
 
 async function stampMessages() { await require('./stampnotify').sweep(); }
+/** organisation reports e-mailed to their admins (weekly / monthly, as each organisation chose) */
+async function orgReports() { await require('./orgcontrol').sendDueReports(); }
 
 /** Everything the hourly timer does, awaitable (used by scripts/cron.js on hosts that cannot keep timers alive) */
 async function runHourly() {
-  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices], ['stampMessages', stampMessages]]) {
+  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices], ['stampMessages', stampMessages], ['orgReports', orgReports]]) {
     try { await fn(); } catch (e) { console.error(`job ${name}`, e.message); }
   }
 }
@@ -80,6 +82,7 @@ function start() {
     weeklyProductSync().catch((e) => console.error('job weeklyProductSync', e.message));
     overdueInvoices().catch((e) => console.error('job overdueInvoices', e.message));
     stampMessages().catch((e) => console.error('job stampMessages', e.message));
+    orgReports().catch((e) => console.error('job orgReports', e.message));
   };
   const courier = () => courierSync().catch((e) => console.error('job courierSync', e.message));
   setTimeout(hourly, 30_000);

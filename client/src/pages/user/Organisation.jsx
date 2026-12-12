@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import {
   BarChart3, Users, Plus, Building2, IdCard, UserCog, Trash2, Lock, LockOpen, Ban, KeyRound, Upload, Download, Megaphone, MoreHorizontal, Copy, Wand2,
-  ShieldCheck, Globe, Mail, Phone, MapPin, FileSpreadsheet, CircleCheck, TriangleAlert, Pencil, Send, Search, Link2,
+  ShieldCheck, Globe, Mail, Phone, MapPin, FileSpreadsheet, CircleCheck, TriangleAlert, Pencil, Send, Search, Link2, ArrowRightLeft, FolderTree, UserX, UserCheck, Eye,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -13,9 +13,10 @@ import { cn } from '@/lib/cn';
 import { fmtDate, fmtDateTime, fullName } from '@/lib/format';
 import {
   PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, Switch, SwitchRow, Badge, StatusBadge, StatCard, EmptyState, Skeleton, Segmented, Dialog, ColorInput,
-  TableCard, DataTable, UserCell, Avatar, ImageUpload, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator, Tip, useForm, run, confirm,
+  TableCard, DataTable, UserCell, Avatar, ImageUpload, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator, Tip, useForm, run, confirm, promptText,
 } from '@/components/ui';
 import PermissionMatrix from '@/components/PermissionMatrix';
+import { BulkBar, MessageDialog, HandoverDialog, TeamTab, ActivityTab, ApprovalsTab, ControlTab, ReadsDialog, CARD_STATUS, useGroups } from './OrgControl';
 import ExportMenu from '@/components/ExportMenu';
 
 const RichText = lazy(() => import('@/components/ui/RichText'));
@@ -330,7 +331,10 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [dialog, setDialog] = useState(null); // [kind, member]
-  const rows = useMemo(() => (meta.data || []).filter((m) => (!status || (m.org_status || 'active') === status) && (!q || `${fullName(m)} ${m.email}`.toLowerCase().includes(q.toLowerCase()))), [meta.data, q, status]);
+  const [group, setGroup] = useState('');
+  const [sel, setSel] = useState([]);
+  const groups = useGroups(meta.data);
+  const rows = useMemo(() => (meta.data || []).filter((m) => (!status || (status === 'inactive' ? m.is_active === false : (m.org_status || 'active') === status)) && (!group || m.org_group === group) && (!q || `${fullName(m)} ${m.email}`.toLowerCase().includes(q.toLowerCase()))), [meta.data, q, status, group]);
   const counts = (meta.data || []).reduce((o, m) => ((o[m.org_status || 'active'] = (o[m.org_status || 'active'] || 0) + 1), o), {});
   const canTouch = (m) => meta.is_owner || m.company_role !== 'manager';
   const setStatusOf = async (m, next) => {
@@ -352,14 +356,18 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
         <StatCard icon={Lock} label="Locked" value={counts.locked || 0} color="amber" index={2} />
         <StatCard icon={Ban} label="Blocked" value={counts.blocked || 0} color="rose" index={3} />
       </div>
+      {sel.length > 0 && <BulkBar ids={sel} groups={groups} canManager={meta.is_owner} onClear={() => setSel([])} onDone={() => { setSel([]); reload(); }} onMessage={() => setDialog(['message'])} />}
       <TableCard title="Users" description="Everyone in your organisation. You hold their logins: reset passwords, lock or block them, and lock what they may edit." toolbar={<>
-        <Segmented size="sm" id="org-st" value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'locked', label: 'Locked' }, { value: 'blocked', label: 'Blocked' }]} />
+        <Segmented size="sm" id="org-st" value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'locked', label: 'Locked' }, { value: 'blocked', label: 'Blocked' }, { value: 'inactive', label: 'Left' }]} />
+        {groups.length > 0 && <div className="w-40"><Select value={group} onChange={setGroup} allowEmpty placeholder="All groups" options={groups.map((g) => ({ value: g, label: g }))} /></div>}
         <Input icon={Search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or e-mail..." className="w-56" />
       </>}>
-        <DataTable rows={rows} empty={<EmptyState icon={Users} title={meta.data.length ? 'No users match' : 'No users yet'} description={meta.data.length ? undefined : 'Add them one by one or import a CSV file.'} action={!meta.data.length && <div className="flex gap-2"><Button variant="outline" onClick={onImport}><Upload />Import CSV</Button><Button onClick={onAdd}><Plus />Add user</Button></div>} />} columns={[
+        <DataTable rows={rows.filter((m) => canTouch(m))} selected={sel} onSelect={setSel} empty={<EmptyState icon={Users} title={meta.data.length ? 'No users match' : 'No users yet'} description={meta.data.length ? undefined : 'Add them one by one or import a CSV file.'} action={!meta.data.length && <div className="flex gap-2"><Button variant="outline" onClick={onImport}><Upload />Import CSV</Button><Button onClick={onAdd}><Plus />Add user</Button></div>} />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} /> },
           { key: 'r', label: 'Role', render: (m) => <Badge tone={m.company_role === 'manager' ? 'primary' : m.company_role === 'supervisor' ? 'info' : 'neutral'}>{ROLE_LABEL[m.company_role] || 'Member'}</Badge> },
-          { key: 's', label: 'Status', render: (m) => <StatusPill value={m.org_status} /> },
+          { key: 'g', label: 'Group', render: (m) => (m.org_group ? <Badge tone="neutral">{m.org_group}</Badge> : <span className="text-muted-foreground">-</span>) },
+          { key: 's', label: 'Status', render: (m) => (m.is_active === false ? <Badge tone="neutral" dot>Left</Badge> : <StatusPill value={m.org_status} />) },
+          { key: 'cs', label: 'Card', render: (m) => { const c = CARD_STATUS[m.card_status] || CARD_STATUS.none; return <Badge tone={c[1]}>{c[0]}</Badge>; } },
           { key: 'l', label: 'Locks', render: (m) => (m.locked_fields?.length ? <Tip content={m.locked_fields.map((k) => meta.lockable[k]).join(', ')}><span className="inline-flex items-center gap-1 text-sm text-warning"><Lock className="size-3.5" />{m.locked_fields.length}</span></Tip> : <span className="text-muted-foreground">-</span>) },
           { key: 'p', label: 'Plan', render: (m) => (m.plan ? <div><p className="text-sm font-medium">{m.plan.name}</p><p className="text-xs text-muted-foreground">{m.plan.ends_at ? `until ${fmtDate(m.plan.ends_at)}` : 'no expiry'}</p></div> : <span className="text-muted-foreground">-</span>) },
           { key: 'c', label: 'Cards', render: (m) => <span className="font-medium">{m.vcards_count}</span> },
@@ -374,7 +382,11 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
                   {meta.is_owner && (m.org_status || 'active') === 'active' && <MenuItem icon={UserCog} onSelect={() => run(api.post(`/user/organisation/members/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})}>Sign in as this user</MenuItem>}
                   <MenuItem icon={KeyRound} onSelect={() => setDialog(['password', m])}>Reset password</MenuItem>
                   {meta.is_owner || m.company_role !== 'manager' ? <MenuItem icon={ShieldCheck} onSelect={() => setDialog(['role', m])}>Role & permissions</MenuItem> : null}
+                  <MenuItem icon={FolderTree} onSelect={async () => { const g = await promptText({ title: `Group of ${fullName(m)}`, description: `A department or team, like Sales. Leave empty for none.${m.org_group ? ` Now: ${m.org_group}.` : ''}`, required: false, tone: 'primary', confirmText: 'Save' }); if (typeof g === 'string') { await run(api.patch(`/user/organisation/members/${m.id}/group`, { group: g })).catch(() => {}); reload(); } }}>Set group</MenuItem>
+                  <MenuItem icon={ArrowRightLeft} onSelect={() => setDialog(['handover', m])}>Hand over cards & links</MenuItem>
                   <MenuSeparator />
+                  {m.is_active === false ? <MenuItem icon={UserCheck} onSelect={async () => { await run(api.patch(`/user/organisation/members/${m.id}`, { is_active: true })).catch(() => {}); reload(); }}>Reactivate</MenuItem>
+                    : <MenuItem icon={UserX} danger onSelect={async () => { if (await confirm({ title: `Deactivate ${fullName(m)}?`, description: 'For someone who left. They cannot sign in and their cards go offline. Nothing is deleted and you can reactivate them later.', confirmText: 'Deactivate', tone: 'danger' })) { await run(api.patch(`/user/organisation/members/${m.id}`, { is_active: false })).catch(() => {}); reload(); } }}>Deactivate (left the company)</MenuItem>}
                   {(m.org_status || 'active') !== 'active' && <MenuItem icon={LockOpen} onSelect={() => setStatusOf(m, 'active')}>Unlock</MenuItem>}
                   {(m.org_status || 'active') !== 'locked' && <MenuItem icon={Lock} onSelect={() => setStatusOf(m, 'locked')}>Lock account</MenuItem>}
                   {(m.org_status || 'active') !== 'blocked' && <MenuItem icon={Ban} danger onSelect={() => setStatusOf(m, 'blocked')}>Block account & cards</MenuItem>}
@@ -386,6 +398,8 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
           },
         ]} />
       </TableCard>
+      {dialog?.[0] === 'message' && <MessageDialog ids={sel} groups={groups} onClose={() => setDialog(null)} />}
+      {dialog?.[0] === 'handover' && <HandoverDialog member={dialog[1]} members={meta.data} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       {dialog?.[0] === 'details' && <MemberDetails member={dialog[1]} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); reload(); }} />}
       {dialog?.[0] === 'password' && <ResetPassword member={dialog[1]} onClose={() => { setDialog(null); reload(); }} />}
       {dialog?.[0] === 'role' && <MemberRole member={dialog[1]} meta={meta} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); reload(); }} />}
@@ -397,6 +411,7 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
 const ANN_TYPES = [['info', 'Information'], ['success', 'Good news'], ['warning', 'Important'], ['danger', 'Urgent'], ['promo', 'Event / offer']];
 function AnnouncementsTab() {
   const [list, setList] = useState(null);
+  const [reads, setReads] = useState(null);
   const form = useForm({ title: '', body: '', type: 'info' });
   const [busy, setBusy] = useState(false);
   const load = () => api.get('/user/organisation/announcements').then(({ data }) => setList(data)).catch(() => setList({ data: [], members: 0 }));
@@ -433,13 +448,14 @@ function AnnouncementsTab() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{a.title}</p>
                     <p className="text-xs text-muted-foreground">{fmtDateTime(a.created_at)}{a.creator ? ` · by ${fullName(a.creator)}` : ''}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Read by {a.reads} of {list.members}</p>
+                    <button type="button" onClick={() => setReads(a)} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"><Eye className="size-3" />Read by {a.reads} of {list.members}: who?</button>
                   </div>
                   <Button size="icon-sm" variant="ghost" onClick={() => remove(a)} aria-label="Delete announcement" className="opacity-60 group-hover:opacity-100"><Trash2 /></Button>
                 </div>
               ))}
         </div>
       </Card>
+      {reads && <ReadsDialog announcement={reads} onClose={() => setReads(null)} />}
     </div>
   );
 }
@@ -580,7 +596,8 @@ export default function Organisation() {
   }
   if (meta === false) return <EmptyState icon={Lock} title="You don't have access to the users of this organisation" />;
   if (!meta || !org) return <div className="space-y-4"><Skeleton className="h-28 rounded-3xl" /><Skeleton className="h-80 rounded-2xl" /></div>;
-  const tabs = [{ value: 'users', label: 'Users' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'links', label: 'Links' }, { value: 'company', label: 'Company' }] : [])];
+  const pending = (meta.data || []).filter((m) => m.org_status === 'pending').length;
+  const tabs = [{ value: 'users', label: 'Users' }, { value: 'team', label: 'Team' }, { value: 'activity', label: 'Activity' }, { value: 'approvals', label: pending ? `Approvals (${pending})` : 'Approvals' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'links', label: 'Links' }] : []), { value: 'control', label: 'Settings' }, ...(org.is_owner ? [{ value: 'company', label: 'Company' }] : [])];
   return (
     <>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -603,6 +620,10 @@ export default function Organisation() {
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
           {tab === 'users' && <UsersTab meta={meta} reload={load} onAdd={() => setDialog('add')} onImport={() => setDialog('import')} />}
+          {tab === 'team' && <TeamTab />}
+          {tab === 'activity' && <ActivityTab members={meta.data} />}
+          {tab === 'approvals' && <ApprovalsTab onChanged={load} />}
+          {tab === 'control' && <ControlTab isOwner={org.is_owner} />}
           {tab === 'announcements' && <AnnouncementsTab />}
           {tab === 'cards' && <CardsTab />}
           {tab === 'links' && org.is_owner && <LinksTab />}
