@@ -155,7 +155,7 @@ export default function VcardEditor() {
   const Upgrade = ({ what }) => (
     <div className="flex items-center gap-4 rounded-2xl border border-warning/30 bg-warning-soft p-4">
       <Lock className="size-5 text-warning" /><p className="flex-1 text-sm"><b>{what}</b> isn&apos;t included in your plan.</p>
-      <ButtonLink as={Link} to="/user/plans" size="sm">Upgrade</ButtonLink>
+      {user?.is_organisation ? <span className="text-xs text-muted-foreground">Ask the administrator</span> : <ButtonLink as={Link} to="/user/plans" size="sm">Upgrade</ButtonLink>}
     </div>
   );
 
