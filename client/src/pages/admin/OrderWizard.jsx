@@ -76,6 +76,9 @@ export default function OrderWizard() {
   const [params] = useSearchParams();
   const [meta, setMeta] = useState(null);
   const [lines, setLines] = useState([newLine()]);
+  // a digital profile alone: no product, only links (each with its plan); kept as one line of its own
+  const [noProducts, setNoProducts] = useState(false);
+  const [dline, setDline] = useState(() => mkLine({ link: { ...newLink(), on: true } }));
   const [form, setValues] = useState({
     type_override: '', order_source_id: '', name: '', phone: '', email: '', customer: null, guest: null,
     order_discount_type: 'fixed', order_discount_value: '', advance_on: false, advance_amount: '', advance_account_id: '', admin_note: '', sample_order: null, plan_credit: '',
@@ -93,9 +96,9 @@ export default function OrderWizard() {
   useEffect(() => { setErrors((e) => (e.products ? { ...e, products: undefined } : e)); }, [lines]);
 
   const products = useMemo(() => Object.fromEntries((meta?.products || []).map((p) => [p.id, p])), [meta]);
-  const valid = lines.filter((l) => l.product_id);
+  const valid = noProducts ? [] : lines.filter((l) => l.product_id);
   // the product decides the order type (its kind, set on the Products page); "More options" can override it
-  const type = form.type_override || deriveType(products[valid[0]?.product_id]);
+  const type = noProducts ? 'digital' : form.type_override || deriveType(products[valid[0]?.product_id]);
   const planChange = PLAN_CHANGE.includes(type);
   const noShip = NO_SHIP.includes(type);
   const tagType = TAG_TYPES.includes(type);
@@ -119,7 +122,7 @@ export default function OrderWizard() {
   const saleOf = (l) => { const dv = Number(l.disc_value) || 0; if (dv <= 0) return null; const a = actualOf(l); const sale = l.disc_type === 'percent' ? a * (1 - Math.min(100, dv) / 100) : a - dv; return Math.max(0, r2(sale)) < a ? Math.max(0, r2(sale)) : null; };
   const discountOf = (l) => (saleOf(l) === null ? 0 : (actualOf(l) - saleOf(l)) * (Number(l.quantity) || 1));
   // each product with its link switch on gets its own links, one per piece: every user has their own name, link type, plan and (optionally) plan price
-  const linkLines = planChange ? [] : valid.filter((l) => l.link?.on);
+  const linkLines = planChange ? [] : noProducts ? [dline] : valid.filter((l) => l.link?.on);
   // several links with the same plan: one name, one plan and a number; the links are named "Name 1", "Name 2"...
   const bulkOf = (l) => (l.link?.bulk?.on ? { name: '', kind: 'vcard', plan_id: '', price: '', count: '', ...l.link.bulk } : null);
   const bulkCount = (l) => Math.max(1, Math.min(500, Math.floor(Number(bulkOf(l)?.count)) || 1));
@@ -142,7 +145,7 @@ export default function OrderWizard() {
   });
   // live price from the server (the same rules as the saved order)
   useEffect(() => {
-    if (!valid.length || valid.some((l) => products[l.product_id]?.variants?.length && !l.variant)) { setQuote(null); return undefined; }
+    if ((!valid.length && !noProducts) || valid.some((l) => products[l.product_id]?.variants?.length && !l.variant)) { setQuote(null); return undefined; }
     setQuoting(true);
     const t = setTimeout(() => api.post('/admin/orders/quote', payload()).then(({ data }) => setQuote(data)).catch((e) => setQuote({ error: e.message })).finally(() => setQuoting(false)), 300);
     return () => clearTimeout(t);
@@ -178,7 +181,7 @@ export default function OrderWizard() {
     if (PLAN_CHANGE.includes(next) !== planChange) setLines([newLine()]); // plans and physical products never share one order
     setValues((f) => ({ ...f, type_override: key, sample_order: next === 'wholesale' ? f.sample_order : null, customer: PLAN_CHANGE.includes(next) ? f.customer : null }));
   };
-  const setLine = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const setLine = (key, patch) => (key === dline.key ? setDline((d) => ({ ...d, ...patch })) : setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))));
   const pickProduct = (key, p) => setLine(key, { product_id: p ? p.id : '', variant: (sellable(p || {}).find((v) => !p.manage_stock || Number(v.stock) > 0) || sellable(p || {})[0])?.name ?? '', unit_price: '', quantity: type === 'sample' ? 1 : (type === 'wholesale' && p ? Number(meta.wholesale_tiers?.[0]?.min) || 1 : 1) });
   // the same product with a different option (e.g. a metal card in gold, then silver, then black), starting with one piece
   const addOption = (l) => {
@@ -203,11 +206,51 @@ export default function OrderWizard() {
   const setUser = (l, i, patch) => { const raw = Array.from({ length: linkCountOf(l) }, (_, j) => l.link.users?.[j] || {}); raw[i] = { ...raw[i], ...patch }; if (patch.kind === 'redirect') { raw[i].plan_id = ''; raw[i].price = ''; } setLink(l, { users: raw }); };
   const sameAsFirst = (l) => { const u = usersOf(l); setLink(l, { users: u.map((x, i) => (i ? { ...(l.link.users?.[i] || {}), kind: u[0].kind, plan_id: u[0].plan_id } : l.link.users?.[0] || {})) }); };
   const linkTotal = linkLines.reduce((a, l) => a + linkCountOf(l), 0);
+  // names, link types and plans of the links of one line (a product's pieces, or the links of a digital-only order)
+  const linkEditor = (l) => (
+<div className="space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
+                                  {linkCountOf(l) > 1 && !bulkOf(l) && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/40 p-3">
+                                  <div><p className="text-sm font-medium">Many links with the same plan?</p><p className="text-xs text-muted-foreground">Type one name and a number. Links are named "Car sticker 1", "Car sticker 2"...</p></div>
+                                  <Segmented id={`bk-${l.key}`} value={l.link.bulk?.on ? 'yes' : 'no'} onChange={(v) => setBulk(l, { on: v === 'yes', count: l.link.bulk?.count || String(Math.max(1, Number(l.quantity) || 1)) })} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
+                                </div>
+                                {bulkOf(l) && (() => {
+                                  const bk = bulkOf(l); const pl = (meta.plans || []).find((x) => String(x.id) === String(bk.plan_id));
+                                  return (
+                                    <div className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-5">
+                                      <Field label="Name" required hint={bk.name.trim() ? `${bk.name.trim()} 1, ${bk.name.trim()} 2...` : undefined}><Input value={bk.name} autoComplete="off" onChange={(e) => setBulk(l, { name: e.target.value })} placeholder="e.g. Car sticker" /></Field>
+                                      <Field label="Number of links" required><Input type="text" inputMode="numeric" autoComplete="off" value={bk.count} placeholder="1" onChange={(e) => setBulk(l, { count: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Field>
+                                      <Field label="Link type"><Select value={bk.kind} onChange={(v) => setBulk(l, { kind: v, ...(v === 'redirect' ? { plan_id: '', price: '' } : {}) })} options={LINK_KINDS} /></Field>
+                                      {bk.kind === 'redirect'
+                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
+                                        : <Field label="Plan" required={bk.kind === 'vcard'}><Select value={bk.plan_id} onChange={(v) => setBulk(l, { plan_id: v, price: '' })} placeholder="Choose a plan" allowEmpty={bk.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>}
+                                      {bk.kind !== 'redirect' && (bk.kind === 'vcard' || bk.plan_id) ? <Field label="Plan price (each)" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={bk.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setBulk(l, { price: decimal(e.target.value) })} /></Field> : <span />}
+                                    </div>
+                                  );
+                                })()}
+                                {!bulkOf(l) && usersOf(l).map((u, k) => {
+                                  const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
+                                  return (
+                                    <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_7rem]">
+                                      <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
+                                      <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
+                                      {u.kind === 'redirect'
+                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
+                                        : <Field label="Plan" required={u.kind === 'vcard'} hint={u.kind === 'review' ? 'Optional' : undefined}><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder={u.kind === 'review' ? 'No plan (optional)' : 'Choose a plan'} allowEmpty={u.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${money(cur, x.price)}` }))} /></Field>}
+                                      {u.kind !== 'redirect' && (u.kind === 'vcard' || u.plan_id) ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: decimal(e.target.value) })} /></Field> : <span />}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+  );
 
   const validate = () => {
     const e = {};
     if (planChange) { if (!form.customer) e.customer = 'Search and choose the customer'; } else if (!form.name.trim()) e.name = 'Enter the name of the client';
-    if (!valid.length) e.products = 'Select a product';
+    if (noProducts) { if (!linkTotal) e.products = 'Add at least one link'; } else if (!valid.length) e.products = 'Select a product, or choose "No products" for a digital profile only';
     else if (valid.some((l) => products[l.product_id]?.variants?.length && !l.variant)) e.products = 'Choose an option for every product';
     else if (valid.some((l) => (l.unit_price !== '' && Number(l.unit_price) < 0) || (l.disc_value !== '' && Number(l.disc_value) < 0))) e.products = 'Prices and discounts cannot be negative';
     else if (valid.some((l) => l.disc_type === 'percent' && Number(l.disc_value) > 100)) e.products = 'A percentage discount is between 0 and 100';
@@ -243,7 +286,7 @@ export default function OrderWizard() {
       setResult({ ...d, links: d.links });
     } catch (err) { setErrors(err.errors || {}); } finally { setBusy(false); }
   };
-  const restart = () => { setResult(null); setLines([newLine()]); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', order_discount_value: '', admin_note: '', sample_order: null })); };
+  const restart = () => { setResult(null); setLines([newLine()]); setNoProducts(false); setDline(mkLine({ link: { ...newLink(), on: true } })); setQuote(null); setReorderOf(null); setValues((f) => ({ ...f, customer: null, guest: null, name: '', phone: '', email: '', advance_on: false, advance_amount: '', order_discount_value: '', admin_note: '', sample_order: null })); };
 
   if (!meta) return <div className="grid gap-6 lg:grid-cols-[1fr_340px]"><Skeleton className="h-[520px] rounded-3xl" /><Skeleton className="h-80 rounded-3xl" /></div>;
 
@@ -309,8 +352,29 @@ export default function OrderWizard() {
 
             {/* products: every product added on the Products page is in the list */}
             <div className="space-y-3">
-              <div><p className="text-sm font-semibold">Product</p><p className="text-xs text-muted-foreground">Every product from your Products page is in this list. It also decides the order type: {typeInfo?.title}.</p></div>
-              {lines.map((l, i) => {
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><p className="text-sm font-semibold">Product</p><p className="text-xs text-muted-foreground">{noProducts ? 'No product: the client gets a digital profile only. Add the links and their plans below.' : `Every product from your Products page is in this list. It also decides the order type: ${typeInfo?.title}.`}</p></div>
+                {!planChange && !form.type_override && <Segmented id="noprod" value={noProducts ? 'none' : 'products'} onChange={(v) => setNoProducts(v === 'none')} options={[{ value: 'products', label: 'With products' }, { value: 'none', label: 'No products' }]} />}
+              </div>
+              {noProducts && (
+                <div className="space-y-3 rounded-2xl border border-border p-3">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div><p className="text-sm font-semibold">Digital profile only</p><p className="text-xs text-muted-foreground">Nothing is shipped. Every link gets its own name, link type and plan; the plan prices make the order total.</p></div>
+                    {!bulkOf(dline) && (
+                      <Field label="Number of links">
+                        <div className="flex items-center gap-1">
+                          <Button type="button" size="icon" variant="outline" onClick={() => setLine(dline.key, { quantity: Math.max(1, (Number(dline.quantity) || 1) - 1) })} disabled={(Number(dline.quantity) || 1) <= 1} aria-label="Fewer links"><Minus /></Button>
+                          <Input type="text" inputMode="numeric" autoComplete="off" className="w-16 text-center" value={dline.quantity} onChange={(e) => setLine(dline.key, { quantity: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                          <Button type="button" size="icon" variant="outline" onClick={() => setLine(dline.key, { quantity: Math.min(500, (Number(dline.quantity) || 1) + 1) })} aria-label="More links"><Plus /></Button>
+                        </div>
+                      </Field>
+                    )}
+                  </div>
+                  {linkEditor(dline)}
+                  {errors.products && <p className="text-sm text-danger">{errors.products}</p>}
+                </div>
+              )}
+              {!noProducts && lines.map((l, i) => {
                 const p = products[l.product_id];
                 const qty = Number(l.quantity) || 1;
                 const ql = p ? quote?.lines?.[valid.findIndex((x) => x.key === l.key)] : null;
@@ -353,45 +417,7 @@ export default function OrderWizard() {
                               <div><p className="text-sm font-semibold">Create links for users</p><p className="text-xs text-muted-foreground">One user = one card = one link. Each piece gets its own link to write on the NFC card or print as a QR code.</p></div>
                               <Segmented id={`lk-${l.key}`} value={l.link.on ? 'yes' : 'no'} onChange={(v) => setLink(l, { on: v === 'yes' })} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
                             </div>
-                            {l.link.on && (
-                              <div className="space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <p className="text-xs font-medium text-muted-foreground">Every user gets their own link: full name, link type and plan.</p>
-                                  {qty > 1 && !bulkOf(l) && <Button type="button" size="xs" variant="soft" onClick={() => sameAsFirst(l)}>Use user 1's type and plan for all</Button>}
-                                </div>
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/40 p-3">
-                                  <div><p className="text-sm font-medium">Many links with the same plan?</p><p className="text-xs text-muted-foreground">Type one name and a number. Links are named "Car sticker 1", "Car sticker 2"...</p></div>
-                                  <Segmented id={`bk-${l.key}`} value={l.link.bulk?.on ? 'yes' : 'no'} onChange={(v) => setBulk(l, { on: v === 'yes', count: l.link.bulk?.count || String(Math.max(1, Number(l.quantity) || 1)) })} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
-                                </div>
-                                {bulkOf(l) && (() => {
-                                  const bk = bulkOf(l); const pl = (meta.plans || []).find((x) => String(x.id) === String(bk.plan_id));
-                                  return (
-                                    <div className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-5">
-                                      <Field label="Name" required hint={bk.name.trim() ? `${bk.name.trim()} 1, ${bk.name.trim()} 2...` : undefined}><Input value={bk.name} autoComplete="off" onChange={(e) => setBulk(l, { name: e.target.value })} placeholder="e.g. Car sticker" /></Field>
-                                      <Field label="Number of links" required><Input type="text" inputMode="numeric" autoComplete="off" value={bk.count} placeholder="1" onChange={(e) => setBulk(l, { count: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Field>
-                                      <Field label="Link type"><Select value={bk.kind} onChange={(v) => setBulk(l, { kind: v, ...(v === 'redirect' ? { plan_id: '', price: '' } : {}) })} options={LINK_KINDS} /></Field>
-                                      {bk.kind === 'redirect'
-                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
-                                        : <Field label="Plan" required={bk.kind === 'vcard'}><Select value={bk.plan_id} onChange={(v) => setBulk(l, { plan_id: v, price: '' })} placeholder="Choose a plan" allowEmpty={bk.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: x.name }))} /></Field>}
-                                      {bk.kind !== 'redirect' && (bk.kind === 'vcard' || bk.plan_id) ? <Field label="Plan price (each)" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={bk.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setBulk(l, { price: decimal(e.target.value) })} /></Field> : <span />}
-                                    </div>
-                                  );
-                                })()}
-                                {!bulkOf(l) && usersOf(l).map((u, k) => {
-                                  const pl = (meta.plans || []).find((x) => String(x.id) === String(u.plan_id));
-                                  return (
-                                    <div key={k} className="grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[1.2fr_1fr_1fr_7rem]">
-                                      <Field label={u.kind === 'review' ? `Link ${k + 1} name` : `User ${k + 1} full name`} required><Input value={u.name} autoComplete="off" onChange={(e) => setUser(l, k, { name: e.target.value })} placeholder="Full name" /></Field>
-                                      <Field label="Link type"><Select value={u.kind} onChange={(v) => setUser(l, k, { kind: v })} options={LINK_KINDS} /></Field>
-                                      {u.kind === 'redirect'
-                                        ? <Field label="Plan" hint="A redirect link has no plan"><Input value="No plan" readOnly /></Field>
-                                        : <Field label="Plan" required={u.kind === 'vcard'} hint={u.kind === 'review' ? 'Optional' : undefined}><Select value={u.plan_id} onChange={(v) => setUser(l, k, { plan_id: v, price: '' })} placeholder={u.kind === 'review' ? 'No plan (optional)' : 'Choose a plan'} allowEmpty={u.kind === 'review'} options={(meta.plans || []).map((x) => ({ value: x.id, label: `${x.name} · ${money(cur, x.price)}` }))} /></Field>}
-                                      {u.kind !== 'redirect' && (u.kind === 'vcard' || u.plan_id) ? <Field label="Plan price" hint="Empty = plan price"><Input type="text" inputMode="decimal" autoComplete="off" value={u.price} placeholder={pl ? String(Number(pl.price)) : '0'} onChange={(e) => setUser(l, k, { price: decimal(e.target.value) })} /></Field> : <span />}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                            {l.link.on && linkEditor(l)}
                           </div>
                         )}
                       </>
@@ -401,7 +427,7 @@ export default function OrderWizard() {
                   </div>
                 );
               })}
-              {!planChange && <Button size="sm" variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}><Plus />Add another product</Button>}
+              {!planChange && !noProducts && <Button size="sm" variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}><Plus />Add another product</Button>}
               {type === 'upgrade' && subInfo && !subInfo.expired && (
                 <Field label="Credit for the unused time" hint={`Calculated from what they paid (${money(cur, subInfo.paid)}) and the time left. Leave empty to use it.`}>
                   <Input type="number" min="0" value={form.plan_credit} onChange={(e) => set('plan_credit', e.target.value)} placeholder={String(subInfo.unused_credit)} className="max-w-48" />
@@ -452,7 +478,7 @@ export default function OrderWizard() {
           <CardHeader icon={ShoppingBag} title="Order summary" />
           <CardBody className="space-y-3 text-sm">
             <Badge tone="primary">{typeInfo?.title}</Badge>
-            {!valid.length ? <p className="text-muted-foreground">No product yet.</p> : (
+            {!valid.length ? <p className="text-muted-foreground">{noProducts ? 'Digital profile only: no product.' : 'No product yet.'}</p> : (
               <ul className="space-y-1.5">
                 {valid.map((l, i) => (
                   <li key={l.key} className="flex justify-between gap-3">

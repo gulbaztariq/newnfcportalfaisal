@@ -179,3 +179,21 @@ test('deleting an order (one or several) puts the product stock back, once; a ca
   assert.equal((await admin.post('/api/admin/orders/bulk-delete', { ids: [b.id, c.id] })).status, 200);
   assert.equal(await stockNow(), 10, 'bulk delete gives back the open order and does not repeat the cancelled one');
 });
+
+test('admin order: a digital profile alone, with no product, is sold as its links and their plans', async () => {
+  const plan = await M.Plan.create({ name: `DO plan ${Date.now()}`, price: 1500, frequency: 'yearly', custom_duration_days: 365 });
+  const links = [{ kind: 'vcard', plan_id: plan.id, names: ['Ali Khan'], title: 'Ali Khan' }, { kind: 'vcard', plan_id: plan.id, price: 1000, names: ['Sara Ali'], title: 'Sara Ali' }];
+  const q = await admin.post('/api/admin/orders/quote', { items: [], links, order_type: 'digital' });
+  assert.equal(q.status, 200, q.text.slice(0, 200)); assert.equal(Number(q.body.total), 2500, JSON.stringify(q.body).slice(0, 400)); assert.equal(q.body.lines.length, 0);
+  const r = await admin.post('/api/admin/orders', base([], { order_type: 'digital', fulfilment: 'digital', details_later: true, links }));
+  assert.equal(r.status, 201, r.text.slice(0, 300));
+  assert.equal(r.body.links.length, 2);
+  const o = await M.NfcOrder.findByPk(r.body.data.id, { include: [{ model: M.NfcOrderItem, as: 'items' }] });
+  assert.equal(o.nfc_card_id, null); assert.equal(Number(o.amount), 2500); assert.equal(o.items.length, 2, 'one plan line per price');
+  const view = await admin.get(`/api/admin/orders/${o.id}`); assert.equal(view.status, 200, view.text.slice(0, 200));
+  assert.equal((await admin.get('/api/admin/orders')).status, 200, 'the list still loads');
+  const inv = await admin.post(`/api/admin/orders/${o.id}/invoice`, {}); assert.ok([200, 201].includes(inv.status), inv.text.slice(0, 200));
+  // no product and no link: refused; an empty cart of another type is still refused
+  assert.equal((await admin.post('/api/admin/orders', base([], { order_type: 'digital', details_later: true }))).status, 422);
+  assert.equal((await admin.post('/api/admin/orders', base([], { links }))).status, 422);
+});
