@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Children, isValidElement, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Inbox, Search, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Inbox, MoreHorizontal, Search, TrendingUp } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { fullName } from '@/lib/format';
 import { Avatar, Card, Skeleton } from './primitives';
-import { Tip } from './overlays';
+import { Tip, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator } from './overlays';
 import { CountUp } from './motion';
 
 /* ------------------------------------------------------------ page header */
@@ -207,14 +207,37 @@ const ACTION = {
   danger: 'hover:bg-danger-soft hover:text-danger',
 };
 /** Icon-only row action with tooltip */
-export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href, ...rest }) {
+export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href, pin, ...rest }) { // eslint-disable-line no-unused-vars
   const cls = cn('grid size-8 place-items-center rounded-lg text-muted-foreground transition cursor-pointer', ACTION[tone]);
   const el = to ? <Link to={to} className={cls} aria-label={label}><Icon className="size-4" /></Link>
     : href ? <a href={href} className={cls} aria-label={label} {...rest}><Icon className="size-4" /></a>
       : <button type="button" onClick={onClick} className={cls} aria-label={label}><Icon className="size-4" /></button>;
   return <Tip content={label}>{el}</Tip>;
 }
-export const Actions = ({ children }) => <div className="flex items-center justify-end gap-0.5">{children}</div>;
+/**
+ * Row actions. With more than `max` actions the row keeps a few icons (the ones marked `pin`, else the first ones) and puts the
+ * rest in a "more" menu with their labels, so a table never grows a wide strip of icons. Dangerous actions go last, after a line.
+ */
+export function Actions({ children, max = 3 }) {
+  const navigate = useNavigate();
+  const items = Children.toArray(children).filter(isValidElement);
+  if (items.length <= max || !items.every((el) => el.type === Action)) return <div className="flex items-center justify-end gap-0.5">{children}</div>;
+  const pinned = items.filter((el) => el.props.pin);
+  const inline = (pinned.length ? pinned : items.slice(0, max - 1)).slice(0, max - 1);
+  const rest = items.filter((el) => !inline.includes(el));
+  const safe = rest.filter((el) => el.props.tone !== 'danger'); const danger = rest.filter((el) => el.props.tone === 'danger');
+  const run = (p) => (p.to ? navigate(p.to) : p.href ? window.open(p.href, p.target || '_self', p.target === '_blank' ? 'noopener' : undefined) : p.onClick?.());
+  const item = (el) => <MenuItem key={el.key} icon={el.props.icon} danger={el.props.tone === 'danger'} onSelect={() => run(el.props)}>{el.props.label}</MenuItem>;
+  return (
+    <div className="flex items-center justify-end gap-0.5">
+      {inline}
+      <Menu>
+        <Tip content="More actions"><MenuTrigger asChild><button type="button" className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="More actions"><MoreHorizontal className="size-4" /></button></MenuTrigger></Tip>
+        <MenuContent className="max-w-72">{safe.map(item)}{safe.length > 0 && danger.length > 0 && <MenuSeparator />}{danger.map(item)}</MenuContent>
+      </Menu>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------ stat card */
 const TILE = {

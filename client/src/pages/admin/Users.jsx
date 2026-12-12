@@ -127,12 +127,12 @@ export default function Users({ role = 'user', orgOnly = false }) {
     !isAdmin && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
     { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
-    { key: 'created', label: 'Joined', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
+    { key: 'created', label: 'Joined', className: 'whitespace-nowrap', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
     { key: 'active', label: 'Active', render: (u) => <Switch size="sm" disabled={u.role === 'super_admin'} checked={u.is_active} onChange={(v) => status(u, v)} /> },
     {
       key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
         <Actions>
-          {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
+          {!isAdmin && <Action pin icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
           {canManage && u.is_organisation && <Action icon={UserPlus} label="Assign users to this organisation" tone="success" onClick={() => setAssignTo(u.id)} />}
           {canManage && u.is_organisation && <Action icon={Building2} label="Delete organisation (the admin and users become individual users)" tone="danger" onClick={() => dissolveOrg(u)} />}
           {canManage && !isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
@@ -141,7 +141,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
           {canManage && <Action icon={Send} label="Send invitation again (sets a new password link)" onClick={() => reinvite(u)} />}
           {isAdmin && <Action icon={ShieldCheck} label="Reset authenticator (lost phone)" tone="warning" onClick={() => resetAuth(u)} />}
           {isAdmin && <Action icon={LogOut} label="Sign out of every device" tone="warning" onClick={() => signOut(u)} />}
-          {canManage && <Action icon={Pencil} label="Edit" tone="info" onClick={() => openForm(u)} />}
+          {canManage && <Action pin icon={Pencil} label="Edit" tone="info" onClick={() => openForm(u)} />}
           {canManage && <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(u)} />}
         </Actions>
       )),
