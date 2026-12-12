@@ -31,10 +31,10 @@ const bodyOf = (html) => html.split('</style>').pop().split('<script')[0];
 const count = (html, re) => (html.match(re) || []).length;
 
 /* ------------------------------------------------ collection */
-test('signature collection: 48 designs, each with its own layout, name, category and description', () => {
-  assert.equal(SIG.length, 48);
-  assert.equal(new Set(SIG.map((t) => t.layout)).size, 48, 'every design has its own page structure');
-  assert.equal(new Set(SIG.map((t) => t.name)).size, 48);
+test('signature collection: 56 designs, each with its own layout, name, category and description', () => {
+  assert.equal(SIG.length, 56);
+  assert.equal(new Set(SIG.map((t) => t.layout)).size, 56, 'every design has its own page structure');
+  assert.equal(new Set(SIG.map((t) => t.name)).size, 56);
   for (const t of SIG) {
     const m = metaOf(t);
     assert.ok(CATEGORIES.includes(m.category), `${t.slug} category`);
@@ -45,8 +45,8 @@ test('signature collection: 48 designs, each with its own layout, name, category
   }
 });
 test('the catalogue keeps one template per page layout (same-layout copies were removed)', () => {
-  assert.equal(TEMPLATES.length, 135);
-  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 135);
+  assert.equal(TEMPLATES.length, 143);
+  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 143);
   assert.equal(TEMPLATES.filter((t) => !signature.ARCH[t.layout]).length, 72);
   for (const slug of ['vcard1', 'vcard8', 'vcard174']) assert.ok(TEMPLATES.some((t) => t.slug === slug), `${slug} is used by live cards`);
   for (const t of TEMPLATES) assert.ok(CATEGORIES.includes(metaOf(t).category), t.slug);
