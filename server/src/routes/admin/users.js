@@ -351,6 +351,25 @@ module.exports = function usersRouter(role) {
       org.logEvent(owner.id, req.user, 'member_removed', `Removed ${m.fullName()} from the organisation`, { member_id: m.id });
       res.json({ message: 'User removed from the organisation' });
     }));
+    /* delete the organisation: the admin and all its users become individual users again (accounts, plans and cards are kept) */
+    r.delete('/:id/organisation', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const name = (await Organisation.findOne({ where: { owner_id: owner.id } }))?.name || owner.fullName();
+      await org.dissolve(owner);
+      org.logEvent(owner.id, req.user, 'organisation_deleted', `Organisation ${name} deleted; ${owner.fullName()} and its users are individual users again`);
+      audit(req, 'organisation.delete', 'user', owner.id, { name });
+      res.json({ message: `Organisation ${name} deleted. Its admin and users are individual users again.` });
+    }));
+    /* make another user of the organisation its admin; the old admin stays as a user (or leaves with keep_old=false) */
+    r.post('/:id/organisation/transfer', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const next = await User.findOne({ where: { id: req.body.user_id || 0, organisation_id: owner.id } });
+      if (!next) fail(422, 'Validation failed', { user_id: 'Choose a user of this organisation' });
+      await org.transfer(owner, next, { keepOld: req.body.keep_old !== false && req.body.keep_old !== 'false' });
+      org.logEvent(next.id, req.user, 'owner_changed', `${next.fullName()} is now the organisation admin (was ${owner.fullName()})`);
+      audit(req, 'organisation.transfer', 'user', next.id, { from: owner.id });
+      res.json({ data: { id: next.id }, message: `${next.fullName()} is now the organisation admin` });
+    }));
     /* change a user's role in the organisation: member, supervisor, or manager (an admin of the organisation) */
     r.patch('/:id/organisation/members/:mid', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);

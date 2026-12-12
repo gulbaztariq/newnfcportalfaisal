@@ -283,7 +283,39 @@ async function teamUserIds(user) {
 const nameMap = async (ids) => Object.fromEntries((await M().User.findAll({ where: { id: ids }, attributes: ['id', 'first_name', 'last_name', 'email'] })).map((u) => [u.id, `${u.first_name} ${u.last_name || ''}`.trim() || u.email]));
 const ownerInclude = () => ({ model: M().User, attributes: ['id', 'first_name', 'last_name'] });
 
+/**
+ * Undo an organisation: the owner and every user become individual users again; they keep their accounts, plans and cards.
+ * The company profile is deleted and the links and cards are no longer the organisation's. Orders and the journey stay as history.
+ */
+async function dissolve(owner) {
+  const X = M();
+  await X.sequelize.transaction(async (transaction) => {
+    await X.User.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null }, { where: { organisation_id: owner.id }, transaction });
+    await X.Vcard.update({ organisation_id: null }, { where: { organisation_id: owner.id }, transaction });
+    await X.ShortLink.update({ organisation_id: null }, { where: { organisation_id: owner.id }, transaction });
+    await X.Announcement.update({ ends_at: new Date() }, { where: { audience: 'organisation', organisation_id: owner.id }, transaction });
+    await X.Organisation.destroy({ where: { owner_id: owner.id }, transaction });
+    await X.User.update({ is_organisation: false, company_role: null, organisation_id: null }, { where: { id: owner.id }, transaction });
+  });
+}
+
+/**
+ * Make another user of the organisation its admin (owner). Everything that pointed at the old owner moves to the new one;
+ * the old owner stays in the organisation as a user (keepOld) or becomes an individual user again.
+ */
+async function transfer(owner, next, { keepOld = true } = {}) {
+  const X = M(); const { Op } = require('sequelize');
+  await X.sequelize.transaction(async (transaction) => {
+    const move = (model, field) => X[model].update({ [field]: next.id }, { where: { [field]: owner.id }, transaction });
+    await X.User.update({ organisation_id: next.id }, { where: { organisation_id: owner.id, id: { [Op.ne]: next.id } }, transaction });
+    for (const [model, field] of [['Vcard', 'organisation_id'], ['ShortLink', 'organisation_id'], ['NfcOrder', 'organisation_id'], ['Announcement', 'organisation_id'], ['OrganisationEvent', 'owner_id'], ['Organisation', 'owner_id']]) await move(model, field);
+    await X.User.update({ is_organisation: true, company_role: 'owner', organisation_id: null, permissions: null, org_status: 'active', locked_fields: null }, { where: { id: next.id }, transaction });
+    await X.User.update(keepOld ? { is_organisation: false, company_role: 'member', organisation_id: next.id, permissions: null } : { is_organisation: false, company_role: null, organisation_id: null, permissions: null }, { where: { id: owner.id }, transaction });
+  });
+}
+
 module.exports = {
+  dissolve, transfer,
   teamCardIds, ownerInclude, teamUserIds, nameMap,
   LOCKED_MESSAGE, ORG_STATUSES, ROLES, LOCKABLE, CARD_FIELDS, cleanLocks, lockedOf, isLocked, canSignIn, isLive, stripCardLocks, stripProfileLocks,
   cleanBrand, styleCard, applyBrand, profileOf, seatLimit, seatsUsed, randomPassword, credentialsMail, createMember, parseCsv, importMembers, announce, logEvent, timeline, fullName,

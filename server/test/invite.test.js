@@ -230,3 +230,26 @@ test('super admin changes organisation roles and picks the organisation links; t
   const u = client(ctx.base); await u.post('/api/auth/login', { email: other.email, password: 'Passw0rd!x' });
   assert.equal((await u.get('/api/user/organisation/links')).status, 403);
 });
+
+test('super admin can change the organisation admin, and delete an organisation (everyone becomes an individual user again)', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const b = await makeUser({});
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Undo Co' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id, b.id] });
+  const link = await M.ShortLink.create({ code: `ud${++seq}${Math.random().toString(36).slice(2, 6)}`, kind: 'vcard', target_type: 'unassigned', organisation_id: boss.id });
+  // change the admin: a takes over, boss stays as a user, b follows to the new admin, the link moves too
+  assert.equal((await ac.post(`/api/admin/users/${boss.id}/organisation/transfer`, { user_id: 999999 })).status, 422);
+  const t = await ac.post(`/api/admin/users/${boss.id}/organisation/transfer`, { user_id: a.id }); assert.equal(t.status, 200, t.text);
+  const [A, B, Boss] = await Promise.all([M.User.findByPk(a.id), M.User.findByPk(b.id), M.User.findByPk(boss.id)]);
+  assert.equal(A.is_organisation, true); assert.equal(A.company_role, 'owner'); assert.equal(A.organisation_id, null);
+  assert.equal(B.organisation_id, a.id); assert.equal(Boss.is_organisation, false); assert.equal(Boss.organisation_id, a.id); assert.equal(Boss.company_role, 'member');
+  assert.equal((await M.Organisation.findOne({ where: { owner_id: a.id } })).name, 'Undo Co');
+  assert.equal((await M.ShortLink.findByPk(link.id)).organisation_id, a.id);
+  // delete the organisation: nobody is left in it, accounts stay, the user can be made an organisation again later
+  const d = await ac.del(`/api/admin/users/${a.id}/organisation`); assert.equal(d.status, 200, d.text);
+  for (const id of [a.id, b.id, boss.id]) { const u = await M.User.findByPk(id); assert.ok(u, 'account kept'); assert.equal(u.organisation_id, null); assert.equal(u.is_organisation, false); }
+  assert.equal(await M.Organisation.count({ where: { owner_id: a.id } }), 0);
+  assert.equal((await M.ShortLink.findByPk(link.id)).organisation_id, null);
+  assert.equal((await ac.del(`/api/admin/users/${a.id}/organisation`)).status, 404, 'no organisation any more');
+  assert.equal((await ac.post(`/api/admin/users/${a.id}/organisation/promote`, { org_name: 'Again Co' })).status, 201, 'can be promoted again');
+});
