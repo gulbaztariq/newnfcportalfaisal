@@ -917,6 +917,11 @@ r.put('/short-links/:id', wrap(async (req, res) => {
   res.json({ data: link, message: 'Redirect updated' });
 }));
 /* a super admin or staff member changes the plan of a generated link; a claimed link's expiry is counted again from its claim date */
+const setLinkPlan = async (link, plan) => {
+  const upd = { plan_id: plan ? plan.id : null };
+  if (link.claimed_at) upd.expires_at = plan ? subs.endDate(plan, link.claimed_at) : null;
+  await link.update(upd);
+};
 r.patch('/short-links/:id/plan', wrap(async (req, res) => {
   const link = await M.ShortLink.findByPk(req.params.id);
   if (!link || !link.kind) fail(404, 'Link not found');
@@ -924,11 +929,18 @@ r.patch('/short-links/:id/plan', wrap(async (req, res) => {
   const plan = req.body.plan_id ? await M.Plan.findByPk(req.body.plan_id) : null;
   if (req.body.plan_id && !plan) fail(422, 'Validation failed', { plan_id: 'Choose a plan from the list' });
   if (!plan && link.kind === 'vcard') fail(422, 'Validation failed', { plan_id: 'A business-card link needs a plan' });
-  const upd = { plan_id: plan ? plan.id : null };
-  if (link.claimed_at) upd.expires_at = plan ? subs.endDate(plan, link.claimed_at) : null;
-  await link.update(upd);
-  security.audit(req, 'shortlink.plan', 'short_link', link.id, { plan_id: upd.plan_id });
-  res.json({ data: { id: link.id, plan_id: upd.plan_id, expires_at: link.expires_at }, message: plan ? `Plan changed to ${plan.name}` : 'Plan removed' });
+  await setLinkPlan(link, plan);
+  security.audit(req, 'shortlink.plan', 'short_link', link.id, { plan_id: link.plan_id });
+  res.json({ data: { id: link.id, plan_id: link.plan_id, expires_at: link.expires_at }, message: plan ? `Plan changed to ${plan.name}` : 'Plan removed' });
+}));
+/* change the plan of every business-card and review link of an order in one go */
+r.patch('/orders/:id/links-plan', wrap(async (req, res) => {
+  const plan = await M.Plan.findByPk(req.body.plan_id || 0);
+  if (!plan) fail(422, 'Validation failed', { plan_id: 'Choose a plan from the list' });
+  const rows = await M.ShortLink.findAll({ where: { nfc_order_id: req.params.id, kind: ['vcard', 'review'] } });
+  for (const l of rows) await setLinkPlan(l, plan);
+  security.audit(req, 'shortlink.plan_bulk', 'nfc_order', Number(req.params.id), { plan_id: plan.id, links: rows.length });
+  res.json({ data: { changed: rows.length }, message: `${rows.length} link(s) changed to ${plan.name}` });
 }));
 r.delete('/short-links/:id', wrap(async (req, res) => { await M.ShortLink.destroy({ where: { id: req.params.id } }); res.json({ message: 'Deleted' }); }));
 /** delete a whole generated batch, but only links nobody has activated or used yet */

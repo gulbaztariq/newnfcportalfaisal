@@ -284,6 +284,7 @@ export function OrderDetail() {
   const [note, setNote] = useState('');
   const [vendorId, setVendorId] = useState('');
   const [linkDlg, setLinkDlg] = useState(false);
+  const [bulkPlan, setBulkPlan] = useState('');
   const [planOpts, setPlanOpts] = useState([]); // plans a link can be changed to
   useEffect(() => { api.get('/admin/lookups').then(({ data }) => setPlanOpts(data.plans.map((x) => ({ value: String(x.id), label: x.name })))).catch(() => {}); }, []);
   const changePlan = (l, plan_id) => run(api.patch(`/admin/short-links/${l.id}/plan`, { plan_id })).then(() => load()).catch(() => {});
@@ -421,14 +422,20 @@ export function OrderDetail() {
           </Card>
           </div>
           <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader icon={Link2} title="Dynamic links" description="QR / NFC links of this order - change their destination any time" />
-            <CardBody className="space-y-2">
+          <Card className="md:col-span-2">
+            <CardHeader icon={Link2} title={`Dynamic links (${d.links.length})`} description="QR / NFC links of this order. Change their plan, or the destination, any time" />
+            <CardBody className="space-y-3">
               {!d.links.length && <p className="text-sm text-muted-foreground">No link yet. One is created when you write the NFC chip.</p>}
+              {d.links.filter((l) => l.kind && l.kind !== 'redirect').length > 1 && (
+                <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-muted/50 p-3">
+                  <Field label="Change the plan of all links" className="min-w-52 flex-1"><Select value={bulkPlan} onChange={setBulkPlan} options={planOpts} placeholder="Choose a plan" /></Field>
+                  <Button disabled={!bulkPlan} onClick={async () => { if (await confirm({ title: 'Change the plan of all links?', description: `Every business-card and review link of this order gets ${planOpts.find((x) => x.value === bulkPlan)?.label}. Claimed links count their expiry again from the day they were claimed.`, confirmText: 'Change all', tone: 'primary' })) run(api.patch(`/admin/orders/${d.data.id}/links-plan`, { plan_id: bulkPlan })).then(() => { setBulkPlan(''); load(); }).catch(() => {}); }}>Apply to all</Button>
+                </div>
+              )}
               {d.links.map((l) => (
-                <div key={l.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1"><span className="block truncate font-mono text-xs">{l.short_url}</span>{l.title && !/^Order /.test(l.title) && <span className="block truncate text-xs text-muted-foreground">{l.title}</span>}</span>
-                  {l.kind && l.kind !== 'redirect' && <div className="w-40 shrink-0"><Select aria-label={`Plan of ${l.title || l.short_url}`} value={l.plan_id ? String(l.plan_id) : ''} options={planOpts} placeholder="No plan" allowEmpty={l.kind === 'review'} onChange={(v) => changePlan(l, v)} /></div>}
+                <div key={l.id} className="grid items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]">
+                  <div className="min-w-0"><span className="block truncate font-mono text-xs">{l.short_url}</span>{l.title && !/^Order /.test(l.title) && <span className="block truncate text-xs font-medium">{l.title}</span>}<span className="block truncate text-xs text-muted-foreground">{l.claimed_email ? `Claimed by ${l.claimed_email}` : 'Not claimed yet'}</span></div>
+                  {l.kind && l.kind !== 'redirect' ? <Select aria-label={`Plan of ${l.title || l.short_url}`} value={l.plan_id ? String(l.plan_id) : ''} options={planOpts} placeholder="No plan" allowEmpty={l.kind === 'review'} onChange={(v) => changePlan(l, v)} /> : <span className="text-xs text-muted-foreground">Redirect link (no plan)</span>}
                   <Tip content="Copy"><Button size="icon-sm" variant="ghost" onClick={() => copy(l.short_url)}><Copy /></Button></Tip>
                   <Tip content="Edit destination"><ButtonLink as={Link} size="icon-sm" variant="ghost" to={`/admin/short-links?search=${l.code}`}><Pencil /></ButtonLink></Tip>
                 </div>

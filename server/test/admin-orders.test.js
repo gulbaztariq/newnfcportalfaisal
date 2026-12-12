@@ -212,3 +212,14 @@ test('admin can change the plan of a link of an order; a claimed link\'s expiry 
   assert.equal((await admin.patch(`/api/admin/short-links/${fresh.id}/plan`, {})).status, 422, 'a business card link needs a plan');
   assert.equal((await admin.patch(`/api/admin/short-links/${redirect.id}/plan`, { plan_id: p2.id })).status, 422);
 });
+
+test('admin can change the plan of all links of an order at once', async () => {
+  const p1 = await M.Plan.create({ name: `BP1 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
+  const p2 = await M.Plan.create({ name: `BP2 ${Date.now()}`, price: 200, frequency: 'yearly', custom_duration_days: 730 });
+  const r = await admin.post('/api/admin/orders', base([], { order_type: 'digital', fulfilment: 'digital', details_later: true, links: [{ kind: 'vcard', plan_id: p1.id, names: ['A'], title: 'A' }, { kind: 'vcard', plan_id: p1.id, names: ['B'], title: 'B' }] }));
+  assert.equal(r.status, 201, r.text.slice(0, 200));
+  const id = r.body.data.id;
+  assert.equal((await admin.patch(`/api/admin/orders/${id}/links-plan`, { plan_id: 999999 })).status, 422);
+  const b = await admin.patch(`/api/admin/orders/${id}/links-plan`, { plan_id: p2.id }); assert.equal(b.status, 200, b.text); assert.equal(b.body.data.changed, 2);
+  assert.equal(await M.ShortLink.count({ where: { nfc_order_id: id, plan_id: p2.id } }), 2);
+});
