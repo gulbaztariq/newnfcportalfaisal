@@ -16,7 +16,7 @@ import {
   TableCard, DataTable, UserCell, Avatar, ImageUpload, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator, Tip, useForm, run, confirm, promptText,
 } from '@/components/ui';
 import PermissionMatrix from '@/components/PermissionMatrix';
-import { BulkBar, MessageDialog, HandoverDialog, TeamTab, ActivityTab, ApprovalsTab, ControlTab, ReadsDialog, CARD_STATUS, useGroups } from './OrgControl';
+import { BulkBar, MessageDialog, HandoverDialog, TeamTab, ControlTab, ReadsDialog, CARD_STATUS, useGroups } from './OrgControl';
 import ExportMenu from '@/components/ExportMenu';
 
 const RichText = lazy(() => import('@/components/ui/RichText'));
@@ -596,8 +596,7 @@ export default function Organisation() {
   }
   if (meta === false) return <EmptyState icon={Lock} title="You don't have access to the users of this organisation" />;
   if (!meta || !org) return <div className="space-y-4"><Skeleton className="h-28 rounded-3xl" /><Skeleton className="h-80 rounded-2xl" /></div>;
-  const pending = (meta.data || []).filter((m) => m.org_status === 'pending').length;
-  const tabs = [{ value: 'users', label: 'Users' }, { value: 'team', label: 'Team' }, { value: 'activity', label: 'Activity' }, { value: 'approvals', label: pending ? `Approvals (${pending})` : 'Approvals' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'links', label: 'Links' }] : []), { value: 'control', label: 'Settings' }, ...(org.is_owner ? [{ value: 'company', label: 'Company' }] : [])];
+  const tabs = [{ value: 'users', label: 'Users' }, { value: 'team', label: 'Team' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'links', label: 'Links' }] : []), { value: 'control', label: 'Settings' }, ...(org.is_owner ? [{ value: 'company', label: 'Company' }] : [])];
   return (
     <>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -621,8 +620,6 @@ export default function Organisation() {
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
           {tab === 'users' && <UsersTab meta={meta} reload={load} onAdd={() => setDialog('add')} onImport={() => setDialog('import')} />}
           {tab === 'team' && <TeamTab />}
-          {tab === 'activity' && <ActivityTab members={meta.data} />}
-          {tab === 'approvals' && <ApprovalsTab onChanged={load} />}
           {tab === 'control' && <ControlTab isOwner={org.is_owner} />}
           {tab === 'announcements' && <AnnouncementsTab />}
           {tab === 'cards' && <CardsTab />}
