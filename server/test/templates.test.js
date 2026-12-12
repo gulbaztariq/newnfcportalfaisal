@@ -31,10 +31,10 @@ const bodyOf = (html) => html.split('</style>').pop().split('<script')[0];
 const count = (html, re) => (html.match(re) || []).length;
 
 /* ------------------------------------------------ collection */
-test('signature collection: 45 designs, each with its own layout, name, category and description', () => {
-  assert.equal(SIG.length, 45);
-  assert.equal(new Set(SIG.map((t) => t.layout)).size, 45, 'every design has its own page structure');
-  assert.equal(new Set(SIG.map((t) => t.name)).size, 45);
+test('signature collection: 48 designs, each with its own layout, name, category and description', () => {
+  assert.equal(SIG.length, 48);
+  assert.equal(new Set(SIG.map((t) => t.layout)).size, 48, 'every design has its own page structure');
+  assert.equal(new Set(SIG.map((t) => t.name)).size, 48);
   for (const t of SIG) {
     const m = metaOf(t);
     assert.ok(CATEGORIES.includes(m.category), `${t.slug} category`);
@@ -45,8 +45,8 @@ test('signature collection: 45 designs, each with its own layout, name, category
   }
 });
 test('the catalogue keeps one template per page layout (same-layout copies were removed)', () => {
-  assert.equal(TEMPLATES.length, 132);
-  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 132);
+  assert.equal(TEMPLATES.length, 135);
+  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 135);
   assert.equal(TEMPLATES.filter((t) => !signature.ARCH[t.layout]).length, 72);
   for (const slug of ['vcard1', 'vcard8', 'vcard174']) assert.ok(TEMPLATES.some((t) => t.slug === slug), `${slug} is used by live cards`);
   for (const t of TEMPLATES) assert.ok(CATEGORIES.includes(metaOf(t).category), t.slug);
@@ -282,7 +282,7 @@ test('every template has an Add to contact button that stays at the bottom while
     assert.equal(r.status, 200, t.slug);
     const hasBar = r.text.includes('<a class="addbar"') && r.text.includes('contact.vcf');
     // a few designs already end in their own labelled save button
-    const hasOwn = r.text.includes('<nav class="tp-dock"') || /<nav class="x-(dock|bar2)[^"]*"[^>]*>[\s\S]*?>Save Contact</.test(r.text);
+    const hasOwn = r.text.includes('<nav class="tp-dock"') || /<nav class="(x-dock|x-bar2|dk-dock)[^"]*"[^>]*>[\s\S]*?>Save Contact</.test(r.text);
     assert.ok(hasBar || hasOwn, `${t.slug}: a sticky Add to contact button`);
     if (hasBar) { shared += 1; assert.ok(r.text.includes('.addbar{position:fixed'), `${t.slug}: fixed to the bottom`); } else own += 1;
     assert.ok(!(hasBar && hasOwn), `${t.slug}: not two competing buttons`);
