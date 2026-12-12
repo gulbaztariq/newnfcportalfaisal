@@ -28,7 +28,7 @@ const CSS_RULES = (() => {
   });
 })();
 /** designs whose own bottom bar has a visible, labelled save button (the others get the shared Add to Contact button) */
-const OWN_SAVE_BAR = new Set(['sxsheet', 'sxclinic', 'dkbloom', 'dklagoon', 'dkarena']);
+const OWN_SAVE_BAR = new Set(['sxsheet', 'sxclinic', 'dkbloom', 'dklagoon', 'dkarena', 'dkpulse', 'dkvoyage', 'dkmotion', 'dkreward', 'dkstudio', 'dkaura', 'dkiris', 'dkledger']);
 /** social-only pages: no save-contact button anywhere, they are not business cards (signature7.js) */
 const SOCIAL_ONLY = new Set(['smminimal', 'smgradient', 'smdark', 'smcreator', 'smglass', 'cstplate', 'cstnight', 'cstpass', 'cstclean', 'cstrescue', 'lugtag', 'lugboard', 'lugpass', 'lugclean', 'lugfound']); // + car sticker pages (signature8.js): no save-contact bar
 const cssCache = new Map();

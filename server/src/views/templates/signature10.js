@@ -167,13 +167,14 @@ const COMMON = `
 &~.dk-dock .dk-save{flex:1;min-width:0;margin:0;white-space:nowrap;animation:none;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none}
 &~.dk-dock .dk-acts{display:flex;gap:6px}
 &~.dk-dock .dk-round{width:52px;height:52px;font-size:20px}
-@media (prefers-reduced-motion:reduce){& *,&~.dk-dock{animation:none!important;transition:none!important}}`;
+`;
 const KEYFRAMES = `
 @keyframes dk-in{from{opacity:.5;transform:translateY(-16px) scale(.93)}}
 @keyframes dk-up{from{opacity:0;transform:translate(-50%,40px)}}
 @keyframes dk-rise{from{opacity:0;transform:translateY(20px)}}
 @keyframes dk-run{to{transform:translateX(-50%)}}
-@keyframes dk-spin{to{transform:rotate(1turn)}}`;
+@keyframes dk-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.dk *,.dk-dock{animation:none!important;transition:none!important}}`;
 
 /* Bloom: night sky with a warm diagonal light, yellow portrait disc, black pill tabs, white cards */
 const BLOOM = `&{color:#fff;background:radial-gradient(60% 300px at 85% 260px,#ffd6b94d,transparent 70%) no-repeat,linear-gradient(152deg,#15131e 0,#1d1a2b 22%,#4a3346 36%,#b07f78 47%,#d6a48d 51%,#8c5d69 60%,#4a3047 74%,#2a2032 100%) 0 0/100% 1100px no-repeat,#2a2032}
@@ -293,4 +294,4 @@ const ARENA = `&{background:#12152b;color:#eef0ff}
 
 const CSS = KEYFRAMES + [['dkbloom', BLOOM], ['dklagoon', LAGOON], ['dkarena', ARENA]].map(([l, css]) => scope(l, COMMON + css)).join('\n');
 
-module.exports = { designs, CSS };
+module.exports = { designs, CSS, base, SCRIPT, COMMON }; // base, SCRIPT and COMMON: the deck engine, reused by signature11.js
