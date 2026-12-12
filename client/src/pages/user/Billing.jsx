@@ -42,7 +42,6 @@ export function UserPlans() {
   const [coupon, setCoupon] = useState({ code: '', quote: null, error: '' });
   const [pay, setPay] = useState({ payment_type: '', notes: '', attachment: null });
   const [busy, setBusy] = useState(false);
-  const [onlyIncluded, setOnlyIncluded] = useState(false);
   const load = () => api.get('/user/plans').then(({ data }) => {
     setD(data);
     // start on the tab that has plans: the current plan's, else monthly, else the first one that exists (all-yearly plans must not show an empty page)
@@ -90,7 +89,6 @@ export function UserPlans() {
           <div className="relative text-right"><p className="text-sm text-white/70">{cur.trial_ends_at ? 'Trial ends' : cur.linked ? 'Valid until' : 'Renews'}</p><p className="font-semibold">{cur.ends_at ? fmtDate(cur.ends_at) : 'Never expires'}</p></div>
         </motion.div>
       )}
-      {!loyalty && <div className="mb-6 flex justify-center"><label className="flex cursor-pointer items-center gap-3 text-sm text-muted-foreground"><Switch checked={onlyIncluded} onCheckedChange={setOnlyIncluded} aria-label="Show only included features" />Show only included features</label></div>}
       {freqs.length > 1 && <div className="mb-8 flex justify-center"><Segmented id="uf" value={freqNow} onChange={setFreq} options={freqs.map((f) => ({ value: f, label: f === 'unlimited' ? 'Lifetime' : label(f) }))} /></div>}
       <AnimatePresence mode="wait">
         <motion.div key={`${kind}-${freqNow}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} className={cn('mx-auto grid gap-6', shown.length === 1 ? 'max-w-md' : 'md:grid-cols-2 xl:grid-cols-3')}>
@@ -121,7 +119,7 @@ export function UserPlans() {
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                   {Number(p.no_of_vcards) > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.no_of_vcards}</b> {Number(p.no_of_vcards) === 1 ? 'Profile' : 'Profiles'}</li>}
                   {p.templates.length > 0 && <li className="flex gap-2.5"><Check className="size-4.5 text-success" /><b>{p.templates.length}</b> templates</li>}
-                  {[...Object.entries(CARD_FEATURE_LABELS).filter(([k]) => p.features[k]), ...(onlyIncluded ? [] : Object.entries(CARD_FEATURE_LABELS).filter(([k]) => !p.features[k]))].map(([k, l]) => (
+                  {[...Object.entries(CARD_FEATURE_LABELS).filter(([k]) => p.features[k]), ...Object.entries(CARD_FEATURE_LABELS).filter(([k]) => !p.features[k])].map(([k, l]) => (
                     <li key={k} className={cn('flex gap-2.5', !p.features[k] && 'text-muted-foreground line-through')}>{p.features[k] ? <Check className="size-4.5 text-success" /> : <X className="size-4.5" />}{l}</li>
                   ))}
                 </ul>
