@@ -50,7 +50,7 @@ const BAR_LAYOUTS = new Set(['local', 'shopfront', 'clinic', 'estate', 'bistro',
 const LINK_LAYOUTS = new Set(['lkember', 'lkmidnight', 'lkglass', 'lkmint', 'lkcream', 'lkneon', 'lkroyal', 'lksunset', 'lkmono', 'lkcandy']);
 // signature collection (signature.js): designs with their own page structure, category, description and default design
 const SIGNATURE_LAYOUTS = Object.keys(require('./signature').ARCH);
-const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Car Sticker', 'Luggage Tag'];
+const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Stacked Deck', 'Car Sticker', 'Luggage Tag'];
 const META = {};
 /** signature template: catalogue entry plus its gallery metadata. `extra` holds default custom options (see custom.js). */
 const S = (slug, name, profession, layout, category, description, [primary, secondary, background, text], font, extra = {}) => {
@@ -271,5 +271,9 @@ module.exports = {
     S('vcard198', 'Boarding Pass', 'Luggage tag', 'lugpass', 'Luggage Tag', 'A ticket with a dashed tear-off edge that carries the bag photo, tag number and trip as pass fields.', ['#0ea5e9', '#38bdf8', '#f1f5f9', '#0f172a'], F.jakarta),
     S('vcard199', 'Clean Return', 'Luggage tag', 'lugclean', 'Luggage Tag', 'Calm and minimal: the owner first, one very large call button and the bag details in a quiet card.', ['#0f766e', '#5eead4', '#ffffff', '#10201f'], F.inter),
     S('vcard200', 'Found It', 'Luggage tag', 'lugfound', 'Luggage Tag', 'A friendly green thank-you banner, the reward up front and round call buttons for whoever found the bag.', ['#16a34a', '#86efac', '#f7fff9', '#112016'], F.nunito),
+    /* stacked deck (signature10.js): the sections are stacked cards; the buttons above and below swap the card in front */
+    S('vcard201', 'Bloom Deck', 'Signature: Stacked deck', 'dkbloom', 'Stacked Deck', 'A warm dark page lit by your blurred photo, a ringed portrait and stacked section cards that swap with black and white pill buttons.', ['#b0567a', '#f2c46d', '#151012', '#f7efe9'], F.jakarta),
+    S('vcard202', 'Lagoon Deck', 'Signature: Stacked deck', 'dklagoon', 'Stacked Deck', 'Light aqua like a travel app: white stacked cards, a search-bar info pill and orange gradient buttons that swap the sections.', ['#c2570c', '#5fd0d3', '#f5fbfb', '#12232b'], F.outfit),
+    S('vcard203', 'Arena Deck', 'Signature: Stacked deck', 'dkarena', 'Stacked Deck', 'Deep navy with magenta and violet glows, a neon ring around the photo, stat tiles and gradient tabs over a stack of section cards.', ['#c026d3', '#7c3aed', '#0d1030', '#eef0ff'], F.sora),
   ],
 };
