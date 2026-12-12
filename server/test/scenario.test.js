@@ -54,7 +54,7 @@ const csv = (rows) => ['first_name,last_name,email,job_title,alt_email,location'
 test('1. owner turns the account into an organisation and saves the company profile', async () => {
   assert.equal((await oc.post('/api/user/organisation/enable')).status, 200);
   assert.equal((await oc.put('/api/user/organisation', { name: 'Acme Traders', website: 'acme.test', email: 'hello@acme.test', city: 'Lahore', country: 'Pakistan', address: 'Plot 5, Gulberg' })).status, 200);
-  const r = (await oc.get('/api/user/organisation')).body; assert.equal(r.data.name, 'Acme Traders'); assert.equal(r.seats.limit, 3); assert.equal(r.seats.used, 0);
+  const r = (await oc.get('/api/user/organisation')).body; assert.equal(r.data.name, 'Acme Traders'); assert.equal(r.seats.limit, null, 'no user limit'); assert.equal(r.seats.used, 0);
   // update: change the city, the rest stays
   await oc.put('/api/user/organisation', { name: 'Acme Traders', website: 'acme.test', email: 'hello@acme.test', city: 'Islamabad', country: 'Pakistan', address: 'Plot 5, Gulberg' });
   assert.equal((await oc.get('/api/user/organisation')).body.data.city, 'Islamabad');
@@ -71,9 +71,9 @@ test('2. team design is saved; the CSV check finds the bad rows without creating
   const done = (await oc.post('/api/user/organisation/members/import', { csv: file, notify: false })).body;
   assert.equal(done.created.length, 2, JSON.stringify(done.errors)); assert.equal(await M.User.count({ where: { organisation_id: owner.id } }), 2);
   member = await M.User.findOne({ where: { email: 'sara@acme.test' } }); assert.ok(member); globalThis.__invite = done.created.find((x) => x.email === 'sara@acme.test').invite_url; assert.ok(globalThis.__invite);
-  // seats: limit 3, two used; a fourth person is refused once the seats run out
-  const more = (await oc.post('/api/user/organisation/members/import', { csv: csv(['A,One,a1@acme.test,,,', 'B,Two,b2@acme.test,,,']), notify: false })).body;
-  assert.equal(more.created.length, 1); assert.match(more.errors[0].message, /No seats left/);
+  // no user limit: an organisation adds as many users as it needs
+  const more = (await oc.post('/api/user/organisation/members/import', { csv: csv(['A,One,a1@acme.test,,,']), notify: false })).body;
+  assert.equal(more.created.length, 1); assert.equal(more.errors.length, 0);
 });
 
 /* ------------------------------------------------------------ 3 member */
@@ -192,7 +192,7 @@ test('11. lock, unlock, block and remove a member', async () => {
   assert.equal(await M.User.count({ where: { organisation_id: owner.id } }), 2, 'Omar and the one imported later remain');
   assert.equal(await M.User.findOne({ where: { id: member.id } }), null); assert.equal(await M.Vcard.findOne({ where: { id: card.id } }), null, 'their card is deleted with them');
   assert.equal((await visit(`/${card.url_alias}`)).status, 404);
-  const seats = (await oc.get('/api/user/organisation')).body.seats; assert.equal(seats.used, 2); assert.equal(seats.limit - seats.used, 1, 'a seat is free again');
+  const seats = (await oc.get('/api/user/organisation')).body.seats; assert.equal(seats.used, 2); assert.equal(seats.limit, null);
 });
 
 /* ------------------------------------------------------- 12 isolation */

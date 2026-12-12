@@ -21,8 +21,8 @@ import {
 
 const blank = { first_name: '', last_name: '', email: '', contact: '', region_code: '', password: '', password_confirmation: '', is_active: true, plan_id: '', avatar: null, role: 'manager', permissions: null, access: 'custom' };
 // organisation accounts: the owner's user fields + company details
-const orgBlank = { is_organisation: false, org_name: '', org_website: '', org_email: '', org_phone: '', org_address: '', org_city: '', org_country: '', seats: '', logo: null };
-const orgValues = (o = {}) => ({ org_name: o.name || '', org_website: o.website || '', org_email: o.email || '', org_phone: o.phone || '', org_address: o.address || '', org_city: o.city || '', org_country: o.country || '', seats: o.seats || '', logo: o.logo || null });
+const orgBlank = { is_organisation: false, org_name: '', org_website: '', org_email: '', org_phone: '', org_address: '', org_city: '', org_country: '', logo: null };
+const orgValues = (o = {}) => ({ org_name: o.name || '', org_website: o.website || '', org_email: o.email || '', org_phone: o.phone || '', org_address: o.address || '', org_city: o.city || '', org_country: o.country || '', logo: o.logo || null });
 const ROLE_INFO = { admin: 'Full access to the admin panel (except staff management)', manager: 'Only the modules you allow below', supervisor: 'Only the modules you allow below (usually order handling)' };
 
 function SectionTitle({ icon: Icon, title, hint }) {
@@ -50,6 +50,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
   const navigate = useNavigate();
   const list = useList(endpoint, orgOnly ? { type: 'organisation' } : {});
   const [promoting, setPromoting] = useState(false);
+  const [assignTo, setAssignTo] = useState(null); // organisation owner to put users into
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -111,7 +112,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
       key: 'type', label: 'Account', render: (u) => (u.is_organisation ? (
         <div className="flex items-center gap-2">
           {u.organisation?.logo ? <img src={u.organisation.logo} alt="" className="size-7 rounded-lg border border-border object-contain" /> : <span className="grid size-7 place-items-center rounded-lg bg-primary-soft text-primary"><Building2 className="size-3.5" /></span>}
-          <div className="min-w-0"><p className="truncate text-sm font-medium">{u.organisation?.name || 'Organisation'}</p><p className="text-xs text-muted-foreground">{u.members_count} / {u.seats} users</p></div>
+          <div className="min-w-0"><p className="truncate text-sm font-medium">{u.organisation?.name || 'Organisation'}</p><p className="text-xs text-muted-foreground">{u.members_count} {u.members_count === 1 ? 'user' : 'users'}</p></div>
         </div>
       ) : u.organisation_id ? <div><Badge tone="info">{label(u.company_role || 'member')}</Badge><p className="mt-0.5 truncate text-xs text-muted-foreground">{u.organisation_name || 'Organisation'}</p></div>
         : <span className="text-xs text-muted-foreground">Individual</span>),
@@ -128,6 +129,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
       key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
+          {canManage && u.is_organisation && <Action icon={UserPlus} label="Assign users to this organisation" tone="success" onClick={() => setAssignTo(u.id)} />}
           {canManage && !isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
           {canManage && !isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
           {canManage && (!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
@@ -162,7 +164,8 @@ export default function Users({ role = 'user', orgOnly = false }) {
       </TableCard>
       </div>
 
-      {promoting && <PromoteDialog onClose={() => setPromoting(false)} onSaved={() => list.reload()} />}
+      {promoting && <PromoteDialog onClose={() => setPromoting(false)} onSaved={(id) => { list.reload(); setAssignTo(id); }} />}
+      {assignTo && <AssignUsers ownerId={assignTo} onClose={() => setAssignTo(null)} onSaved={() => list.reload()} />}
       <Dialog open={open} onOpenChange={setOpen} size="lg" icon={isAdmin ? ShieldCheck : isOrg ? Building2 : UsersIcon} title={`${editing ? 'Edit' : 'New'} ${isOrg ? 'organisation' : singular.toLowerCase()}`}
         description={editing ? undefined : isOrg ? 'The organisation owner signs in with the login below and manages their users. Login details are e-mailed automatically.' : 'Login details are e-mailed to the new account automatically.'}
         footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={saving}>{editing ? 'Save changes' : `Create ${isOrg ? 'organisation' : singular.toLowerCase()}`}</Button></>}>
@@ -177,7 +180,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
               <Field label="Business address" htmlFor="f-org_address" className="sm:col-span-2" error={form.errors.org_address}><Input {...form.input('org_address')} icon={MapPin} /></Field>
               <Field label="City" htmlFor="f-org_city"><Input {...form.input('org_city')} /></Field>
               <Field label="Country" htmlFor="f-org_country"><Input {...form.input('org_country')} /></Field>
-              <Field label="Number of users" htmlFor="f-seats" error={form.errors.seats} hint="How many users the organisation can add. How many users the organisation can have."><Input {...form.input('seats')} type="number" min="0" icon={Armchair} /></Field>
+              
               <Field label="Company logo"><ImageUpload value={form.values.logo} onChange={(v) => form.set('logo', v)} hint="PNG, JPG or WEBP up to 2 MB" /></Field>
               <SectionTitle icon={UserCog} title="Organisation owner" hint="Full access to the organisation: users, roles, locks and announcements" />
             </>
@@ -353,19 +356,18 @@ function UserPicker({ value, onChange, exclude = [] }) {
 
 /** make an existing user the admin of a new organisation: no new account, no e-mail, no plan */
 function PromoteDialog({ onClose, onSaved }) {
-  const f = useForm({ org_name: '', seats: '10' });
+  const f = useForm({ org_name: '' });
   const [picked, setPicked] = useState([]); const [saving, setSaving] = useState(false);
   const save = async () => {
     if (picked.length !== 1) return toast.error('Choose the user who will be the organisation admin');
     setSaving(true);
-    try { await run(api.post(`/admin/users/${picked[0].id}/organisation/promote`, f.values)); onSaved(); onClose(); } catch (ex) { f.setErrors(ex.errors); } finally { setSaving(false); }
+    try { await run(api.post(`/admin/users/${picked[0].id}/organisation/promote`, f.values)); onSaved(picked[0].id); onClose(); } catch (ex) { f.setErrors(ex.errors); } finally { setSaving(false); }
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} icon={Building2} title="Add organisation" description="Pick an existing user to be the organisation admin. They sign in as usual and keep their own plan; the organisation itself has no plan."
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Make organisation</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Organisation name" htmlFor="f-org_name" required error={f.errors.org_name}><Input {...f.input('org_name')} /></Field>
-        <Field label="Number of users" htmlFor="f-seats" required error={f.errors.seats} hint="How many users it can have"><Input {...f.input('seats')} type="number" min="1" /></Field>
+        <Field label="Organisation name" htmlFor="f-org_name" required error={f.errors.org_name} className="sm:col-span-2"><Input {...f.input('org_name')} /></Field>
         <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">Organisation admin</p><UserPicker value={picked} onChange={(v) => setPicked(v.slice(-1))} /></div>
       </div>
     </Dialog>
@@ -373,7 +375,7 @@ function PromoteDialog({ onClose, onSaved }) {
 }
 
 /** put existing users into an organisation; they keep their own plans */
-function AssignUsers({ ownerId, seatsLeft, onClose, onSaved }) {
+export function AssignUsers({ ownerId, onClose, onSaved }) {
   const [picked, setPicked] = useState([]); const [role, setRole] = useState('member'); const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!picked.length) return toast.error('Choose at least one user');
@@ -381,10 +383,10 @@ function AssignUsers({ ownerId, seatsLeft, onClose, onSaved }) {
     try { await run(api.post(`/admin/users/${ownerId}/organisation/assign`, { user_ids: picked.map((u) => u.id), company_role: role })); onSaved(); onClose(); } catch { /* shown */ } finally { setSaving(false); }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} icon={UserPlus} title="Assign users" description={`Pick existing users to put in this organisation. They keep their own plan. ${seatsLeft} seat(s) left.`}
+    <Dialog open onOpenChange={(o) => !o && onClose()} icon={UserPlus} title="Assign users" description="Pick existing users to put in this organisation. They keep their own plan."
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={saving}>Assign {picked.length || ''}</Button></>}>
       <div className="space-y-4">
-        <UserPicker value={picked} onChange={(v) => setPicked(v.slice(0, seatsLeft))} />
+        <UserPicker value={picked} onChange={setPicked} />
         <Field label="Role" hint="The organisation admin chooses what managers and supervisors can do."><Select value={role} onChange={setRole} options={[{ value: 'member', label: 'Member (own cards only)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Manager' }]} /></Field>
       </div>
     </Dialog>
@@ -416,9 +418,9 @@ function OrganisationCard({ u, onChanged }) {
         <CardBody className="space-y-4">
           <div className="flex items-center gap-3">
             {o.logo ? <img src={o.logo} alt="" className="size-14 rounded-2xl border border-border object-contain p-1" /> : <span className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary"><Building2 className="size-6" /></span>}
-            <div><p className="font-display text-lg font-bold">{o.name}</p><p className="text-sm text-muted-foreground">{o.members.length} of {o.seats_limit} users</p></div>
+            <div><p className="font-display text-lg font-bold">{o.name}</p><p className="text-sm text-muted-foreground">{o.members.length} {o.members.length === 1 ? 'user' : 'users'}</p></div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (o.members.length / Math.max(1, o.seats_limit)) * 100)}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-500" /></div>
+          
           {rows.map(([I, l, v]) => (
             <div key={l} className="flex items-start gap-3 text-sm"><I className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0"><p className="text-xs text-muted-foreground">{l}</p><p className="break-words">{l === 'Website' ? <a href={v} target="_blank" rel="noreferrer" className="text-primary hover:underline">{v.replace(/^https?:\/\//, '')}</a> : v}</p></div></div>
           ))}
@@ -427,8 +429,8 @@ function OrganisationCard({ u, onChanged }) {
       <Card className="overflow-hidden lg:col-span-2">
         <CardHeader icon={UsersIcon} title={`Users (${o.members.length})`} actions={<div className="flex gap-2">
           <ButtonLink as={Link} to={`/admin/orders/new?organisation=${u.id}`} size="sm" variant="outline"><ShoppingBag />New order</ButtonLink>
-          <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={o.members.length >= o.seats_limit}><Upload />Import CSV</Button>
-          <Button size="sm" onClick={() => setAdding(true)} disabled={o.members.length >= o.seats_limit}><UserPlus />Assign users</Button>
+          <Button size="sm" variant="outline" onClick={() => setImporting(true)}><Upload />Import CSV</Button>
+          <Button size="sm" onClick={() => setAdding(true)}><UserPlus />Assign users</Button>
         </div>} />
         <DataTable rows={o.members} empty={<EmptyState icon={UsersIcon} title="No users yet" description="Import them from a CSV file, or the organisation adds them from its own portal." />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} to={`/admin/users/${m.id}`} /> },
@@ -442,8 +444,8 @@ function OrganisationCard({ u, onChanged }) {
         ]} />
       </Card>
       <OrganisationJourney ownerId={u.id} rev={rev} />
-      {adding && <AssignUsers ownerId={u.id} seatsLeft={Math.max(0, o.seats_limit - o.members.length)} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
-      {importing && <ImportUsers meta={{ is_owner: true }} seatsLeft={Math.max(0, o.seats_limit - o.members.length)} endpoint={`/admin/users/${u.id}/organisation/import`} onClose={() => setImporting(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
+      {adding && <AssignUsers ownerId={u.id} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
+      {importing && <ImportUsers meta={{ is_owner: true }} endpoint={`/admin/users/${u.id}/organisation/import`} onClose={() => setImporting(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
     </div>
   );
 }

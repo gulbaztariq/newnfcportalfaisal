@@ -21,16 +21,15 @@ const STAFF = ['admin', 'manager', 'supervisor'];
 const parseList = (v) => { if (Array.isArray(v)) return v; try { return JSON.parse(v); } catch { return String(v || '').split(',').filter(Boolean); } };
 
 /* organisation accounts: company details sent as org_* fields next to the owner's user fields */
-const ORG_RULES = { org_name: 'required|max:150', org_email: 'email|max:191', org_phone: 'phone', org_address: 'max:500', org_city: 'max:120', org_country: 'max:120', seats: 'integer|minv:1|maxv:100000' };
+const ORG_RULES = { org_name: 'required|max:150', org_email: 'email|max:191', org_phone: 'phone', org_address: 'max:500', org_city: 'max:120', org_country: 'max:120' }; // no number of users: an organisation has as many users as it needs
 function orgData(b) {
   const w = String(b.org_website || '').trim();
   const d = {
     name: b.org_name, website: !w ? null : /^https?:\/\//i.test(w) ? w.slice(0, 255) : `https://${w}`.slice(0, 255),
     email: b.org_email, phone: b.org_phone, address: b.org_address, city: b.org_city, country: b.org_country,
-    seats: Math.max(0, Math.min(100000, parseInt(b.seats, 10) || 0)),
   };
   for (const [k, v] of Object.entries(d)) if (v === '' || v === undefined) d[k] = null;
-  d.seats = d.seats || 0;
+  d.seats = 0;
   return d;
 }
 const fileOf = (req, name) => req.files?.[name]?.[0];
@@ -149,13 +148,11 @@ module.exports = function usersRouter(role) {
       const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
       for (const l of ls) if (!viaLink[l.user_id] && l.plan && (!l.expires_at || new Date(l.expires_at) >= new Date())) viaLink[l.user_id] = l.plan;
     }
-    const planLimits = {};
-    for (const u of rows.filter((x) => x.is_organisation)) planLimits[u.id] = await org.seatLimit(u);
     const roleIds = role === 'admin' ? [...new Set(rows.map((u) => u.staff_role_id).filter(Boolean))] : [];
     const roleNames = roleIds.length ? Object.fromEntries((await StaffRole.findAll({ where: { id: roleIds }, attributes: ['id', 'name'] })).map((x) => [x.id, x.name])) : {};
     res.json(paged(rows.map((u) => ({
       ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: cardSub(u)?.plan || viaLink[u.id] || null, plan_via_link: !cardSub(u) && !!viaLink[u.id], loyalty_plan: loySub(u)?.plan || null }),
-      members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined, seats: u.is_organisation ? planLimits[u.id] : undefined,
+      members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined,
       organisation_name: u.organisation_id ? orgNames[u.organisation_id] || null : undefined,
     })), count, p));
   }));
@@ -173,7 +170,7 @@ module.exports = function usersRouter(role) {
     if (user.is_organisation) {
       const members = await User.findAll({ where: { organisation_id: user.id }, order: [['id', 'DESC']] });
       const profile = await org.profileOf(user);
-      organisation = { ...(profile.toJSON ? profile.toJSON() : profile), seats_limit: await org.seatLimit(user), members };
+      organisation = { ...(profile.toJSON ? profile.toJSON() : profile), members };
     } else if (user.organisation_id) {
       const owner = await User.findByPk(user.organisation_id, { attributes: ['id', 'first_name', 'last_name', 'email'] });
       organisation = { member_of: owner, name: (await Organisation.findOne({ where: { owner_id: user.organisation_id }, attributes: ['name'] }))?.name || owner?.fullName() };
@@ -201,7 +198,7 @@ module.exports = function usersRouter(role) {
     });
     if (isOrg) {
       const o = await Organisation.create({ ...orgData(req.body), owner_id: user.id, logo: fileUrl('avatars', fileOf(req, 'logo')) || null });
-      org.logEvent(user.id, req.user, 'organisation_created', `Organisation ${o.name} created with ${user.fullName()} as owner${o.seats ? ` (${o.seats} seats)` : ''}`);
+      org.logEvent(user.id, req.user, 'organisation_created', `Organisation ${o.name} created with ${user.fullName()} as owner`);
     }
     if (role === 'user') {
       const plan = req.body.plan_id ? await Plan.findByPk(req.body.plan_id) : null;
@@ -271,10 +268,8 @@ module.exports = function usersRouter(role) {
       const o = orgData(req.body);
       const row = await Organisation.findOne({ where: { owner_id: user.id } });
       if (fileOf(req, 'logo')) { if (row?.logo) removeFile(row.logo); o.logo = fileUrl('avatars', fileOf(req, 'logo')); }
-      const oldSeats = row ? Number(row.seats || 0) : 0;
       if (row) await row.update(o); else await Organisation.create({ ...o, owner_id: user.id });
       if (!user.is_organisation) org.logEvent(user.id, req.user, 'organisation_created', `${user.fullName()}'s account was turned into the organisation ${o.name}`);
-      else if (oldSeats !== o.seats) org.logEvent(user.id, req.user, 'seats_changed', `Seats changed to ${o.seats || 'the plan limit'}`);
       else org.logEvent(user.id, req.user, 'profile_updated', 'Company details updated by staff');
     }
     await user.update(data);
@@ -326,20 +321,18 @@ module.exports = function usersRouter(role) {
       if (!user) fail(404, 'User not found');
       if (user.is_organisation) fail(422, 'This user is already an organisation');
       if (user.organisation_id) fail(422, 'This user belongs to another organisation. Remove them from it first.');
-      validate(req.body, { org_name: 'required|max:150', seats: 'required|integer|min:1' });
+      validate(req.body, { org_name: 'required|max:150' });
       await user.update({ is_organisation: true, company_role: 'owner' });
-      await Organisation.create({ owner_id: user.id, name: String(req.body.org_name).trim().slice(0, 150), seats: Number(req.body.seats) });
+      await Organisation.create({ owner_id: user.id, name: String(req.body.org_name).trim().slice(0, 150), seats: 0 });
       org.logEvent(user.id, req.user, 'organisation_created', `${user.fullName()} was made the organisation ${String(req.body.org_name).trim()}`);
       audit(req, 'organisation.promote', 'user', user.id, {});
-      res.status(201).json({ message: `${user.fullName()} is now the admin of ${String(req.body.org_name).trim()}` });
+      res.status(201).json({ data: { id: user.id }, message: `${user.fullName()} is now the admin of ${String(req.body.org_name).trim()}` });
     }));
     /* put existing users into the organisation; they keep their own plan */
     r.post('/:id/organisation/assign', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
       const ids = [...new Set((Array.isArray(req.body.user_ids) ? req.body.user_ids : []).map(Number).filter(Boolean))];
       if (!ids.length) fail(422, 'Validation failed', { user_ids: 'Choose at least one user' });
-      const left = (await org.seatLimit(owner)) - (await org.seatsUsed(owner));
-      if (ids.length > left) fail(422, left > 0 ? `This organisation has ${left} seat(s) left. Raise "Number of users" first.` : 'This organisation has no seats left. Raise "Number of users" first.');
       const users = await User.findAll({ where: { id: ids, role: 'user', is_organisation: false, organisation_id: null } });
       if (users.length !== ids.length) fail(422, 'Validation failed', { user_ids: 'Only individual users can be assigned (not organisations, staff or members of another organisation)' });
       const company_role = org.ROLES.includes(req.body.company_role) ? req.body.company_role : 'member';

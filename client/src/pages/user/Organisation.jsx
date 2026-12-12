@@ -141,7 +141,7 @@ function AddUser({ meta, onClose, onSaved }) {
 }
 
 /* ----------------------------------------------------------- CSV import */
-export function ImportUsers({ meta, seatsLeft, onClose, onSaved, endpoint = '/user/organisation/members/import' }) {
+export function ImportUsers({ meta, onClose, onSaved, endpoint = '/user/organisation/members/import' }) {
   const [file, setFile] = useState(null);
   const [role, setRole] = useState('member');
   const [notify, setNotify] = useState(false);
@@ -153,7 +153,7 @@ export function ImportUsers({ meta, seatsLeft, onClose, onSaved, endpoint = '/us
     try { setResult(await run(api.post(endpoint, { csv: await file.text(), default_role: role, notify, dry_run: dry }))); if (!dry) onSaved(); } catch { /* toast */ } finally { setBusy(false); }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" icon={FileSpreadsheet} title="Import users from CSV" description={`Add many users at once. ${seatsLeft} seat(s) left.`}
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" icon={FileSpreadsheet} title="Import users from CSV" description="Add many users at once."
       footer={result?.dry_run ? <><Button variant="outline" onClick={() => setResult(null)}>Back</Button><Button onClick={() => go(false)} loading={busy} disabled={!result.created.length}><Upload />Import {result.created.length} user(s)</Button></> : result ? <><Button variant="outline" onClick={() => { setResult(null); setFile(null); }}>Import another file</Button><Button onClick={onClose}>Done</Button></> : <><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="outline" onClick={() => go(true)} loading={busy} disabled={!file}>Check file</Button><Button onClick={() => go(false)} loading={busy} disabled={!file}><Upload />Import</Button></>}>
       {!result ? (
         <div className="space-y-4">
@@ -343,11 +343,11 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
     await run(api.patch(`/user/organisation/members/${m.id}`, { org_status: next })).catch(() => {});
     reload();
   };
-  const remove = async (m) => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'Their account and cards are deleted. This frees a seat.' })) { await run(api.delete(`/user/organisation/members/${m.id}`)).catch(() => {}); reload(); } };
+  const remove = async (m) => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'Their account and cards are deleted.' })) { await run(api.delete(`/user/organisation/members/${m.id}`)).catch(() => {}); reload(); } };
   return (
     <>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Users} label="Users" value={meta.data.length} hint={`of ${meta.limit} seats`} color="violet" />
+        <StatCard icon={Users} label="Users" value={meta.data.length} color="violet" />
         <StatCard icon={CircleCheck} label="Active" value={counts.active || 0} color="emerald" index={1} />
         <StatCard icon={Lock} label="Locked" value={counts.locked || 0} color="amber" index={2} />
         <StatCard icon={Ban} label="Blocked" value={counts.blocked || 0} color="rose" index={3} />
@@ -460,7 +460,7 @@ function CompanyTab({ org, seats, onSaved }) {
       <CardBody className="grid gap-6 lg:grid-cols-[200px_1fr]">
         <div className="space-y-3">
           <ImageUpload value={form.values.logo} onChange={(v) => form.set('logo', v)} label="Company logo" hint="PNG, JPG or WEBP up to 2 MB" />
-          <div className="rounded-2xl bg-muted/60 p-3 text-center"><p className="font-display text-2xl font-bold">{seats.used} / {seats.limit}</p><p className="text-xs text-muted-foreground">users · contact the administrator for more</p></div>
+          <div className="rounded-2xl bg-muted/60 p-3 text-center"><p className="font-display text-2xl font-bold">{seats.used}</p><p className="text-xs text-muted-foreground">users</p></div>
         </div>
         <div className="grid content-start gap-4 sm:grid-cols-2">
           <Field label="Company name" required error={form.errors.name} className="sm:col-span-2"><Input {...form.input('name')} /></Field>
@@ -556,8 +556,6 @@ export default function Organisation() {
   }
   if (meta === false) return <EmptyState icon={Lock} title="You don't have access to the users of this organisation" />;
   if (!meta || !org) return <div className="space-y-4"><Skeleton className="h-28 rounded-3xl" /><Skeleton className="h-80 rounded-2xl" /></div>;
-  const left = Math.max(0, meta.limit - meta.data.length);
-  const full = left === 0;
   const tabs = [{ value: 'users', label: 'Users' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'company', label: 'Company' }] : [])];
   return (
     <>
@@ -570,15 +568,15 @@ export default function Organisation() {
               <p className="text-xs font-medium tracking-wide text-primary uppercase">Organisation</p>
               <h1 className="font-display text-2xl font-bold">{org.data.name}</h1>
               <div className="mt-2 flex max-w-sm items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, (meta.data.length / Math.max(1, meta.limit)) * 100)}%` }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className={cn('h-full rounded-full', full ? 'bg-warning' : 'bg-linear-to-r from-violet-500 to-fuchsia-500')} /></div>
-                <span className="text-sm whitespace-nowrap text-muted-foreground">{meta.data.length} / {meta.limit} users</span>
+                
+                <span className="text-sm whitespace-nowrap text-muted-foreground">{meta.data.length} {meta.data.length === 1 ? 'user' : 'users'}</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <ExportMenu what="export" base="/api/user/organisation/members" label="Export team" />
               <Tip content="One file with every user's email signature, in your team colour"><span><Button variant="outline" onClick={() => { window.location.href = '/api/user/organisation/members/signatures'; }}><Mail />Signatures</Button></span></Tip>
-              <Tip content={full ? 'No seats left' : 'Add many users from a CSV file'}><span><Button variant="outline" onClick={() => setDialog('import')} disabled={full}><Upload />Import CSV</Button></span></Tip>
-              <Tip content={full ? 'No seats left. Contact the administrator for more.' : 'Add one user'}><span><Button onClick={() => setDialog('add')} disabled={full}><Plus />Add user</Button></span></Tip>
+              <Tip content="Add many users from a CSV file"><span><Button variant="outline" onClick={() => setDialog('import')}><Upload />Import CSV</Button></span></Tip>
+              <Tip content="Add one user"><span><Button onClick={() => setDialog('add')}><Plus />Add user</Button></span></Tip>
             </div>
           </div>
         </Card>
@@ -593,7 +591,7 @@ export default function Organisation() {
         </motion.div>
       </AnimatePresence>
       {dialog === 'add' && <AddUser meta={meta} onClose={() => setDialog(null)} onSaved={load} />}
-      {dialog === 'import' && <ImportUsers meta={meta} seatsLeft={left} onClose={() => setDialog(null)} onSaved={load} />}
+      {dialog === 'import' && <ImportUsers meta={meta} onClose={() => setDialog(null)} onSaved={load} />}
     </>
   );
 }

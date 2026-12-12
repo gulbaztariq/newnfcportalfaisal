@@ -261,8 +261,6 @@ r.post('/organisation/members', wrap(async (req, res) => {
   const owner = await orgOwner(req);
   validate(req.body, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email', password: 'min:8|max:100', contact: 'phone', job_title: 'max:150' });
   if (req.actor && req.body.company_role === 'manager') fail(403, 'Only the organisation owner can add managers');
-  const limit = await org.seatLimit(owner);
-  if ((await org.seatsUsed(owner)) >= limit) fail(422, `Your organisation allows ${limit} user(s). Contact the administrator for more seats.`);
   const email = String(req.body.email).toLowerCase().trim();
   if (await M.User.findOne({ where: { email } })) fail(422, 'Validation failed', { email: 'This e-mail is already registered' });
   const { member, password, invite_url, invite_sent } = await org.createMember(owner, {

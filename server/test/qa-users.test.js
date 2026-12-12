@@ -34,9 +34,8 @@ test('M3/L1: an invited user is not "verified" until they confirm; phones are st
   const u2 = await M.User.findByPk(intl.body.data.id); assert.equal(u2.region_code, '92'); assert.equal(u2.contact, '3215551234');
 });
 
-test('M22: organisation user count must be 1 or more', async () => {
-  for (const seats of ['-5', '0']) { const r = await a.post('/api/admin/users', { first_name: 'O', email: mail(), password: 'Secret12', password_confirmation: 'Secret12', is_organisation: '1', org_name: 'Org', seats }); assert.equal(r.status, 422, seats); assert.match(r.body.errors.seats, /1 or more/); }
-  assert.equal((await a.post('/api/admin/users', { first_name: 'O', email: mail(), password: 'Secret12', password_confirmation: 'Secret12', is_organisation: '1', org_name: 'Org', seats: '5' })).status, 201);
+test('M22: an organisation is created without a number of users (no user limit)', async () => {
+  assert.equal((await a.post('/api/admin/users', { first_name: 'O', email: mail(), password: 'Secret12', password_confirmation: 'Secret12', is_organisation: '1', org_name: 'Org' })).status, 201);
 });
 
 test('M32: deleting a user leaves no short link pointing at their deleted vCard', async () => {
