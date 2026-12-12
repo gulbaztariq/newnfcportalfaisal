@@ -34,11 +34,6 @@ function PayMethods({ methods, value, onChange }) {
 }
 
 export function UserPlans() {
-  const { user: me } = useAuth();
-  if (me?.is_organisation) return <EmptyState icon={Crown} title="Plans are managed by the administrator" description="An organisation account has no plan of its own. Each user keeps their own plan, and the administrator changes it." />;
-  return <UserPlansList />;
-}
-function UserPlansList() {
   const [d, setD] = useState(null);
   const [freq, setFreq] = useState('monthly');
   const [params] = useSearchParams();

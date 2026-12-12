@@ -284,6 +284,9 @@ export function OrderDetail() {
   const [note, setNote] = useState('');
   const [vendorId, setVendorId] = useState('');
   const [linkDlg, setLinkDlg] = useState(false);
+  const [planOpts, setPlanOpts] = useState([]); // plans a link can be changed to
+  useEffect(() => { api.get('/admin/lookups').then(({ data }) => setPlanOpts(data.plans.map((x) => ({ value: String(x.id), label: x.name })))).catch(() => {}); }, []);
+  const changePlan = (l, plan_id) => run(api.patch(`/admin/short-links/${l.id}/plan`, { plan_id })).then(() => load()).catch(() => {});
   const [addDlg, setAddDlg] = useState(false);
   const [feeDlg, setFeeDlg] = useState(false);
   const [payDlg, setPayDlg] = useState(null); // { then: the status to move to once the remaining payment is saved }
@@ -424,7 +427,8 @@ export function OrderDetail() {
               {!d.links.length && <p className="text-sm text-muted-foreground">No link yet. One is created when you write the NFC chip.</p>}
               {d.links.map((l) => (
                 <div key={l.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{l.short_url}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-mono text-xs">{l.short_url}</span>{l.title && !/^Order /.test(l.title) && <span className="block truncate text-xs text-muted-foreground">{l.title}</span>}</span>
+                  {l.kind && l.kind !== 'redirect' && <div className="w-40 shrink-0"><Select aria-label={`Plan of ${l.title || l.short_url}`} value={l.plan_id ? String(l.plan_id) : ''} options={planOpts} placeholder="No plan" allowEmpty={l.kind === 'review'} onChange={(v) => changePlan(l, v)} /></div>}
                   <Tip content="Copy"><Button size="icon-sm" variant="ghost" onClick={() => copy(l.short_url)}><Copy /></Button></Tip>
                   <Tip content="Edit destination"><ButtonLink as={Link} size="icon-sm" variant="ghost" to={`/admin/short-links?search=${l.code}`}><Pencil /></ButtonLink></Tip>
                 </div>

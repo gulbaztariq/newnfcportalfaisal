@@ -24,9 +24,9 @@ const fs = require('fs');
 
 const r = express.Router();
 r.use(requireRole('user'), companyWorkspace);
-// an organisation account does not buy or change plans, earn affiliate money or delete itself: staff manage each user's plan from the admin panel
-r.use((req, _res, next) => (req.user.is_organisation && (/^\/(plans|subscribe|coupon|payment|transactions|affiliation|withdrawals)/.test(req.path) || (req.method === 'DELETE' && req.path === '/account'))
-  ? next(new HttpError(403, 'Plans and billing are managed by the administrator for organisation accounts.')) : next()));
+// an organisation account does not earn affiliate money or delete itself; it can buy and upgrade its own plan, and staff manage each user's plan from the admin panel
+r.use((req, _res, next) => (req.user.is_organisation && (/^\/(affiliation|withdrawals)/.test(req.path) || (req.method === 'DELETE' && req.path === '/account'))
+  ? next(new HttpError(403, 'Affiliation is not available for organisation accounts.')) : next()));
 // an organisation owner (or a manager allowed to manage profiles) edits a member's card: the request then runs as that member
 // (their plan, templates and storage), with req.actor = the person who is really signed in, so the member's locks do not apply
 r.use(async (req, _res, next) => {

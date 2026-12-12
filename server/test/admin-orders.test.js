@@ -197,3 +197,18 @@ test('admin order: a digital profile alone, with no product, is sold as its link
   assert.equal((await admin.post('/api/admin/orders', base([], { order_type: 'digital', details_later: true }))).status, 422);
   assert.equal((await admin.post('/api/admin/orders', base([], { links }))).status, 422);
 });
+
+test('admin can change the plan of a link of an order; a claimed link\'s expiry follows the new plan', async () => {
+  const p1 = await M.Plan.create({ name: `LP1 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
+  const p2 = await M.Plan.create({ name: `LP2 ${Date.now()}`, price: 200, frequency: 'yearly', custom_duration_days: 730 });
+  const mk = (extra) => M.ShortLink.create({ code: `pl${++seq}${Math.random().toString(36).slice(2, 6)}`, kind: 'vcard', target_type: 'unassigned', plan_id: p1.id, ...extra });
+  const fresh = await mk({}); const claimedAt = new Date(); const claimed = await mk({ claimed_at: claimedAt, claimed_email: 'x@plan.test', expires_at: new Date(claimedAt.getTime() + 365 * 864e5) });
+  const redirect = await mk({ kind: 'redirect', plan_id: null });
+  assert.equal((await admin.patch(`/api/admin/short-links/${fresh.id}/plan`, { plan_id: p2.id })).status, 200);
+  assert.equal((await M.ShortLink.findByPk(fresh.id)).plan_id, p2.id);
+  assert.equal((await admin.patch(`/api/admin/short-links/${claimed.id}/plan`, { plan_id: p2.id })).status, 200);
+  const c = await M.ShortLink.findByPk(claimed.id); assert.equal(c.plan_id, p2.id); assert.ok(new Date(c.expires_at) - claimedAt > 700 * 864e5, 'expiry counted from the claim date with the new plan');
+  assert.equal((await admin.patch(`/api/admin/short-links/${fresh.id}/plan`, { plan_id: 999999 })).status, 422);
+  assert.equal((await admin.patch(`/api/admin/short-links/${fresh.id}/plan`, {})).status, 422, 'a business card link needs a plan');
+  assert.equal((await admin.patch(`/api/admin/short-links/${redirect.id}/plan`, { plan_id: p2.id })).status, 422);
+});

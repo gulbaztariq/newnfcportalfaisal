@@ -45,7 +45,7 @@ export default function UserDashboard() {
               <WelcomeGuide userId={user.id} />
               <ButtonLink as={Link} to="/user/shop" variant="white"><Store />Your shop page</ButtonLink>
               <ButtonLink as={Link} to="/user/stamps" className="border border-white/20 bg-white/10 text-white hover:bg-white/20"><Stamp />Stamp cards</ButtonLink>
-              {!user.is_organisation && <ButtonLink as={Link} to="/user/plans" className="border border-white/20 bg-white/10 text-white hover:bg-white/20">Plans & billing</ButtonLink>}
+              <ButtonLink as={Link} to="/user/plans" className="border border-white/20 bg-white/10 text-white hover:bg-white/20">Plans & billing</ButtonLink>
             </div>
           </div>
         </motion.div>
@@ -135,7 +135,7 @@ export default function UserDashboard() {
                 </div>
               </>
             ) : <p className="text-sm text-muted-foreground">Choose a plan to create cards.</p>}
-            {!user.is_organisation && <ButtonLink as={Link} to="/user/plans" variant="soft" className="mt-6 w-full">Upgrade plan <ArrowUpRight /></ButtonLink>}
+            <ButtonLink as={Link} to="/user/plans" variant="soft" className="mt-6 w-full">Upgrade plan <ArrowUpRight /></ButtonLink>
           </Card>
         </Reveal>
       </div>
