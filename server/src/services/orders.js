@@ -263,4 +263,39 @@ async function applyRenewal(order) {
 /** Revenue-recognised orders (for analytics): delivered, or paid and not cancelled/returned */
 const revenueWhere = () => ({ [Op.or]: [{ order_status: 'delivered' }, { payment_status: 'paid', order_status: { [Op.notIn]: ['cancelled', 'returned'] } }] });
 
-module.exports = { applyPlanCharges, NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };
+/**
+ * A link of an order got another plan: the order's plan line and its totals follow (not once the order is paid, then the money is
+ * already settled and only the link changes), and the invoice is brought up to date. Returns { priced: bool, delta }.
+ */
+async function changeLinkPlan(link, oldPlanId, plan) {
+  const X = M();
+  const order = link.nfc_order_id ? await X.NfcOrder.findByPk(link.nfc_order_id) : null;
+  if (!order || order.payment_status === 'paid' || ['cancelled', 'returned'].includes(order.order_status) || (oldPlanId || null) === (plan ? plan.id : null)) return { priced: false, delta: 0 };
+  const oldPlan = oldPlanId ? await X.Plan.findByPk(oldPlanId, { attributes: ['id', 'name', 'price'] }) : null;
+  let delta = 0;
+  await X.sequelize.transaction(async (transaction) => {
+    if (oldPlan) {
+      const row = await X.NfcOrderItem.findOne({ where: { nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${oldPlan.name}` }, order: [['id', 'ASC']], transaction });
+      if (row) {
+        delta -= Number(row.unit_price);
+        if (Number(row.quantity) > 1) await row.update({ quantity: Number(row.quantity) - 1 }, { transaction }); else await row.destroy({ transaction });
+      }
+    }
+    if (plan) {
+      const price = r2(plan.price); delta += price;
+      const row = await X.NfcOrderItem.findOne({ where: { nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${plan.name}`, unit_price: price }, transaction });
+      if (row) await row.update({ quantity: Number(row.quantity) + 1 }, { transaction });
+      else await X.NfcOrderItem.create({ nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${plan.name}`, variant: null, quantity: 1, unit_price: price, customization: false, customization_price: 0, total: price }, { transaction });
+    }
+    const subtotal = Math.max(0, r2(Number(order.subtotal) + delta));
+    const discount = Math.min(subtotal, order.discount_type === 'percent' && Number(order.discount_value) > 0 ? r2((subtotal * Math.min(100, Number(order.discount_value))) / 100) : r2(order.discount));
+    const credits = Number(order.sample_credit || 0) + Number(order.plan_credit || 0);
+    const rate = Number(await settings.get('nfc_tax_rate')) || 0;
+    const tax = order.is_cod ? r2(((subtotal - discount - credits) * rate) / 100) : r2(order.tax_amount);
+    const amount = r2(subtotal - discount - credits + tax + Number(order.delivery_charges || 0) + Number(order.cod_charges || 0));
+    await order.update({ subtotal, discount, discount_value: order.discount_type === 'percent' ? order.discount_value : discount, tax_amount: tax, amount }, { transaction });
+  });
+  return { priced: true, delta: r2(delta) };
+}
+
+module.exports = { changeLinkPlan, applyPlanCharges, NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };

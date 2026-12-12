@@ -107,7 +107,7 @@ async function refreshFromOrder(orderId) {
   if (!o) return inv;
   const taxRate = Number(o.tax_amount) > 0 ? r2((Number(o.tax_amount) / Math.max(0.01, Number(o.subtotal) - Number(o.discount || 0))) * 100) : 0;
   const t = totals({ items: orderInvoiceItems(o), discount: o.discount, tax_rate: taxRate, delivery_charges: o.delivery_charges });
-  await inv.update({ ...t, tax_rate: taxRate, discount: o.discount, delivery_charges: o.delivery_charges });
+  await inv.update({ ...t, tax_rate: taxRate, discount: o.discount, delivery_charges: o.delivery_charges, customer_name: o.name, customer_email: o.email, customer_phone: o.phone, customer_company: o.company_name, customer_address: [o.address, o.city].filter(Boolean).join(', '), ...(o.payment_status === 'paid' ? { paid_amount: o.amount } : {}) });
   await inv.update({ status: statusOf(inv) });
   return inv;
 }
