@@ -175,63 +175,13 @@ export function ControlTab({ isOwner }) {
   if (s === false) return <EmptyState icon={Settings2} title="Could not load the settings" />;
   if (!s) return <Skeleton className="h-64 rounded-2xl" />;
   const save = async (patch) => { setBusy(true); try { const { data } = await run(api.put('/user/organisation/settings', patch)); setS(data.data); } catch { /* shown */ } finally { setBusy(false); } };
-  const links = s.card_defaults.custom_links || []; const sections = s.card_defaults.sections || {};
-  const setLinks = (next) => setS({ ...s, card_defaults: { ...s.card_defaults, custom_links: next } });
-  const label = (k) => k.charAt(0).toUpperCase() + k.slice(1);
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader icon={ClipboardCheck} title="Approval" description="Keep control of what goes live" />
-        <CardBody><SwitchRow title="New cards need my approval" description="A card made by a user stays hidden until you approve it in the Approvals tab. Managers and supervisors are not held back." checked={s.require_approval} onChange={(v) => save({ require_approval: v })} disabled={!isOwner} /></CardBody>
-      </Card>
+    <div className="max-w-xl">
       <Card>
         <CardHeader icon={FileBarChart} title="Report by e-mail" description="A summary of views, leads and your top people" />
         <CardBody className="space-y-3">
           <Field label="Send me a report"><Select value={s.report_frequency} onChange={(v) => save({ report_frequency: v })} options={[{ value: 'off', label: 'Never' }, { value: 'weekly', label: 'Every week' }, { value: 'monthly', label: 'Every month' }]} /></Field>
           <Button size="sm" variant="outline" onClick={() => run(api.post('/user/organisation/report/send')).catch(() => {})}><Send />Send one now</Button>
-        </CardBody>
-      </Card>
-      <Card className="lg:col-span-2">
-        <CardHeader icon={Link2} title="Join link" description="Share it and people can ask to join. You approve each one." />
-        <CardBody className="space-y-3">
-          {s.join_url ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input readOnly value={s.join_url} className="min-w-64 flex-1 font-mono text-xs" onFocus={(e) => e.target.select()} />
-              <Button variant="outline" onClick={() => { navigator.clipboard?.writeText(s.join_url); toast.success('Link copied'); }}><Copy />Copy</Button>
-              {isOwner && <Button variant="outline" onClick={() => run(api.post('/user/organisation/join-link', {})).then(load).catch(() => {})}><RefreshCw />New link</Button>}
-              {isOwner && <Button variant="outline" className="text-danger" onClick={() => run(api.post('/user/organisation/join-link', { off: true })).then(load).catch(() => {})}>Switch off</Button>}
-            </div>
-          ) : <Button disabled={!isOwner} onClick={() => run(api.post('/user/organisation/join-link', {})).then(load).catch(() => {})}><Link2 />Create a join link</Button>}
-        </CardBody>
-      </Card>
-      <Card className="lg:col-span-2">
-        <CardHeader icon={Settings2} title="Default sections and links" description="What every new card starts with. Apply them to all existing cards in one click." />
-        <CardBody className="space-y-5">
-          <div>
-            <p className="mb-2 text-sm font-medium">Sections</p>
-            <div className="flex flex-wrap gap-2">
-              {s.section_keys.map((k) => {
-                const v = sections[k]; const next = v === undefined ? true : v === true ? false : undefined;
-                return <button key={k} type="button" disabled={!isOwner} onClick={() => { const n = { ...sections }; if (next === undefined) delete n[k]; else n[k] = next; setS({ ...s, card_defaults: { ...s.card_defaults, sections: n } }); }} className={cn('rounded-full border px-3 py-1.5 text-xs font-medium transition', v === true ? 'border-primary bg-primary-soft text-primary' : v === false ? 'border-danger/40 bg-danger-soft text-danger line-through' : 'border-border text-muted-foreground')}>{label(k)}</button>;
-              })}
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">Click a section: once = shown, twice = hidden, three times = leave as the user wants.</p>
-          </div>
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Links on every card</p>
-            {links.map((l, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-                <Input value={l.label} placeholder="Label" onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} disabled={!isOwner} />
-                <Input value={l.url} placeholder="https://..." onChange={(e) => setLinks(links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} disabled={!isOwner} />
-                <Button size="icon" variant="ghost" aria-label="Remove link" onClick={() => setLinks(links.filter((_, j) => j !== i))} disabled={!isOwner}><Trash2 /></Button>
-              </div>
-            ))}
-            {links.length < 12 && <Button size="sm" variant="outline" disabled={!isOwner} onClick={() => setLinks([...links, { label: '', url: '' }])}><Plus />Add a link</Button>}
-          </div>
-          {isOwner && <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Button loading={busy} onClick={() => save({ card_defaults: s.card_defaults })}>Save defaults</Button>
-            <Button variant="outline" onClick={async () => { if (await confirm({ title: 'Apply to all cards?', description: 'The saved sections and links are added to every existing card of your users. Links they already have are kept.', confirmText: 'Apply to all', tone: 'primary' })) run(api.post('/user/organisation/defaults/apply')).catch(() => {}); }}>Apply to all existing cards</Button>
-          </div>}
         </CardBody>
       </Card>
     </div>
