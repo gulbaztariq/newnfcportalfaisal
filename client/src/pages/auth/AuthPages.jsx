@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User, CheckCircle2, ShieldCheck, Nfc, QrCode, Share2, Phone, Sparkles, KeyRound, MailCheck, Smartphone } from 'lucide-react';
 import api from '@/lib/api';
@@ -374,6 +374,45 @@ export function Register({ kind }) {
         {settings.recaptcha_enable === '1' && <p className="text-center text-[11px] text-muted-foreground">Protected by reCAPTCHA. Google&apos;s Privacy Policy and Terms apply.</p>}
       </form>
       <GoogleSignIn text="signup_with" referral={f.referral} kind={kind} onError={(m) => setErr({ message: m, errors: {} })} />
+    </Shell>
+  );
+}
+
+/** the join link of an organisation: ask to join, sign in once the organisation approves */
+export function JoinOrganisation() {
+  const { code } = useParams();
+  const { settings } = useAuth();
+  const [org, setOrg] = useState(null);
+  const [f, setF] = useState({ first_name: '', last_name: '', email: '', password: '', password_confirmation: '' });
+  const [done, setDone] = useState('');
+  const [err, setErr] = useState({ message: '', errors: {} });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get(`/auth/join/${code}`).then(({ data }) => setOrg(data.data)).catch(() => setOrg(false)); }, [code]);
+  const set = (k, v) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, errors: { ...e.errors, [k]: undefined } })); };
+  const submit = async (e) => {
+    e.preventDefault();
+    const bad = check(f, { first_name: 'required|max:100', last_name: 'max:100', email: 'required|email|max:191', password: 'required|min:8|max:100' });
+    if (f.password !== f.password_confirmation) bad.password_confirmation = 'Passwords do not match';
+    if (Object.keys(bad).length) { setErr({ message: '', errors: bad }); return; }
+    setBusy(true);
+    try { const { data } = await api.post(`/auth/join/${code}`, { ...f, recaptcha_token: await recaptchaToken(settings, 'register') }); setDone(data.message); } catch (ex) { setErr({ message: ex.message, errors: ex.errors }); } finally { setBusy(false); }
+  };
+  if (org === null) return <Shell title="Join" subtitle="One moment..."><span /></Shell>;
+  if (org === false) return <Shell title="This link is not valid" subtitle="Ask your organisation for a new join link."><Link to="/login" className="text-primary">Go to sign in</Link></Shell>;
+  if (done) return <Shell title="Request sent" subtitle={org.name}><div className="rounded-3xl border border-border p-6 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success-soft text-success"><MailCheck className="size-7" /></span><p className="mt-4 text-sm text-muted-foreground">{done}</p><Link to="/login" className="mt-5 inline-flex text-sm font-medium text-primary hover:underline">Go to sign in</Link></div></Shell>;
+  return (
+    <Shell title={`Join ${org.name}`} subtitle="Create your account. The organisation approves you before you can sign in.">
+      <Alert>{err.message !== 'Validation failed' && err.message}</Alert>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First name" htmlFor="jfn" error={err.errors.first_name}><Input id="jfn" icon={User} value={f.first_name} onChange={(e) => set('first_name', e.target.value)} /></Field>
+          <Field label="Last name" htmlFor="jln" error={err.errors.last_name}><Input id="jln" value={f.last_name} onChange={(e) => set('last_name', e.target.value)} /></Field>
+        </div>
+        <Field label="E-mail" htmlFor="jem" error={err.errors.email}><Input id="jem" icon={Mail} type="email" value={f.email} onChange={(e) => set('email', e.target.value)} placeholder="you@company.com" /></Field>
+        <Field label="Password" htmlFor="jp1" error={err.errors.password}><PasswordInput id="jp1" value={f.password} onChange={(v) => set('password', v)} invalid={!!err.errors.password} autoComplete="new-password" /></Field>
+        <Field label="Confirm password" htmlFor="jp2" error={err.errors.password_confirmation}><PasswordInput id="jp2" value={f.password_confirmation} onChange={(v) => set('password_confirmation', v)} invalid={!!err.errors.password_confirmation} autoComplete="new-password" /></Field>
+        <Button type="submit" size="lg" className="w-full" loading={busy}><Sparkles />Ask to join</Button>
+      </form>
     </Shell>
   );
 }

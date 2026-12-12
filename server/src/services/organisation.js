@@ -15,7 +15,7 @@ const invite = require('./invite');
 const M = () => require('../models');
 
 const LOCKED_MESSAGE = 'Your account has been locked by your organisation. Please contact your organisation administrator.';
-const ORG_STATUSES = ['active', 'locked', 'blocked'];
+const ORG_STATUSES = ['active', 'locked', 'blocked', 'pending'];
 const ROLES = ['member', 'supervisor', 'manager'];
 
 /* Fields an organisation can lock on a member. Card fields map to profile columns, account fields to the user profile. */
@@ -38,7 +38,7 @@ const lockedOf = (user) => (user?.organisation_id ? cleanLocks(user.locked_field
 const isLocked = (user, key) => lockedOf(user).includes(key);
 const canSignIn = (user) => !user.organisation_id || !user.org_status || user.org_status === 'active';
 /** public pages (Profiles, stores) of blocked members are hidden */
-const isLive = (user) => !!user && user.is_active && user.org_status !== 'blocked';
+const isLive = (user) => !!user && user.is_active && user.org_status !== 'blocked' && user.org_status !== 'pending' && !user.org_suspended;
 
 /** Drop locked fields from a member's own profile update (body + uploaded files) */
 function stripCardLocks(user, body, files) {
@@ -90,7 +90,10 @@ async function applyBrand(owner, what) {
 }
 
 /** organisations have no user limit (the admin adds as many users as needed); kept as a function so callers stay simple */
-async function seatLimit() { return Infinity; }
+async function seatLimit(owner) {
+  const o = owner ? await M().Organisation.findOne({ where: { owner_id: owner.id }, attributes: ['max_users'] }) : null;
+  return o && o.max_users > 0 ? o.max_users : Infinity;
+}
 const seatsUsed = (owner) => M().User.count({ where: { organisation_id: owner.id } });
 
 const randomPassword = () => `${crypto.randomBytes(6).toString('base64url')}${crypto.randomInt(10, 99)}`;
@@ -126,6 +129,7 @@ async function createMember(owner, input, { notify = true, company } = {}) {
       if (input.location) own.location = String(input.location).slice(0, 255);
       for (const k of ['whatsapp', 'linkedin', 'instagram']) if (/^https?:\/\//i.test(String(input[k] || ''))) social[k] = String(input[k]).slice(0, 255);
       await v.update({ company: org.name, job_title: input.job_title ? String(input.job_title).slice(0, 150) : v.job_title, location: [org.address, org.city, org.country].filter(Boolean).join(', ') || null, social_links: social, ...own });
+      await require('./orgcontrol').defaultsToCard(v, org).catch(() => {});
       await styleCard(v, org, { template: true, colours: true, company: false });
     }
   }
@@ -290,12 +294,12 @@ const ownerInclude = () => ({ model: M().User, attributes: ['id', 'first_name', 
 async function dissolve(owner) {
   const X = M();
   await X.sequelize.transaction(async (transaction) => {
-    await X.User.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null }, { where: { organisation_id: owner.id }, transaction });
+    await X.User.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null, org_group: null, org_suspended: false }, { where: { organisation_id: owner.id }, transaction });
     await X.Vcard.update({ organisation_id: null }, { where: { organisation_id: owner.id }, transaction });
     await X.ShortLink.update({ organisation_id: null }, { where: { organisation_id: owner.id }, transaction });
     await X.Announcement.update({ ends_at: new Date() }, { where: { audience: 'organisation', organisation_id: owner.id }, transaction });
     await X.Organisation.destroy({ where: { owner_id: owner.id }, transaction });
-    await X.User.update({ is_organisation: false, company_role: null, organisation_id: null }, { where: { id: owner.id }, transaction });
+    await X.User.update({ is_organisation: false, company_role: null, organisation_id: null, org_suspended: false }, { where: { id: owner.id }, transaction });
   });
 }
 

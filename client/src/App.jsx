@@ -98,6 +98,7 @@ const Profile = lazy(() => import('@/pages/Profile'));
 const MyLinksPage = lazy(() => import('@/pages/user/MyLinks'));
 const ClaimLink = lazy(() => import('@/pages/auth/ClaimLink'));
 const AuthPage = (name) => lazyNamed(() => import('@/pages/auth/AuthPages'), name);
+const Join = AuthPage('JoinOrganisation');
 const Login = AuthPage('Login'); const Register = AuthPage('Register'); const Forgot = AuthPage('ForgotPassword'); const Reset = AuthPage('ResetPassword'); const Verify = AuthPage('VerifyEmail');
 
 function Splash() {
@@ -148,6 +149,7 @@ export default function App() {
               <Route path="/privacy-policy" element={<Legal slug="privacy-policy" />} />
               <Route path="/login" element={<Login />} />
               <Route path="/claim/:code" element={<ClaimLink />} />
+              <Route path="/join/:code" element={<Join />} />
               <Route path="/register" element={<Register />} />
               <Route path="/register/restaurant" element={<Register kind="loyalty" />} />
               <Route path="/forgot-password" element={<Forgot />} />
