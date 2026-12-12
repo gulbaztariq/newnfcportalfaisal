@@ -362,7 +362,7 @@ function UsersTab({ meta, reload, onAdd, onImport }) {
         {groups.length > 0 && <div className="w-40"><Select value={group} onChange={setGroup} allowEmpty placeholder="All groups" options={groups.map((g) => ({ value: g, label: g }))} /></div>}
         <Input icon={Search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or e-mail..." className="w-56" />
       </>}>
-        <DataTable rows={rows.filter((m) => canTouch(m))} selected={sel} onSelect={setSel} empty={<EmptyState icon={Users} title={meta.data.length ? 'No users match' : 'No users yet'} description={meta.data.length ? undefined : 'Add them one by one or import a CSV file.'} action={!meta.data.length && <div className="flex gap-2"><Button variant="outline" onClick={onImport}><Upload />Import CSV</Button><Button onClick={onAdd}><Plus />Add user</Button></div>} />} columns={[
+        <DataTable rows={rows.filter((m) => canTouch(m))} selected={sel} onSelect={setSel} empty={<EmptyState icon={Users} title={meta.data.length ? 'No users match' : 'No users yet'} description={meta.data.length ? undefined : 'The administrator adds users to your organisation, or they join with your join link (Settings tab).'} />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} /> },
           { key: 'r', label: 'Role', render: (m) => <Badge tone={m.company_role === 'manager' ? 'primary' : m.company_role === 'supervisor' ? 'info' : 'neutral'}>{ROLE_LABEL[m.company_role] || 'Member'}</Badge> },
           { key: 'g', label: 'Group', render: (m) => (m.org_group ? <Badge tone="neutral">{m.org_group}</Badge> : <span className="text-muted-foreground">-</span>) },
