@@ -126,9 +126,9 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
   },
   {
     group: 'Account', items: [
-      !user?.is_organisation && { label: 'Plans & Billing', icon: Package, to: '/user/plans', perm: 'billing' },
-      !user?.is_organisation && { label: 'Transactions', icon: Receipt, to: '/user/transactions', perm: 'billing' },
-      !user?.is_organisation && { label: 'Invoices', icon: FileText, to: '/user/invoices', perm: 'billing' },
+      { label: 'Plans & Billing', icon: Package, to: '/user/plans', perm: 'billing' },
+      { label: 'Transactions', icon: Receipt, to: '/user/transactions', perm: 'billing' },
+      { label: 'Invoices', icon: FileText, to: '/user/invoices', perm: 'billing' },
       !user?.is_organisation && { label: 'Affiliation', icon: Wallet, to: '/user/affiliation', perm: 'billing' },
       MODULES.organisation && { label: 'Organisation', icon: Building2, to: '/user/organisation', perm: 'members' },
       !['manager', 'supervisor'].includes(user?.company_role) && { label: 'Settings', icon: Settings, to: '/user/settings' },

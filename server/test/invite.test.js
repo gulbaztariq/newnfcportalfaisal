@@ -103,7 +103,7 @@ test('super admin promotes an existing user to an organisation and assigns exist
   assert.equal((await c.post(`/api/admin/users/${a.id}/impersonate`)).status, 200, 'impersonate an organisation user');
 });
 
-test('an organisation owner cannot buy or change plans; the member list shows each user\'s own plan', async () => {
+test('an organisation owner can open plans and billing like any user; the member list shows each user\'s own plan', async () => {
   const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({});
   const plan = await M.Plan.create({ name: `Mine ${++seq}`, price: 1, frequency: 'yearly', no_of_vcards: 3, custom_duration_days: 365, features: {} });
   await subs.activate(a.id, plan);
@@ -111,8 +111,8 @@ test('an organisation owner cannot buy or change plans; the member list shows ea
   await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Plan Co', seats: 3 });
   await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
   const c = client(ctx.base); assert.equal((await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' })).status, 200);
-  assert.equal((await c.get('/api/user/plans')).status, 403);
-  assert.equal((await c.post('/api/user/subscribe', { plan_id: plan.id })).status, 403);
+  assert.equal((await c.get('/api/user/plans')).status, 200);
+  assert.equal((await c.get('/api/user/affiliation')).status, 403, 'no affiliate money for organisations');
   const l = await c.get('/api/user/organisation/members'); assert.equal(l.status, 200);
   assert.equal(l.body.data.find((m) => m.id === a.id).plan.name, plan.name);
 });

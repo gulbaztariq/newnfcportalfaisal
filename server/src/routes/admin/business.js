@@ -916,6 +916,20 @@ r.put('/short-links/:id', wrap(async (req, res) => {
   security.audit(req, 'shortlink.update', 'short_link', link.id, { target_type: link.target_type });
   res.json({ data: link, message: 'Redirect updated' });
 }));
+/* a super admin or staff member changes the plan of a generated link; a claimed link's expiry is counted again from its claim date */
+r.patch('/short-links/:id/plan', wrap(async (req, res) => {
+  const link = await M.ShortLink.findByPk(req.params.id);
+  if (!link || !link.kind) fail(404, 'Link not found');
+  if (link.kind === 'redirect') fail(422, 'Validation failed', { plan_id: 'A redirect link has no plan' });
+  const plan = req.body.plan_id ? await M.Plan.findByPk(req.body.plan_id) : null;
+  if (req.body.plan_id && !plan) fail(422, 'Validation failed', { plan_id: 'Choose a plan from the list' });
+  if (!plan && link.kind === 'vcard') fail(422, 'Validation failed', { plan_id: 'A business-card link needs a plan' });
+  const upd = { plan_id: plan ? plan.id : null };
+  if (link.claimed_at) upd.expires_at = plan ? subs.endDate(plan, link.claimed_at) : null;
+  await link.update(upd);
+  security.audit(req, 'shortlink.plan', 'short_link', link.id, { plan_id: upd.plan_id });
+  res.json({ data: { id: link.id, plan_id: upd.plan_id, expires_at: link.expires_at }, message: plan ? `Plan changed to ${plan.name}` : 'Plan removed' });
+}));
 r.delete('/short-links/:id', wrap(async (req, res) => { await M.ShortLink.destroy({ where: { id: req.params.id } }); res.json({ message: 'Deleted' }); }));
 /** delete a whole generated batch, but only links nobody has activated or used yet */
 r.delete('/short-links/batch/:name', wrap(async (req, res) => {
