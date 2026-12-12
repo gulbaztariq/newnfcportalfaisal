@@ -661,6 +661,7 @@ r.patch('/orders/:id', wrap(async (req, res) => {
     validate(req.body, { order_status: `in:${orders.ALL_STATUSES.join(',')}` });
     await orders.setStatus(o, req.body.order_status, { actor: req.user, note: req.body.note, vendorId: req.body.stock_vendor_id ? Number(req.body.stock_vendor_id) : undefined });
   }
+  await invoices.refreshFromOrder(o.id).catch((e) => console.error('[invoice refresh]', e.message)); // delivery fee, customer details, payment: the invoice follows
   security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, status: req.body.order_status });
   res.json({ data: o, message: 'Order updated' });
 }));
@@ -767,7 +768,8 @@ r.post('/orders/:id/notify', wrap(async (req, res) => {
 }));
 r.post('/orders/:id/invoice', wrap(async (req, res) => {
   const inv = await invoices.fromOrder(Number(req.params.id), req.user.id);
-  res.json({ data: inv, message: `Invoice ${inv.number} ready` });
+  const fresh = (await invoices.refreshFromOrder(Number(req.params.id)).catch(() => null)) || inv; // opening the invoice again brings it up to date with the order
+  res.json({ data: fresh, message: `Invoice ${fresh.number} is up to date` });
 }));
 r.post('/orders/:id/short-link', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);
@@ -918,9 +920,14 @@ r.put('/short-links/:id', wrap(async (req, res) => {
 }));
 /* a super admin or staff member changes the plan of a generated link; a claimed link's expiry is counted again from its claim date */
 const setLinkPlan = async (link, plan) => {
+  const before = link.plan_id;
   const upd = { plan_id: plan ? plan.id : null };
   if (link.claimed_at) upd.expires_at = plan ? subs.endDate(plan, link.claimed_at) : null;
   await link.update(upd);
+  // the order the link belongs to follows: its plan line, totals and invoice
+  const out = await orders.changeLinkPlan(link, before, plan).catch((e) => { console.error('[link plan reprice]', e.message); return { priced: false, delta: 0 }; });
+  if (link.nfc_order_id) await invoices.refreshFromOrder(link.nfc_order_id).catch((e) => console.error('[invoice refresh]', e.message));
+  return out;
 };
 r.patch('/short-links/:id/plan', wrap(async (req, res) => {
   const link = await M.ShortLink.findByPk(req.params.id);
@@ -929,18 +936,19 @@ r.patch('/short-links/:id/plan', wrap(async (req, res) => {
   const plan = req.body.plan_id ? await M.Plan.findByPk(req.body.plan_id) : null;
   if (req.body.plan_id && !plan) fail(422, 'Validation failed', { plan_id: 'Choose a plan from the list' });
   if (!plan && link.kind === 'vcard') fail(422, 'Validation failed', { plan_id: 'A business-card link needs a plan' });
-  await setLinkPlan(link, plan);
+  const out = await setLinkPlan(link, plan);
   security.audit(req, 'shortlink.plan', 'short_link', link.id, { plan_id: link.plan_id });
-  res.json({ data: { id: link.id, plan_id: link.plan_id, expires_at: link.expires_at }, message: plan ? `Plan changed to ${plan.name}` : 'Plan removed' });
+  res.json({ data: { id: link.id, plan_id: link.plan_id, expires_at: link.expires_at, order_changed: out.priced, delta: out.delta }, message: `${plan ? `Plan changed to ${plan.name}` : 'Plan removed'}${out.priced ? `. The order and its invoice were updated (${out.delta >= 0 ? '+' : ''}${out.delta})` : ''}` });
 }));
 /* change the plan of every business-card and review link of an order in one go */
 r.patch('/orders/:id/links-plan', wrap(async (req, res) => {
   const plan = await M.Plan.findByPk(req.body.plan_id || 0);
   if (!plan) fail(422, 'Validation failed', { plan_id: 'Choose a plan from the list' });
   const rows = await M.ShortLink.findAll({ where: { nfc_order_id: req.params.id, kind: ['vcard', 'review'] } });
-  for (const l of rows) await setLinkPlan(l, plan);
+  let delta = 0; let priced = false;
+  for (const l of rows) { const out = await setLinkPlan(l, plan); if (out.priced) { priced = true; delta += out.delta; } }
   security.audit(req, 'shortlink.plan_bulk', 'nfc_order', Number(req.params.id), { plan_id: plan.id, links: rows.length });
-  res.json({ data: { changed: rows.length }, message: `${rows.length} link(s) changed to ${plan.name}` });
+  res.json({ data: { changed: rows.length, order_changed: priced, delta }, message: `${rows.length} link(s) changed to ${plan.name}${priced ? `. The order and its invoice were updated (${delta >= 0 ? '+' : ''}${delta})` : ''}` });
 }));
 r.delete('/short-links/:id', wrap(async (req, res) => { await M.ShortLink.destroy({ where: { id: req.params.id } }); res.json({ message: 'Deleted' }); }));
 /** delete a whole generated batch, but only links nobody has activated or used yet */

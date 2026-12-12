@@ -223,3 +223,27 @@ test('admin can change the plan of all links of an order at once', async () => {
   const b = await admin.patch(`/api/admin/orders/${id}/links-plan`, { plan_id: p2.id }); assert.equal(b.status, 200, b.text); assert.equal(b.body.data.changed, 2);
   assert.equal(await M.ShortLink.count({ where: { nfc_order_id: id, plan_id: p2.id } }), 2);
 });
+
+test('changing a link plan or the delivery fee updates the order total and its invoice', async () => {
+  const p1 = await M.Plan.create({ name: `IP1 ${Date.now()}`, price: 1000, frequency: 'yearly', custom_duration_days: 365 });
+  const p2 = await M.Plan.create({ name: `IP2 ${Date.now()}`, price: 2500, frequency: 'yearly', custom_duration_days: 365 });
+  const mk = () => admin.post('/api/admin/orders', base([], { order_type: 'digital', fulfilment: 'digital', details_later: true, links: [{ kind: 'vcard', plan_id: p1.id, names: ['A'], title: 'A' }, { kind: 'vcard', plan_id: p1.id, names: ['B'], title: 'B' }] }));
+  const r = await mk(); assert.equal(r.status, 201, r.text.slice(0, 200)); const id = r.body.data.id;
+  const inv = await admin.post(`/api/admin/orders/${id}/invoice`, {}); assert.ok([200, 201].includes(inv.status));
+  const invOf = () => M.Invoice.findOne({ where: { nfc_order_id: id } });
+  assert.equal(Number((await invOf()).total), 2000);
+  const one = r.body.links[0];
+  const c1 = await admin.patch(`/api/admin/short-links/${one.id}/plan`, { plan_id: p2.id }); assert.equal(c1.status, 200, c1.text); assert.equal(c1.body.data.order_changed, true);
+  assert.equal(Number((await M.NfcOrder.findByPk(id)).amount), 3500, 'order total follows the plan change');
+  assert.equal(Number((await invOf()).total), 3500, 'invoice follows');
+  const names = (await M.NfcOrderItem.findAll({ where: { nfc_order_id: id } })).map((i) => `${i.name}:${i.quantity}`).sort(); assert.deepEqual(names, [`Plan: ${p1.name}:1`, `Plan: ${p2.name}:1`].sort());
+  const b = await admin.patch(`/api/admin/orders/${id}/links-plan`, { plan_id: p2.id }); assert.equal(b.status, 200);
+  assert.equal(Number((await M.NfcOrder.findByPk(id)).amount), 5000); assert.equal(Number((await invOf()).total), 5000);
+  // the delivery fee and the customer details follow too
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { delivery_charges: 200, name: 'Renamed Client' })).status, 200);
+  const i2 = await invOf(); assert.equal(Number(i2.total), 5200); assert.equal(i2.customer_name, 'Renamed Client');
+  // a paid order keeps its total when a link plan changes
+  await M.NfcOrder.update({ payment_status: 'paid' }, { where: { id } });
+  assert.equal((await admin.patch(`/api/admin/short-links/${one.id}/plan`, { plan_id: p1.id })).body.data.order_changed, false);
+  assert.equal(Number((await M.NfcOrder.findByPk(id)).amount), 5200);
+});
