@@ -28,11 +28,24 @@ async function card(l) {
 /** every link and card the signed-in e-mail owns, for the dashboard */
 r.get('/links', wrap(async (req, res) => {
   const orgs = require('../../services/organisation');
-  const team = await orgs.teamUserIds(req.user); // an organisation owner also sees their users' links
-  const rows = await M.ShortLink.findAll({ where: { user_id: team, kind: { [Op.ne]: null } }, order: [['claimed_at', 'DESC'], ['id', 'DESC']] });
+  const team = await orgs.teamUserIds(req.user); // an organisation owner also sees their users' links and the links given to the organisation
+  const who = req.user.is_organisation ? { [Op.or]: [{ user_id: team }, { organisation_id: req.user.id }] } : { user_id: team };
+  const rows = await M.ShortLink.findAll({ where: { ...who, kind: { [Op.ne]: null } }, order: [['claimed_at', 'DESC'], ['id', 'DESC']] });
   const names = team.length > 1 ? await orgs.nameMap(team) : {};
   const data = []; for (const l of rows) data.push({ ...(await card(l)), owner_name: l.user_id !== req.user.id ? names[l.user_id] || null : null });
   res.json({ data });
+}));
+
+/** the organisation's links as a table: the links a super admin gave it and the links its users own */
+r.get('/organisation/links', wrap(async (req, res) => {
+  if (!req.user.is_organisation) fail(403, 'Only the organisation admin sees its links');
+  const orgs = require('../../services/organisation');
+  const team = await orgs.teamUserIds(req.user);
+  const rows = await M.ShortLink.findAll({ where: { kind: { [Op.ne]: null }, [Op.or]: [{ organisation_id: req.user.id }, { user_id: team }] }, order: [['id', 'DESC']], limit: 2000 });
+  const names = await orgs.nameMap([...new Set(rows.map((l) => l.user_id).filter(Boolean))]);
+  const plans = Object.fromEntries((await M.Plan.findAll({ where: { id: [...new Set(rows.map((l) => l.plan_id).filter(Boolean))] }, attributes: ['id', 'name'] })).map((p) => [p.id, p.name]));
+  res.json({ data: rows.map((l) => ({ id: l.id, code: l.code, short_url: shortlinks.shortUrl(l.code), title: l.title, kind_label: links.KIND_LABEL[l.kind], state: links.stateOf(l), plan: plans[l.plan_id] || null,
+    claimed_email: l.claimed_email || null, claimed_at: l.claimed_at, owner_name: l.user_id ? names[l.user_id] || null : null, clicks: l.clicks, created_at: l.created_at, given: l.organisation_id === req.user.id })) });
 }));
 
 /** add the destination (redirect / review) or the card details (business card) for a link that is waiting for them */

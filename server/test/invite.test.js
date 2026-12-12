@@ -197,3 +197,36 @@ test('an organisation owner sees the links of their users, not of strangers', as
   assert.equal((await c.get(`/api/user/short-links/${l1.id}/stats`)).status, 200);
   assert.equal((await c.get(`/api/user/short-links/${l2.id}/stats`)).status, 404);
 });
+
+test('super admin changes organisation roles and picks the organisation links; the organisation admin sees them in a table', async () => {
+  const admin = await makeUser({ role: 'super_admin' }); const boss = await makeUser({}); const a = await makeUser({}); const other = await makeUser({});
+  const ac = client(ctx.base); await ac.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Pick Co' });
+  await ac.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id] });
+  // roles: make the user an admin (manager), then a user again; nonsense is refused
+  assert.equal((await ac.patch(`/api/admin/users/${boss.id}/organisation/members/${a.id}`, { company_role: 'manager' })).status, 200);
+  assert.equal((await M.User.findByPk(a.id)).company_role, 'manager');
+  assert.equal((await ac.patch(`/api/admin/users/${boss.id}/organisation/members/${a.id}`, { company_role: 'owner' })).status, 422);
+  assert.equal((await ac.patch(`/api/admin/users/${boss.id}/organisation/members/${other.id}`, { company_role: 'member' })).status, 404, 'not in this organisation');
+  // links: generated links can be picked; one claimed by someone shows who claimed it
+  const mk = (t, extra = {}) => M.ShortLink.create({ code: `pk${++seq}${Math.random().toString(36).slice(2, 6)}`, title: t, kind: 'vcard', target_type: 'unassigned', ...extra });
+  const free = await mk('Free link'); const claimed = await mk('Claimed link', { claimed_at: new Date(), claimed_email: 'sara@pick.test', user_id: other.id });
+  const elsewhere = await mk('Other org link', { organisation_id: other.id });
+  const list = await ac.get(`/api/admin/users/${boss.id}/organisation/links`); assert.equal(list.status, 200, list.text);
+  const ids = list.body.data.map((l) => l.id); assert.ok(ids.includes(free.id) && ids.includes(claimed.id)); assert.ok(!ids.includes(elsewhere.id), 'another organisation\'s link is not offered');
+  assert.equal(list.body.data.find((l) => l.id === claimed.id).claimed_email, 'sara@pick.test');
+  assert.equal((await ac.put(`/api/admin/users/${boss.id}/organisation/links`, { link_ids: [free.id, claimed.id] })).status, 200);
+  assert.equal((await M.ShortLink.findByPk(free.id)).organisation_id, boss.id);
+  assert.equal((await ac.put(`/api/admin/users/${boss.id}/organisation/links`, { link_ids: [elsewhere.id] })).status, 422, 'cannot take another organisation\'s link');
+  // the organisation admin's table
+  const c = client(ctx.base); await c.post('/api/auth/login', { email: boss.email, password: 'Passw0rd!x' });
+  const t = await c.get('/api/user/organisation/links'); assert.equal(t.status, 200, t.text);
+  const row = t.body.data.find((l) => l.id === claimed.id); assert.ok(row && row.claimed_email === 'sara@pick.test' && row.owner_name && row.given);
+  assert.ok(t.body.data.some((l) => l.id === free.id && l.state === 'unclaimed'));
+  // deselect: saving without a link takes it away again
+  await ac.put(`/api/admin/users/${boss.id}/organisation/links`, { link_ids: [claimed.id] });
+  assert.equal((await M.ShortLink.findByPk(free.id)).organisation_id, null);
+  // an individual user has no organisation links table
+  const u = client(ctx.base); await u.post('/api/auth/login', { email: other.email, password: 'Passw0rd!x' });
+  assert.equal((await u.get('/api/user/organisation/links')).status, 403);
+});

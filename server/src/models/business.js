@@ -98,6 +98,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     redirect_url: T.STRING(1000), // a business-card link whose owner sent it somewhere else (e.g. google.com); empty = opens the card
     preset_url: T.STRING(1000), // redirect / review links: a destination the admin already knows
     details_pending: { type: T.BOOLEAN, defaultValue: false }, // moved with its data wiped: the new owner adds the card details first
+    organisation_id: T.INTEGER, // owner id of the organisation a super admin gave this link to (its admin sees it in the links table)
   });
   ShortLink.belongsTo(Plan, { foreignKey: 'plan_id' });
   ShortLink.belongsTo(User, { foreignKey: 'user_id' }); User.hasMany(ShortLink, { foreignKey: 'user_id' });

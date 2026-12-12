@@ -14,6 +14,8 @@ const perms = require('../../services/permissions');
 const onboarding = require('../../services/onboarding');
 const { audit } = require('../../services/security');
 const org = require('../../services/organisation');
+const shortlinks = require('../../services/shortlinks');
+const M = require('../../models');
 
 const STAFF = ['admin', 'manager', 'supervisor'];
 
@@ -348,6 +350,38 @@ module.exports = function usersRouter(role) {
       await m.update({ organisation_id: null, company_role: null, permissions: null, org_status: 'active', locked_fields: null });
       org.logEvent(owner.id, req.user, 'member_removed', `Removed ${m.fullName()} from the organisation`, { member_id: m.id });
       res.json({ message: 'User removed from the organisation' });
+    }));
+    /* change a user's role in the organisation: member, supervisor, or manager (an admin of the organisation) */
+    r.patch('/:id/organisation/members/:mid', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const m = await User.findOne({ where: { id: req.params.mid, organisation_id: owner.id } });
+      if (!m) fail(404, 'User not found in this organisation');
+      const company_role = org.ROLES.includes(req.body.company_role) ? req.body.company_role : fail(422, 'Validation failed', { company_role: 'Choose member, supervisor or admin' });
+      await m.update({ company_role, permissions: null });
+      org.logEvent(owner.id, req.user, 'role_changed', `${m.fullName()} is now ${company_role === 'manager' ? 'an admin (manager)' : `a ${company_role}`}`, { member_id: m.id });
+      res.json({ message: 'Role changed' });
+    }));
+    /* links of the organisation: the super admin picks them from the generated links (those not given to another organisation) */
+    const linkRow = (l, names) => ({ id: l.id, code: l.code, short_url: shortlinks.shortUrl(l.code), title: l.title, kind: l.kind, claimed_email: l.claimed_email || null, owner_name: l.user_id ? names[l.user_id] || null : null, selected: !!l.organisation_id });
+    r.get('/:id/organisation/links', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const q = String(req.query.q || '').replace(/[%_\\]/g, '').trim().slice(0, 80);
+      const where = { kind: { [Op.ne]: null }, [Op.and]: [{ [Op.or]: [{ organisation_id: null }, { organisation_id: owner.id }] }] };
+      if (q) where[Op.and].push({ [Op.or]: ['code', 'title', 'claimed_email'].map((f) => ({ [f]: { [Op.like]: `%${q}%` } })) });
+      const rows = await M.ShortLink.findAll({ where, order: [['organisation_id', 'DESC'], ['id', 'DESC']], limit: 300 });
+      const names = await org.nameMap([...new Set(rows.map((l) => l.user_id).filter(Boolean))]);
+      res.json({ data: rows.map((l) => linkRow(l, names)) });
+    }));
+    r.put('/:id/organisation/links', wrap(async (req, res) => {
+      const owner = await ownerOf(req.params.id);
+      const ids = [...new Set((Array.isArray(req.body.link_ids) ? req.body.link_ids : []).map(Number).filter(Boolean))].slice(0, 2000);
+      const taken = ids.length ? await M.ShortLink.count({ where: { id: ids, organisation_id: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: owner.id }] } } }) : 0;
+      if (taken) fail(422, 'Validation failed', { link_ids: 'Some of these links already belong to another organisation' });
+      await M.ShortLink.update({ organisation_id: null }, { where: { organisation_id: owner.id, ...(ids.length ? { id: { [Op.notIn]: ids } } : {}) } });
+      if (ids.length) await M.ShortLink.update({ organisation_id: owner.id }, { where: { id: ids, kind: { [Op.ne]: null } } });
+      org.logEvent(owner.id, req.user, 'links_changed', `The organisation now has ${ids.length} link(s)`, { link_ids: ids });
+      audit(req, 'organisation.links', 'user', owner.id, { links: ids.length });
+      res.json({ message: `${ids.length} link(s) belong to the organisation` });
     }));
     r.post('/:id/organisation/import', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);

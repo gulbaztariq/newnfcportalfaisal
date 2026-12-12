@@ -16,7 +16,7 @@ import StaffRoles from './StaffRoles';
 import ExportMenu from '@/components/ExportMenu';
 import {
   PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, ButtonLink, Field, Input, Select, Switch, ImageUpload, Badge, StatusBadge,
-  UserCell, Avatar, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, useList, useForm, run, confirm,
+  UserCell, Avatar, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, Checkbox, useList, useForm, run, confirm,
 } from '@/components/ui';
 
 const blank = { first_name: '', last_name: '', email: '', contact: '', region_code: '', password: '', password_confirmation: '', is_active: true, plan_id: '', avatar: null, role: 'manager', permissions: null, access: 'custom' };
@@ -393,6 +393,58 @@ export function AssignUsers({ ownerId, onClose, onSaved }) {
   );
 }
 
+const ORG_ROLES = [{ value: 'member', label: 'User (own cards)' }, { value: 'supervisor', label: 'Supervisor' }, { value: 'manager', label: 'Admin (manager)' }];
+
+/* the organisation's links: the super admin ticks the generated links that belong to it; its admin sees them in a table */
+function OrgLinks({ ownerId, onSaved }) {
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(null); // id -> link
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api.get(`/admin/users/${ownerId}/organisation/links`, { params: { q } }).then(({ data }) => {
+      setRows(data.data);
+      setSel((cur) => cur || new Map(data.data.filter((l) => l.selected).map((l) => [l.id, l])));
+    }).catch(() => setRows([]));
+  }, [ownerId, q]);
+  const toggle = (l, on) => setSel((m) => { const n = new Map(m); if (on) n.set(l.id, l); else n.delete(l.id); return n; });
+  const save = async () => { setSaving(true); try { await run(api.put(`/admin/users/${ownerId}/organisation/links`, { link_ids: [...sel.keys()] })); onSaved(); setOpen(false); } catch { /* shown */ } finally { setSaving(false); } };
+  const name = (l) => `"${l.title || l.short_url || l.code}"`;
+  const who = (l) => (l.claimed_email ? `${l.owner_name || l.claimed_email} claimed this link` : 'Not claimed yet');
+  const chosen = sel ? [...sel.values()] : [];
+  return (
+    <Card className="overflow-hidden lg:col-span-3">
+      <CardHeader icon={Link2} title={`Organisation links (${chosen.length})`} description="Tick the links that belong to this organisation. Its admin sees them in a table." actions={<Button size="sm" onClick={save} loading={saving} disabled={!sel}>Save links</Button>} />
+      <CardBody className="space-y-4">
+        <div className="relative">
+          <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-11 w-full items-center justify-between rounded-xl border border-input bg-card px-3 text-left text-sm" aria-expanded={open}>
+            <span className="truncate">{chosen.length ? `${chosen.length} link(s) selected` : 'Select links...'}</span><Plus className={cn('size-4 transition', open && 'rotate-45')} />
+          </button>
+          {open && (
+            <div className="absolute inset-x-0 top-12 z-30 rounded-2xl border border-border bg-card p-2 shadow-xl">
+              <SearchInput value={q} onChange={setQ} placeholder="Search by link, title or e-mail..." />
+              <div className="mt-2 max-h-80 overflow-y-auto">
+                {!rows ? <Skeleton className="h-24 rounded-xl" /> : !rows.length ? <p className="p-3 text-sm text-muted-foreground">No links found. Generate links from an order or Links first.</p> : rows.map((l) => (
+                  <div key={l.id} className="rounded-xl px-2 py-2 hover:bg-muted">
+                    <Checkbox id={`ol-${l.id}`} checked={sel?.has(l.id)} onChange={(v) => toggle(l, v)} label={<span className="min-w-0"><b className="font-medium">{name(l)}</b> <span className="text-muted-foreground">{who(l)}.</span></span>} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <DataTable rows={chosen} empty={<EmptyState icon={Link2} title="No links yet" description="Select the links of this organisation above, then save." />} columns={[
+          { key: 'l', label: 'Link', render: (l) => <div className="min-w-0"><p className="truncate font-medium">{l.title || l.code}</p><a href={l.short_url} target="_blank" rel="noreferrer" className="text-xs text-primary">{l.short_url}</a></div> },
+          { key: 'k', label: 'Type', render: (l) => <Badge tone="neutral">{kindLabel(l.kind)}</Badge> },
+          { key: 'c', label: 'Claimed by', render: (l) => (l.claimed_email ? <span>{l.owner_name ? <><b className="font-medium">{l.owner_name}</b> · </> : null}{l.claimed_email}</span> : <span className="text-muted-foreground">Not claimed yet</span>) },
+          { key: 'x', label: '', render: (l) => <Action icon={Trash2} label="Deselect" tone="danger" onClick={() => toggle(l, false)} /> },
+        ]} />
+      </CardBody>
+    </Card>
+  );
+}
+
 const ORG_STATUS_TONE = { active: 'success', locked: 'warning', blocked: 'danger' };
 function OrganisationCard({ u, onChanged }) {
   const o = u.organisation_profile;
@@ -434,7 +486,7 @@ function OrganisationCard({ u, onChanged }) {
         </div>} />
         <DataTable rows={o.members} empty={<EmptyState icon={UsersIcon} title="No users yet" description="Import them from a CSV file, or the organisation adds them from its own portal." />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} to={`/admin/users/${m.id}`} /> },
-          { key: 'r', label: 'Role', render: (m) => <Badge tone={m.company_role === 'manager' ? 'primary' : m.company_role === 'supervisor' ? 'info' : 'neutral'}>{label(m.company_role || 'member')}</Badge> },
+          { key: 'r', label: 'Role', render: (m) => <div className="w-44"><Select aria-label={`Role of ${fullName(m)}`} value={m.company_role || 'member'} options={ORG_ROLES} onChange={(v) => run(api.patch(`/admin/users/${u.id}/organisation/members/${m.id}`, { company_role: v })).then(() => { onChanged(); setRev((r) => r + 1); }).catch(() => {})} /></div> },
           { key: 's', label: 'Status', render: (m) => <Badge tone={ORG_STATUS_TONE[m.org_status || 'active']} dot>{label(m.org_status || 'active')}</Badge> },
           { key: 'l', label: 'Last login', render: (m) => <span className="text-muted-foreground">{fmtDate(m.last_login_at)}</span> },
           { key: 'a', label: '', render: (m) => <Actions>
@@ -443,6 +495,7 @@ function OrganisationCard({ u, onChanged }) {
           </Actions> },
         ]} />
       </Card>
+      <OrgLinks ownerId={u.id} onSaved={() => setRev((r) => r + 1)} />
       <OrganisationJourney ownerId={u.id} rev={rev} />
       {adding && <AssignUsers ownerId={u.id} onClose={() => setAdding(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
       {importing && <ImportUsers meta={{ is_owner: true }} endpoint={`/admin/users/${u.id}/organisation/import`} onClose={() => setImporting(false)} onSaved={() => { onChanged(); setRev((r) => r + 1); }} />}
@@ -453,7 +506,7 @@ function OrganisationCard({ u, onChanged }) {
 /* organisation journey: who did what, when (orders, users, access, locks, announcements...) */
 const EVENT = {
   organisation_created: [Sparkles, 'bg-violet-500'], profile_updated: [Building2, 'bg-slate-500'], seats_changed: [Armchair, 'bg-slate-500'],
-  order: [ShoppingBag, 'bg-emerald-500'], member_added: [UserPlus, 'bg-sky-500'], members_imported: [FileSpreadsheet, 'bg-sky-500'], member_removed: [UserMinus, 'bg-rose-500'],
+  order: [ShoppingBag, 'bg-emerald-500'], member_added: [UserPlus, 'bg-sky-500'], members_imported: [FileSpreadsheet, 'bg-sky-500'], links_changed: [Link2, 'bg-violet-500'], member_removed: [UserMinus, 'bg-rose-500'],
   role_changed: [ShieldCheck, 'bg-indigo-500'], permissions_changed: [ShieldCheck, 'bg-indigo-500'], locks_changed: [Lock, 'bg-amber-500'], details_updated: [Pencil, 'bg-slate-500'],
   member_locked: [Lock, 'bg-amber-500'], member_blocked: [Ban, 'bg-rose-500'], member_unlocked: [LockOpen, 'bg-emerald-500'], member_activated: [LockOpen, 'bg-emerald-500'], member_deactivated: [Ban, 'bg-rose-500'],
   password_reset: [KeyRound, 'bg-amber-500'], announcement_sent: [Megaphone, 'bg-fuchsia-500'],

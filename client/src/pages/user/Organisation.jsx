@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import {
   BarChart3, Users, Plus, Building2, IdCard, UserCog, Trash2, Lock, LockOpen, Ban, KeyRound, Upload, Download, Megaphone, MoreHorizontal, Copy, Wand2,
-  ShieldCheck, Globe, Mail, Phone, MapPin, FileSpreadsheet, CircleCheck, TriangleAlert, Pencil, Send, Search,
+  ShieldCheck, Globe, Mail, Phone, MapPin, FileSpreadsheet, CircleCheck, TriangleAlert, Pencil, Send, Search, Link2,
 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -507,6 +507,30 @@ function TeamDesign({ org, onSaved }) {
   );
 }
 
+/* the organisation's links: the ones the super admin gave it and the ones its users own; who claimed each */
+const LINK_STATE = { unclaimed: ['Not claimed', 'neutral'], active: ['Active', 'success'], paused: ['Paused', 'warning'], expired: ['Expired', 'danger'], details_pending: ['Details needed', 'warning'], legacy: ['Active', 'success'] };
+function LinksTab() {
+  const [rows, setRows] = useState(null);
+  const [q, setQ] = useState('');
+  useEffect(() => { api.get('/user/organisation/links').then(({ data }) => setRows(data.data)).catch(() => setRows([])); }, []);
+  const t = q.trim().toLowerCase();
+  const shown = (rows || []).filter((l) => !t || [l.title, l.code, l.claimed_email, l.owner_name, l.short_url].some((x) => String(x || '').toLowerCase().includes(t)));
+  const copy = (u) => navigator.clipboard?.writeText(u).then(() => toast.success('Link copied'));
+  return (
+    <TableCard title={`Links (${rows ? rows.length : '…'})`} toolbar={<div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search links, users or e-mails..." className="pl-9" /></div>}>
+      <DataTable loading={!rows} rows={shown} empty={<EmptyState icon={Link2} title="No links yet" description="Links given to your organisation and the links of your users appear here." />} columns={[
+        { key: 'l', label: 'Link', render: (l) => <div className="min-w-0"><p className="truncate font-medium">{l.title || l.code}</p><a href={l.short_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">{l.short_url}</a></div> },
+        { key: 'k', label: 'Type', render: (l) => <span className="text-sm">{l.kind_label}{l.plan ? <span className="block text-xs text-muted-foreground">{l.plan}</span> : null}</span> },
+        { key: 'c', label: 'Claimed by', render: (l) => (l.claimed_email ? <span className="text-sm">{l.owner_name ? <b className="block font-medium">{l.owner_name}</b> : null}<span className="text-muted-foreground">{l.claimed_email}</span></span> : <span className="text-sm text-muted-foreground">Not claimed yet</span>) },
+        { key: 's', label: 'Status', render: (l) => <Badge tone={(LINK_STATE[l.state] || LINK_STATE.active)[1]} dot>{(LINK_STATE[l.state] || LINK_STATE.active)[0]}</Badge> },
+        { key: 'n', label: 'Clicks', render: (l) => l.clicks || 0 },
+        { key: 'd', label: 'Claimed', render: (l) => <span className="text-sm text-muted-foreground">{l.claimed_at ? fmtDate(l.claimed_at) : '-'}</span> },
+        { key: 'x', label: '', className: 'text-right', render: (l) => <Button size="sm" variant="outline" onClick={() => copy(l.short_url)}><Copy />Copy</Button> },
+      ]} />
+    </TableCard>
+  );
+}
+
 function CardsTab() {
   const [cards, setCards] = useState(null);
   useEffect(() => { api.get('/user/organisation/vcards').then(({ data }) => setCards(data.data)).catch(() => setCards([])); }, []);
@@ -556,7 +580,7 @@ export default function Organisation() {
   }
   if (meta === false) return <EmptyState icon={Lock} title="You don't have access to the users of this organisation" />;
   if (!meta || !org) return <div className="space-y-4"><Skeleton className="h-28 rounded-3xl" /><Skeleton className="h-80 rounded-2xl" /></div>;
-  const tabs = [{ value: 'users', label: 'Users' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'company', label: 'Company' }] : [])];
+  const tabs = [{ value: 'users', label: 'Users' }, { value: 'announcements', label: 'Announcements' }, { value: 'cards', label: 'Cards' }, ...(org.is_owner ? [{ value: 'links', label: 'Links' }, { value: 'company', label: 'Company' }] : [])];
   return (
     <>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -587,6 +611,7 @@ export default function Organisation() {
           {tab === 'users' && <UsersTab meta={meta} reload={load} onAdd={() => setDialog('add')} onImport={() => setDialog('import')} />}
           {tab === 'announcements' && <AnnouncementsTab />}
           {tab === 'cards' && <CardsTab />}
+          {tab === 'links' && org.is_owner && <LinksTab />}
           {tab === 'company' && org.is_owner && <><CompanyTab org={org.data} seats={org.seats} onSaved={load} /><TeamDesign org={org.data} onSaved={load} /></>}
         </motion.div>
       </AnimatePresence>
