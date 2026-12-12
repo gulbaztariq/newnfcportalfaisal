@@ -184,7 +184,7 @@ export default function VcardEditor() {
             {data && tabList.some(([k]) => tabLocked(k)) && (
               <label className="flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground 2xl:w-auto">
                 <span>Only my plan's features</span>
-                <Switch checked={onlyIncluded} onCheckedChange={(x) => { setOnlyIncluded(x); localStorage.setItem('ed-only-included', x ? '1' : '0'); if (x && tabLocked(tab)) setTab('basic'); }} aria-label="Show only the features in my plan" />
+                <Switch checked={onlyIncluded} onChange={(x) => { setOnlyIncluded(x); localStorage.setItem('ed-only-included', x ? '1' : '0'); if (x && tabLocked(tab)) setTab('basic'); }} aria-label="Show only the features in my plan" />
               </label>
             )}
             {tabList.filter(([k]) => !(onlyIncluded && tabLocked(k))).map(([k, I, l]) => (

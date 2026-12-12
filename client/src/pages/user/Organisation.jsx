@@ -596,12 +596,6 @@ export default function Organisation() {
                 <span className="text-sm whitespace-nowrap text-muted-foreground">{meta.data.length} {meta.data.length === 1 ? 'user' : 'users'}</span>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <ExportMenu what="export" base="/api/user/organisation/members" label="Export team" />
-              <Tip content="One file with every user's email signature, in your team colour"><span><Button variant="outline" onClick={() => { window.location.href = '/api/user/organisation/members/signatures'; }}><Mail />Signatures</Button></span></Tip>
-              <Tip content="Add many users from a CSV file"><span><Button variant="outline" onClick={() => setDialog('import')}><Upload />Import CSV</Button></span></Tip>
-              <Tip content="Add one user"><span><Button onClick={() => setDialog('add')}><Plus />Add user</Button></span></Tip>
-            </div>
           </div>
         </Card>
       </motion.div>
