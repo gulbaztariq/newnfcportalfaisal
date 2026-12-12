@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, AreaChart, PieChart, Pie, Cell, BarChart, Bar } from 'recharts';
-import { Eye, Users, MousePointerClick, UserPlus, MessageSquareText, Percent, TrendingUp, TrendingDown, Minus, Download, Lightbulb, Globe2, Smartphone, Clock, Filter, Link2, BarChart3, Share2, AlertTriangle, Info, CheckCircle2, ExternalLink, RefreshCw, ChevronDown, X, Printer, SlidersHorizontal, Search, ArrowUp, ArrowDown, ArrowUpDown, Repeat, Target, Layers, CalendarDays, Pencil, Building2, Armchair, UserCheck, IdCard, Trophy } from 'lucide-react';
+import { Eye, Users, MousePointerClick, UserPlus, MessageSquareText, Percent, TrendingUp, TrendingDown, Minus, Download, Lightbulb, Globe2, Smartphone, Clock, Filter, Link2, BarChart3, Share2, AlertTriangle, Info, CheckCircle2, ExternalLink, RefreshCw, ChevronDown, X, Printer, SlidersHorizontal, Search, ArrowUp, ArrowDown, ArrowUpDown, Repeat, Target, Layers, CalendarDays, Pencil, Building2, UserCheck, IdCard, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import api from '@/lib/api';
@@ -374,10 +374,8 @@ function CardsTable({ rows, admin, onFocus, focusId }) {
 function CompanyStrip({ c, d }) {
   const withCards = (d.members || []).filter((m) => m.cards > 0).length;
   const active = (d.members || []).filter((m) => m.views > 0).length;
-  const seatPct = c.seats.limit ? Math.min(100, Math.round((c.seats.used / c.seats.limit) * 100)) : 0;
   const items = [
     { icon: Users, label: 'Team members', value: nf.format(c.members.total), note: `${c.members.active} active${c.members.locked ? ` · ${c.members.locked} locked` : ''}${c.members.blocked ? ` · ${c.members.blocked} blocked` : ''}` },
-    { icon: Armchair, label: 'Seats used', value: c.seats.limit ? `${c.seats.used} / ${c.seats.limit}` : nf.format(c.seats.used), note: c.seats.limit ? `${seatPct}% of your plan` : 'No seat limit set', bar: c.seats.limit ? seatPct : null },
     { icon: IdCard, label: 'Company cards', value: nf.format(c.cards.total), note: `${c.cards.live} live · ${c.cards.total - c.cards.live} hidden` },
     { icon: UserCheck, label: 'People with views', value: `${active} / ${withCards}`, note: withCards ? `${Math.round((active / withCards) * 100)}% of people with a card` : 'Nobody has a card yet', bar: withCards ? Math.round((active / withCards) * 100) : null },
   ];

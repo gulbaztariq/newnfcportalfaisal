@@ -89,12 +89,8 @@ async function applyBrand(owner, what) {
   return n;
 }
 
-/** Seats: the number set on the organisation, otherwise the plan's organisation-user limit */
-async function seatLimit(owner) {
-  const org = await M().Organisation.findOne({ where: { owner_id: owner.id }, attributes: ['seats'] });
-  if (org?.seats > 0) return org.seats;
-  return (await subs.current(owner.id))?.plan?.no_of_organization_users || 0;
-}
+/** organisations have no user limit (the admin adds as many users as needed); kept as a function so callers stay simple */
+async function seatLimit() { return Infinity; }
 const seatsUsed = (owner) => M().User.count({ where: { organisation_id: owner.id } });
 
 const randomPassword = () => `${crypto.randomBytes(6).toString('base64url')}${crypto.randomInt(10, 99)}`;

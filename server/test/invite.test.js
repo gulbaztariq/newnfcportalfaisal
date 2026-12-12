@@ -92,11 +92,11 @@ test('super admin promotes an existing user to an organisation and assigns exist
   await subs.activate(a.id, plan);
   const c = client(ctx.base); assert.equal((await c.post('/api/auth/login', { email: admin.email, password: 'Passw0rd!x' })).status, 200);
   outbox.length = 0;
-  assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Seat Co', seats: 1 })).status, 201);
+  assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Seat Co' })).status, 201, 'no number of users needed');
   assert.equal(outbox.length, 0, 'no e-mail');
   assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: 'Again', seats: 1 })).status, 422, 'already one');
-  assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id, b.id] })).status, 422, 'seat limit');
   assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id], company_role: 'manager' })).status, 200);
+  assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [b.id] })).status, 200, 'no user limit');
   const m = await M.User.findByPk(a.id); assert.equal(m.organisation_id, boss.id); assert.equal(m.company_role, 'manager');
   assert.equal((await subs.current(a.id)).plan_id, plan.id, 'keeps their own plan');
   assert.equal((await c.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [boss.id] })).status, 422, 'owner cannot be assigned');
