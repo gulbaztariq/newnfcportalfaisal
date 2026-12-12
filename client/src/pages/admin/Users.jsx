@@ -99,6 +99,10 @@ export default function Users({ role = 'user', orgOnly = false }) {
   };
   const [invite, setInvite] = useState(null); // invitation link to share when e-mail could not be sent
   const reinvite = async (u) => { const res = await run(api.post(`${endpoint}/${u.id}/resend-invite`)).catch(() => null); if (res?.invite_url && !res.invite_sent) setInvite({ name: fullName(u), url: res.invite_url }); };
+  const dissolveOrg = async (u) => {
+    if (!(await confirm({ title: `Delete the organisation ${u.organisation?.name || fullName(u)}?`, description: `${fullName(u)} and the organisation's users become individual users again. Accounts, plans and cards are kept; only the organisation is removed.`, confirmText: 'Delete organisation', tone: 'danger' }))) return;
+    await run(api.delete(`/admin/users/${u.id}/organisation`)).then(() => list.reload()).catch(() => {});
+  };
   const resend = (u) => run(api.post(`/admin/users/${u.id}/resend-verification`)).catch(() => {});
   const verify = async (u) => { await run(api.patch(`${endpoint}/${u.id}/verify-email`)).catch(() => {}); list.reload(); };
   const impersonate = async (u) => {
@@ -130,6 +134,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
         <Actions>
           {!isAdmin && <Action icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
           {canManage && u.is_organisation && <Action icon={UserPlus} label="Assign users to this organisation" tone="success" onClick={() => setAssignTo(u.id)} />}
+          {canManage && u.is_organisation && <Action icon={Building2} label="Delete organisation (the admin and users become individual users)" tone="danger" onClick={() => dissolveOrg(u)} />}
           {canManage && !isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
           {canManage && !isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
           {canManage && (!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
@@ -451,6 +456,15 @@ function OrganisationCard({ u, onChanged }) {
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [rev, setRev] = useState(0);
+  const navigate = useNavigate();
+  const dissolve = async () => {
+    if (!(await confirm({ title: `Delete the organisation ${o.name}?`, description: `${fullName(u)} and its ${o.members.length} user(s) become individual users again. Their accounts, plans and cards are kept; the company profile is deleted and the organisation's links are released.`, confirmText: 'Delete organisation', tone: 'danger' }))) return;
+    await run(api.delete(`/admin/users/${u.id}/organisation`)).then(() => onChanged()).catch(() => {});
+  };
+  const makeOwner = async (m) => {
+    if (!(await confirm({ title: `Make ${fullName(m)} the organisation admin?`, description: `${fullName(m)} manages ${o.name} from now on. ${fullName(u)} stays in the organisation as a normal user (remove them afterwards if they should leave).`, confirmText: 'Make admin' }))) return;
+    await run(api.post(`/admin/users/${u.id}/organisation/transfer`, { user_id: m.id })).then(() => navigate(`/admin/users/${m.id}`)).catch(() => {});
+  };
   if (o.member_of) {
     return (
       <Card className="mt-6 flex flex-wrap items-center gap-3 p-5">
@@ -466,7 +480,7 @@ function OrganisationCard({ u, onChanged }) {
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-3">
       <Card>
-        <CardHeader icon={Building2} title="Organisation" />
+        <CardHeader icon={Building2} title="Organisation" actions={<Button size="sm" variant="outline" className="text-danger" onClick={dissolve}><Trash2 />Delete organisation</Button>} />
         <CardBody className="space-y-4">
           <div className="flex items-center gap-3">
             {o.logo ? <img src={o.logo} alt="" className="size-14 rounded-2xl border border-border object-contain p-1" /> : <span className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary"><Building2 className="size-6" /></span>}
@@ -491,6 +505,7 @@ function OrganisationCard({ u, onChanged }) {
           { key: 'l', label: 'Last login', render: (m) => <span className="text-muted-foreground">{fmtDate(m.last_login_at)}</span> },
           { key: 'a', label: '', render: (m) => <Actions>
             <Action icon={UserCog} label="Impersonate" tone="warning" onClick={() => run(api.post(`/admin/users/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})} />
+            <Action icon={ShieldCheck} label="Make this user the organisation admin" tone="success" onClick={() => makeOwner(m)} />
             <Action icon={UserMinus} label="Remove from organisation" tone="danger" onClick={async () => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'They become an individual user again and keep their plan and cards.' })) { await run(api.delete(`/admin/users/${u.id}/organisation/members/${m.id}`)).catch(() => {}); onChanged(); setRev((r) => r + 1); } }} />
           </Actions> },
         ]} />
@@ -506,7 +521,7 @@ function OrganisationCard({ u, onChanged }) {
 /* organisation journey: who did what, when (orders, users, access, locks, announcements...) */
 const EVENT = {
   organisation_created: [Sparkles, 'bg-violet-500'], profile_updated: [Building2, 'bg-slate-500'], seats_changed: [Armchair, 'bg-slate-500'],
-  order: [ShoppingBag, 'bg-emerald-500'], member_added: [UserPlus, 'bg-sky-500'], members_imported: [FileSpreadsheet, 'bg-sky-500'], links_changed: [Link2, 'bg-violet-500'], member_removed: [UserMinus, 'bg-rose-500'],
+  order: [ShoppingBag, 'bg-emerald-500'], member_added: [UserPlus, 'bg-sky-500'], members_imported: [FileSpreadsheet, 'bg-sky-500'], links_changed: [Link2, 'bg-violet-500'], owner_changed: [ShieldCheck, 'bg-emerald-500'], organisation_deleted: [Trash2, 'bg-rose-500'], member_removed: [UserMinus, 'bg-rose-500'],
   role_changed: [ShieldCheck, 'bg-indigo-500'], permissions_changed: [ShieldCheck, 'bg-indigo-500'], locks_changed: [Lock, 'bg-amber-500'], details_updated: [Pencil, 'bg-slate-500'],
   member_locked: [Lock, 'bg-amber-500'], member_blocked: [Ban, 'bg-rose-500'], member_unlocked: [LockOpen, 'bg-emerald-500'], member_activated: [LockOpen, 'bg-emerald-500'], member_deactivated: [Ban, 'bg-rose-500'],
   password_reset: [KeyRound, 'bg-amber-500'], announcement_sent: [Megaphone, 'bg-fuchsia-500'],
