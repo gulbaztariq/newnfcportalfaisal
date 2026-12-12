@@ -67,7 +67,7 @@ const ORDER_TYPES = {
 };
 const NO_SHIP_TYPES = ['digital', 'renewal', 'upgrade']; // nothing is delivered: no delivery or COD charge
 
-async function quote(lines, { is_cod = false, discount = 0, discountType, discountValue, delivery: deliveryOverride, collection = false, priceOverride = false, orderType = 'nfc_profile', sampleCredit = 0, planCredit = 0 } = {}) {
+async function quote(lines, { is_cod = false, discount = 0, discountType, discountValue, delivery: deliveryOverride, collection = false, priceOverride = false, orderType = 'nfc_profile', sampleCredit = 0, planCredit = 0, allowEmpty = false } = {}) {
   const s = await settings.all();
   const type = ORDER_TYPES[orderType] ? orderType : 'nfc_profile';
   const globalTiers = parseTiers(s.wholesale_tiers);
@@ -106,7 +106,7 @@ async function quote(lines, { is_cod = false, discount = 0, discountType, discou
     const cPrice = custom ? r2(p.customization_price) : 0;
     out.push({ product: p, name: p.name, variant: variant?.name || null, quantity: qty, list_price: listPrice, base_price: basePrice, tier_percent: tierPercent, unit_price: unit, customization: custom, customization_price: cPrice, total: r2((unit + cPrice) * qty), plan_id: variant?.plan_id || p.plan_id || null, plan: p.plan ? { id: p.plan.id, name: p.plan.name } : null });
   }
-  if (!out.length) throw new HttpError(422, 'Your cart is empty');
+  if (!out.length && !allowEmpty) throw new HttpError(422, 'Your cart is empty'); // staff may sell a digital profile alone: links with plans, no product
   const subtotal = r2(out.reduce((a, l) => a + l.total, 0));
   const dVal = Math.max(0, r2(discountValue ?? discount));
   const dType = discountType === 'percent' ? 'percent' : 'fixed';
@@ -174,7 +174,7 @@ async function create(data, q) {
     const o = await NfcOrder.create({
       ...data,
       order_number: module.exports.orderNumber(), access_token: crypto.randomBytes(16).toString('hex'),
-      nfc_card_id: first.product.id, quantity: q.lines.reduce((a, l) => a + l.quantity, 0), unit_price: first.unit_price,
+      nfc_card_id: first ? first.product.id : null, quantity: q.lines.reduce((a, l) => a + l.quantity, 0) || (q.plan_lines || []).reduce((a, l) => a + l.quantity, 0) || 1, unit_price: first ? first.unit_price : (q.plan_lines?.[0]?.unit_price || 0),
       order_type: q.order_type || 'nfc_profile', sample_credit: q.sample_credit || 0, plan_credit: q.plan_credit || 0, subtotal: q.subtotal, discount: q.discount, discount_type: q.discount ? q.discount_type : null, discount_value: q.discount ? q.discount_value : 0, tax_amount: q.tax, delivery_charges: q.delivery, cod_charges: q.cod, amount: q.total,
       status_history: [{ status: 'pending', at: new Date(), by: data.source === 'shop' ? 'customer' : 'system' }],
     }, { transaction: t });

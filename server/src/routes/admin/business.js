@@ -263,7 +263,7 @@ async function planCreditFor(b) {
 const adminQuoteOpts = async (b) => {
   const collection = b.fulfilment === 'collection';
   return {
-    is_cod: !collection && !orders.NO_SHIP_TYPES.includes(b.order_type) && toBool(b.is_cod), collection, priceOverride: true, orderType: b.order_type || 'nfc_profile', sampleCredit: (await sampleCreditFor(b)).credit, planCredit: await planCreditFor(b),
+    is_cod: !collection && !orders.NO_SHIP_TYPES.includes(b.order_type) && toBool(b.is_cod), collection, priceOverride: true, orderType: b.order_type || 'nfc_profile', allowEmpty: b.order_type === 'digital' && !jsonList(b.items).length, sampleCredit: (await sampleCreditFor(b)).credit, planCredit: await planCreditFor(b),
     discountType: b.discount_type === 'percent' ? 'percent' : 'fixed', discountValue: b.discount_value,
     delivery: b.delivery_charges === undefined || b.delivery_charges === null || b.delivery_charges === '' ? undefined : b.delivery_charges,
   };
@@ -327,6 +327,8 @@ r.post('/orders', wrap(async (req, res) => {
   // links asked for with the order (one set per product that has its link switch on): all checked before the order exists, so none is lost
   const linkSpecs = (Array.isArray(b.links) ? b.links : b.link && typeof b.link === 'object' ? [b.link] : []).slice(0, 500).map((l) => ({ kind: l.kind, planId: Number(l.plan_id) || null, qty: l.qty, names: l.names, title: l.title }));
   for (const sp of linkSpecs) await links.checkSpec(sp);
+  // a digital profile alone (no product) is sold as its links: at least one is needed
+  if (!jsonList(b.items).length && b.order_type === 'digital' && !linkSpecs.length) fail(422, 'Validation failed', { items: 'Add at least one link, or choose a product' });
   const sampleOf = (await sampleCreditFor(b)).order;
   if (['renewal', 'upgrade'].includes(b.order_type)) {
     // renewals and upgrades change the plan of an existing customer
