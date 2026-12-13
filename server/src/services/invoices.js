@@ -102,7 +102,7 @@ async function fromOrder(orderId, userId) {
 async function refreshFromOrder(orderId) {
   const { NfcOrder, NfcOrderItem, Invoice } = M();
   const inv = await Invoice.findOne({ where: { nfc_order_id: orderId } });
-  if (!inv || inv.status === 'cancelled') return inv;
+  if (!inv || inv.status === 'cancelled' || inv.manual_items) return inv;
   const o = await NfcOrder.findByPk(orderId, { include: [{ model: NfcOrderItem, as: 'items' }] });
   if (!o) return inv;
   const taxRate = Number(o.tax_amount) > 0 ? r2((Number(o.tax_amount) / Math.max(0.01, Number(o.subtotal) - Number(o.discount || 0))) * 100) : 0;
@@ -165,9 +165,9 @@ async function addPayment(inv, { amount, date, method, reference, note }) {
 /* ------------------------------------------------------------------ PDF */
 const fmt = (v, cur) => `${cur || ''} ${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
 
-async function pdf(inv) {
+async function pdf(inv, { template } = {}) {
   const s = await settings.all();
-  const tpl = TEMPLATES[inv.template] ? inv.template : 'modern';
+  const tpl = TEMPLATES[template] ? template : TEMPLATES[inv.template] ? inv.template : 'modern'; // a chosen template (preview / share link) wins over the saved one
   const accent = /^#[0-9a-f]{6}$/i.test(s.invoice_accent || '') ? s.invoice_accent : TEMPLATES[tpl].accent;
   const serif = tpl === 'classic' || tpl === 'elegant';
   const F = serif ? { r: 'Times-Roman', b: 'Times-Bold' } : { r: 'Helvetica', b: 'Helvetica-Bold' };
@@ -183,23 +183,29 @@ async function pdf(inv) {
     const chunks = []; doc.on('data', (c) => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
     const W = doc.page.width; const L = 48; const R = W - 48;
     const cur = inv.currency_icon;
-    // header
+    // header: the company name may wrap to two lines, so the address starts below it and the band grows to fit
+    const nameSize = tpl === 'minimal' ? 16 : 20; const cx = logoPath ? L + 66 : L; const textW = 270;
+    doc.font(F.b).fontSize(nameSize);
+    const nameH = doc.heightOfString(company, { width: textW });
+    const addr = [s.invoice_company_address || s.address, s.invoice_company_phone || (s.phone && `+${s.region_code} ${s.phone}`), s.invoice_company_email || s.email, s.invoice_tax_id && `Tax ID: ${s.invoice_tax_id}`].filter(Boolean).join('\n');
+    doc.font(F.r).fontSize(9);
+    const addrH = addr ? doc.heightOfString(addr, { width: textW }) : 0;
+    const hy = 44; const textBottom = hy + nameH + (addr ? 6 + addrH : 0);
+    const bandH = Math.max(tpl === 'bold' ? 150 : 120, textBottom + 26, logoPath ? hy + 62 : 0);
     if (tpl === 'modern' || tpl === 'bold' || tpl === 'corporate') {
-      doc.rect(0, 0, W, tpl === 'bold' ? 150 : 120).fill(accent);
+      doc.rect(0, 0, W, bandH).fill(accent);
       if (tpl === 'modern') doc.circle(W - 40, -10, 90).fillOpacity(0.15).fill('#ffffff').fillOpacity(1);
       doc.fillColor('#ffffff');
     } else {
       doc.fillColor('#111111');
       if (tpl === 'elegant') doc.rect(L, 40, R - L, 1).fill(accent).fillColor('#111111');
     }
-    let hy = 44;
     if (logoPath) { try { doc.image(logoPath, L, hy - 4, { fit: [54, 54] }); } catch { /* ignore bad image */ } }
-    const cx = logoPath ? L + 66 : L;
-    doc.font(F.b).fontSize(tpl === 'minimal' ? 16 : 20).text(company, cx, hy, { width: 280 });
-    doc.font(F.r).fontSize(9).text([s.invoice_company_address || s.address, s.invoice_company_phone || (s.phone && `+${s.region_code} ${s.phone}`), s.invoice_company_email || s.email, s.invoice_tax_id && `Tax ID: ${s.invoice_tax_id}`].filter(Boolean).join('\n'), cx, hy + 26, { width: 260 });
+    doc.font(F.b).fontSize(nameSize).text(company, cx, hy, { width: textW });
+    if (addr) doc.font(F.r).fontSize(9).text(addr, cx, hy + nameH + 6, { width: textW });
     doc.font(F.b).fontSize(tpl === 'bold' ? 30 : 24).text('INVOICE', 330, hy, { width: R - 330, align: 'right' });
     doc.font(F.r).fontSize(10).text(`# ${inv.number}`, 330, hy + (tpl === 'bold' ? 38 : 30), { width: R - 330, align: 'right' });
-    let y = tpl === 'bold' ? 180 : 150;
+    let y = Math.max(tpl === 'bold' ? 180 : 150, (tpl === 'modern' || tpl === 'bold' || tpl === 'corporate' ? bandH : textBottom) + 30);
     doc.fillColor('#6b7280').font(F.b).fontSize(8).text('BILL TO', L, y).text('INVOICE DATE', 330, y, { width: 100 }).text('DUE DATE', 440, y, { width: R - 440, align: 'right' });
     doc.fillColor('#111111').font(F.b).fontSize(11).text(inv.customer_name, L, y + 13, { width: 260 });
     doc.font(F.r).fontSize(9).fillColor('#374151').text([inv.customer_company, inv.customer_address, inv.customer_phone, inv.customer_email].filter(Boolean).join('\n'), L, y + 28, { width: 260 });

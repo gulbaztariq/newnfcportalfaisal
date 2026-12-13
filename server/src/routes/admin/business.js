@@ -1014,6 +1014,7 @@ r.get('/invoices', wrap(async (req, res) => {
   res.json({ ...paged(rows, count, p), summary: Object.fromEntries(Object.entries(s).map(([k, v]) => [k, r2(v)])) });
 }));
 r.get('/invoices/:id', wrap(async (req, res) => {
+  if (!req.query.nosync) { const row = await M.Invoice.findByPk(req.params.id, { attributes: ['id', 'nfc_order_id'] }); if (row?.nfc_order_id) await invoices.refreshFromOrder(row.nfc_order_id).catch((e) => console.error('[invoice refresh]', e.message)); } // an invoice of an order always shows the order as it is now
   const inv = await M.Invoice.findByPk(req.params.id, { include: [{ model: M.InvoicePayment, as: 'payments' }, { model: M.NfcOrder, attributes: ['id', 'order_number'] }] });
   if (!inv) fail(404, 'Not found');
   res.json({ data: inv, public_url: `${appUrl}/invoice/${inv.token}` });
@@ -1046,6 +1047,8 @@ r.put('/invoices/:id', wrap(async (req, res) => {
   if (!inv) fail(404, 'Not found');
   const d = invoiceBody(req.body);
   const t = invoices.totals({ ...inv.toJSON(), ...d });
+  const same = (a, b) => JSON.stringify((a || []).map((x) => [x.description, Number(x.quantity), Number(x.unit_price)])) === JSON.stringify((b || []).map((x) => [x.description, Number(x.quantity), Number(x.unit_price)]));
+  if (inv.nfc_order_id && !same(inv.items, d.items)) d.manual_items = true; // the lines were changed by hand: stop following the order
   await inv.update({ ...d, ...t, ...(req.body.status && ['draft', 'sent', 'cancelled'].includes(req.body.status) ? { status: req.body.status } : {}) });
   await inv.update({ status: invoices.statusOf(inv) });
   res.json({ data: inv, message: 'Invoice updated' });
@@ -1073,16 +1076,18 @@ r.post('/invoices/:id/send', wrap(async (req, res) => {
   if (!inv) fail(404, 'Not found');
   const to = req.body.email || inv.customer_email;
   if (!to) fail(422, 'Validation failed', { email: 'Add a customer e-mail first' });
-  const pdf = await invoices.pdf(inv);
+  if (inv.nfc_order_id) await invoices.refreshFromOrder(inv.nfc_order_id).catch(() => {});
+  const pdf = await invoices.pdf(await M.Invoice.findByPk(inv.id));
   await mail.send({ to, subject: `Invoice ${inv.number}`, html: `<p>Hello ${mail.esc(inv.customer_name)},</p><p>Please find invoice <b>${mail.esc(inv.number)}</b> for <b>${mail.esc(inv.currency_icon)} ${Number(inv.total).toLocaleString('en-US')}</b> attached${inv.due_date ? `, due on <b>${dayjs(inv.due_date).format('DD MMM YYYY')}</b>` : ''}.</p><p><a href="${appUrl}/invoice/${inv.token}">View it online</a></p>`, attachments: [{ filename: `${inv.number}.pdf`, content: pdf }] });
   await inv.update({ sent_at: new Date(), status: inv.status === 'draft' ? 'sent' : inv.status });
   if (req.body.whatsapp && inv.customer_phone) messaging.deliver('whatsapp', inv.customer_phone, `Hello ${inv.customer_name}, your invoice ${inv.number} (${inv.currency_icon} ${Number(inv.total).toLocaleString('en-US')}): ${appUrl}/invoice/${inv.token}`, { event: 'invoice' }).catch(() => {});
   res.json({ message: `Invoice sent to ${to}` });
 }));
 r.get('/invoices/:id/pdf', wrap(async (req, res) => {
-  const inv = await M.Invoice.findByPk(req.params.id);
+  let inv = await M.Invoice.findByPk(req.params.id);
   if (!inv) fail(404, 'Not found');
-  res.type('application/pdf').set('Content-Disposition', `attachment; filename="${inv.number}.pdf"`).send(await invoices.pdf(inv));
+  if (inv.nfc_order_id) inv = (await invoices.refreshFromOrder(inv.nfc_order_id).catch(() => null)) || inv;
+  res.type('application/pdf').set('Content-Disposition', `attachment; filename="${inv.number}.pdf"`).send(await invoices.pdf(inv, { template: String(req.query.template || '') }));
 }));
 r.post('/transactions/:id/invoice', wrap(async (req, res) => { const inv = await invoices.fromTransaction(Number(req.params.id), req.user.id); res.json({ data: inv, message: `Invoice ${inv.number} ready` }); }));
 

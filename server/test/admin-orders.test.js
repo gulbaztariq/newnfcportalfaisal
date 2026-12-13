@@ -247,3 +247,23 @@ test('changing a link plan or the delivery fee updates the order total and its i
   assert.equal((await admin.patch(`/api/admin/short-links/${one.id}/plan`, { plan_id: p1.id })).body.data.order_changed, false);
   assert.equal(Number((await M.NfcOrder.findByPk(id)).amount), 5200);
 });
+
+test('invoice: opening it syncs with the order, hand-edited lines stop the sync, the PDF follows the chosen template and takes a long company name', async () => {
+  const plan = await M.Plan.create({ name: `SY ${Date.now()}`, price: 500, frequency: 'yearly', custom_duration_days: 365 });
+  const r = await admin.post('/api/admin/orders', base([], { order_type: 'digital', fulfilment: 'digital', details_later: true, links: [{ kind: 'vcard', plan_id: plan.id, names: ['A'], title: 'A' }] }));
+  const id = r.body.data.id; await admin.post(`/api/admin/orders/${id}/invoice`, {});
+  const inv = await M.Invoice.findOne({ where: { nfc_order_id: id } });
+  // the order changes behind the invoice's back (a direct data change): just opening the invoice brings it up to date
+  await M.NfcOrderItem.update({ unit_price: 800, total: 800 }, { where: { nfc_order_id: id } }); await M.NfcOrder.update({ subtotal: 800, amount: 800 }, { where: { id } });
+  const g = await admin.get(`/api/admin/invoices/${inv.id}`); assert.equal(g.status, 200); assert.equal(Number(g.body.data.total), 800);
+  // a hand-edited line is respected
+  const edit = await admin.put(`/api/admin/invoices/${inv.id}`, { customer_name: 'X', items: [{ description: 'Custom work', quantity: 1, unit_price: 1234 }], template: 'classic' }); assert.equal(edit.status, 200, edit.text);
+  await M.NfcOrderItem.update({ unit_price: 900, total: 900 }, { where: { nfc_order_id: id } });
+  assert.equal(Number((await admin.get(`/api/admin/invoices/${inv.id}`)).body.data.total), 1234, 'manual lines stay');
+  // PDF: another template and a very long company name
+  await settings.set({ invoice_company_name: 'Digital Business Card GZ Pvt Ltd Extended Name For Testing Wrapping Of Long Company Names', invoice_company_address: 'Office 2, 3rd Floor, Galleria Plaza, I-8 Markaz Islamabad' });
+  for (const t of ['modern', 'bold', 'corporate', 'elegant', 'minimal', 'classic']) {
+    const p = await admin.get(`/api/admin/invoices/${inv.id}/pdf?template=${t}`); assert.equal(p.status, 200, t);
+  }
+  await settings.set({ invoice_company_name: '', invoice_company_address: '' });
+});
