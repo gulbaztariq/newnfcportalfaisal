@@ -230,6 +230,8 @@ r.get('/orders', listOrders);
 r.get('/nfc-orders', listOrders);
 
 r.get('/orders/:id', wrap(async (req, res) => {
+  // the plan lines follow the order's links and the invoice follows the order: opening an order puts both right
+  if ((await orders.resyncPlanLines(Number(req.params.id)).catch(() => ({}))).priced) await invoices.refreshFromOrder(Number(req.params.id)).catch(() => {});
   const o = await M.NfcOrder.findByPk(req.params.id, { include: ORDER_INCLUDE() });
   if (!o) fail(404, 'Not found');
   const [invoice, messages, movements, links, vendors, accounts] = await Promise.all([
@@ -863,6 +865,7 @@ r.post('/links/generate', wrap(async (req, res) => {
   if (orderId) { const o = await M.NfcOrder.findByPk(orderId, { attributes: ['id', 'user_id'] }); if (!o) fail(404, 'Order not found'); forUser = forUser || o.user_id || null; }
   const made = [];
   for (const sp of specs) made.push(...(await links.generate({ kind: sp.kind, planId: Number(sp.plan_id) || null, qty: sp.qty, names: sp.names, templateId: Number(sp.template_id) || null, presetUrl: sp.preset_url, orderedFor: forUser, orderId, title: sp.title })));
+  if (orderId) { await orders.resyncPlanLines(orderId).catch((e) => console.error('[order plan lines]', e.message)); await invoices.refreshFromOrder(orderId).catch(() => {}); } // links added to an order later: its plan lines, total and invoice follow
   security.audit(req, 'link.generate', 'short_link', made[0]?.id, { count: made.length, user: forUser, order: orderId });
   res.status(201).json({ data: made.map((l) => ({ ...l.toJSON(), short_url: shortlinks.shortUrl(l.code), state: links.stateOf(l) })), message: `${made.length} link${made.length === 1 ? '' : 's'} generated. Write each one to an NFC chip or print it as a QR code.` });
 }));
@@ -925,7 +928,7 @@ const setLinkPlan = async (link, plan) => {
   if (link.claimed_at) upd.expires_at = plan ? subs.endDate(plan, link.claimed_at) : null;
   await link.update(upd);
   // the order the link belongs to follows: its plan line, totals and invoice
-  const out = await orders.changeLinkPlan(link, before, plan).catch((e) => { console.error('[link plan reprice]', e.message); return { priced: false, delta: 0 }; });
+  const out = await orders.changeLinkPlan(link).catch((e) => { console.error('[link plan reprice]', e.message); return { priced: false, delta: 0 }; });
   if (link.nfc_order_id) await invoices.refreshFromOrder(link.nfc_order_id).catch((e) => console.error('[invoice refresh]', e.message));
   return out;
 };

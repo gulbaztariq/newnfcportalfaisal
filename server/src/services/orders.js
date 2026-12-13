@@ -263,39 +263,55 @@ async function applyRenewal(order) {
 /** Revenue-recognised orders (for analytics): delivered, or paid and not cancelled/returned */
 const revenueWhere = () => ({ [Op.or]: [{ order_status: 'delivered' }, { payment_status: 'paid', order_status: { [Op.notIn]: ['cancelled', 'returned'] } }] });
 
-/**
- * A link of an order got another plan: the order's plan line and its totals follow (not once the order is paid, then the money is
- * already settled and only the link changes), and the invoice is brought up to date. Returns { priced: bool, delta }.
- */
-async function changeLinkPlan(link, oldPlanId, plan) {
-  const X = M();
-  const order = link.nfc_order_id ? await X.NfcOrder.findByPk(link.nfc_order_id) : null;
-  if (!order || order.payment_status === 'paid' || ['cancelled', 'returned'].includes(order.order_status) || (oldPlanId || null) === (plan ? plan.id : null)) return { priced: false, delta: 0 };
-  const oldPlan = oldPlanId ? await X.Plan.findByPk(oldPlanId, { attributes: ['id', 'name', 'price'] }) : null;
-  let delta = 0;
-  await X.sequelize.transaction(async (transaction) => {
-    if (oldPlan) {
-      const row = await X.NfcOrderItem.findOne({ where: { nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${oldPlan.name}` }, order: [['id', 'ASC']], transaction });
-      if (row) {
-        delta -= Number(row.unit_price);
-        if (Number(row.quantity) > 1) await row.update({ quantity: Number(row.quantity) - 1 }, { transaction }); else await row.destroy({ transaction });
-      }
-    }
-    if (plan) {
-      const price = r2(plan.price); delta += price;
-      const row = await X.NfcOrderItem.findOne({ where: { nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${plan.name}`, unit_price: price }, transaction });
-      if (row) await row.update({ quantity: Number(row.quantity) + 1 }, { transaction });
-      else await X.NfcOrderItem.create({ nfc_order_id: order.id, nfc_card_id: null, name: `Plan: ${plan.name}`, variant: null, quantity: 1, unit_price: price, customization: false, customization_price: 0, total: price }, { transaction });
-    }
-    const subtotal = Math.max(0, r2(Number(order.subtotal) + delta));
-    const discount = Math.min(subtotal, order.discount_type === 'percent' && Number(order.discount_value) > 0 ? r2((subtotal * Math.min(100, Number(order.discount_value))) / 100) : r2(order.discount));
-    const credits = Number(order.sample_credit || 0) + Number(order.plan_credit || 0);
-    const rate = Number(await settings.get('nfc_tax_rate')) || 0;
-    const tax = order.is_cod ? r2(((subtotal - discount - credits) * rate) / 100) : r2(order.tax_amount);
-    const amount = r2(subtotal - discount - credits + tax + Number(order.delivery_charges || 0) + Number(order.cod_charges || 0));
-    await order.update({ subtotal, discount, discount_value: order.discount_type === 'percent' ? order.discount_value : discount, tax_amount: tax, amount }, { transaction });
-  });
-  return { priced: true, delta: r2(delta) };
+/** move the order's totals by `delta` (the plan lines changed): discount, tax and amount follow like when items are added */
+async function applyDelta(order, delta, transaction) {
+  const subtotal = Math.max(0, r2(Number(order.subtotal) + delta));
+  const discount = Math.min(subtotal, order.discount_type === 'percent' && Number(order.discount_value) > 0 ? r2((subtotal * Math.min(100, Number(order.discount_value))) / 100) : r2(order.discount));
+  const credits = Number(order.sample_credit || 0) + Number(order.plan_credit || 0);
+  const rate = Number(await settings.get('nfc_tax_rate')) || 0;
+  const tax = order.is_cod ? r2(((subtotal - discount - credits) * rate) / 100) : r2(order.tax_amount);
+  const amount = r2(subtotal - discount - credits + tax + Number(order.delivery_charges || 0) + Number(order.cod_charges || 0));
+  await order.update({ subtotal, discount, discount_value: order.discount_type === 'percent' ? order.discount_value : discount, tax_amount: tax, amount }, { transaction });
 }
 
-module.exports = { changeLinkPlan, applyPlanCharges, NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };
+/**
+ * The plan lines of an order always follow the plans of its links (a link got another plan, or a link was added later):
+ * one line per plan with the number of links. A price typed for a plan line is kept for as many links as it covered; the others
+ * take the plan's price. Not done once the order is paid or closed (the money is settled then). Returns { priced, delta }.
+ */
+async function resyncPlanLines(orderId) {
+  const X = M();
+  const order = await X.NfcOrder.findByPk(orderId);
+  if (!order || order.payment_status === 'paid' || ['cancelled', 'returned'].includes(order.order_status)) return { priced: false, delta: 0 };
+  const links = await X.ShortLink.findAll({ where: { nfc_order_id: orderId, kind: ['vcard', 'review'] }, attributes: ['plan_id'] });
+  if (!links.length) return { priced: false, delta: 0 };
+  const count = new Map(); for (const l of links) if (l.plan_id) count.set(l.plan_id, (count.get(l.plan_id) || 0) + 1);
+  const plans = count.size ? new Map((await X.Plan.findAll({ where: { id: [...count.keys()] }, attributes: ['id', 'name', 'price'] })).map((p) => [p.id, p])) : new Map();
+  const old = (await X.NfcOrderItem.findAll({ where: { nfc_order_id: orderId, nfc_card_id: null }, order: [['id', 'ASC']] })).filter((it) => /^Plan: /.test(it.name));
+  // what the plan lines should be
+  const want = [];
+  for (const [pid, n] of count) {
+    const plan = plans.get(pid); if (!plan) continue;
+    const name = `Plan: ${plan.name}`; let left = n;
+    for (const it of old.filter((x) => x.name === name)) { const take = Math.min(left, Number(it.quantity)); if (take > 0) { want.push({ name, quantity: take, unit_price: Number(it.unit_price) }); left -= take; } }
+    if (left > 0) want.push({ name, quantity: left, unit_price: r2(plan.price) });
+  }
+  const merged = new Map(); for (const w of want) { const k = `${w.name}|${r2(w.unit_price)}`; const m = merged.get(k); if (m) m.quantity += w.quantity; else merged.set(k, { ...w }); }
+  want.length = 0; want.push(...merged.values());
+  const key = (rows) => rows.map((r) => `${r.name}|${Number(r.quantity)}|${r2(r.unit_price)}`).sort().join(';');
+  const oldMerged = new Map(); for (const it of old) { const k = `${it.name}|${r2(it.unit_price)}`; oldMerged.set(k, (oldMerged.get(k) || 0) + Number(it.quantity)); }
+  const sameRows = oldMerged.size === want.length && want.every((w) => oldMerged.get(`${w.name}|${r2(w.unit_price)}`) === w.quantity);
+  if (sameRows && old.length === want.length) return { priced: false, delta: 0 };
+  const oldSum = old.reduce((a, it) => a + Number(it.unit_price) * Number(it.quantity), 0); const newSum = want.reduce((a, it) => a + it.unit_price * it.quantity, 0);
+  const delta = r2(newSum - oldSum);
+  await X.sequelize.transaction(async (transaction) => {
+    for (const it of old) await it.destroy({ transaction });
+    for (const w of want) await X.NfcOrderItem.create({ nfc_order_id: orderId, nfc_card_id: null, name: w.name, variant: null, quantity: w.quantity, unit_price: w.unit_price, customization: false, customization_price: 0, total: r2(w.unit_price * w.quantity) }, { transaction });
+    if (delta) await applyDelta(order, delta, transaction);
+  });
+  return { priced: true, delta };
+}
+/** a link of an order got another plan: the order follows (see resyncPlanLines) */
+const changeLinkPlan = (link) => (link.nfc_order_id ? resyncPlanLines(link.nfc_order_id) : Promise.resolve({ priced: false, delta: 0 }));
+
+module.exports = { changeLinkPlan, resyncPlanLines, applyPlanCharges, NO_SHIP_TYPES, applyRenewal, ORDER_TYPES, parseTiers, tierFor, afterDiscount, STEPS, ALL_STATUSES, LABELS, quote, create, setStatus, revenueWhere, orderNumber, dummyDomain, isDummyEmail };
