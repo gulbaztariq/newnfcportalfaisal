@@ -267,3 +267,20 @@ test('invoice: opening it syncs with the order, hand-edited lines stop the sync,
   }
   await settings.set({ invoice_company_name: '', invoice_company_address: '' });
 });
+
+test('plan lines follow the links of an order: new links with other plans, and an order that is stale is put right when opened', async () => {
+  const pa = await M.Plan.create({ name: `PA ${Date.now()}`, price: 1000, frequency: 'yearly', custom_duration_days: 365 });
+  const pb = await M.Plan.create({ name: `PB ${Date.now()}`, price: 3000, frequency: 'yearly', custom_duration_days: 365 });
+  const r = await admin.post('/api/admin/orders', base([], { order_type: 'digital', fulfilment: 'digital', details_later: true, links: [{ kind: 'vcard', plan_id: pa.id, names: ['A'], title: 'A' }, { kind: 'vcard', plan_id: pa.id, names: ['B'], title: 'B' }] }));
+  const id = r.body.data.id; await admin.post(`/api/admin/orders/${id}/invoice`, {});
+  const amount = async () => Number((await M.NfcOrder.findByPk(id)).amount); const invTotal = async () => Number((await M.Invoice.findOne({ where: { nfc_order_id: id } })).total);
+  assert.equal(await amount(), 2000);
+  // a new link with a different plan is added to the existing order
+  const g = await admin.post('/api/admin/links/generate', { order_id: id, links: [{ kind: 'vcard', plan_id: pb.id, qty: 1, names: ['C'] }] }); assert.equal(g.status, 201, g.text);
+  assert.equal(await amount(), 5000); assert.equal(await invTotal(), 5000);
+  // the links change behind the order's back (old data): opening the order puts the lines, the total and the invoice right
+  await M.ShortLink.update({ plan_id: pb.id }, { where: { nfc_order_id: id } });
+  const open = await admin.get(`/api/admin/orders/${id}`); assert.equal(open.status, 200);
+  assert.equal(await amount(), 9000); assert.equal(await invTotal(), 9000);
+  assert.deepEqual((await M.NfcOrderItem.findAll({ where: { nfc_order_id: id } })).map((i) => `${i.name}:${i.quantity}:${Number(i.unit_price)}`), [`Plan: ${pb.name}:3:3000`]);
+});
