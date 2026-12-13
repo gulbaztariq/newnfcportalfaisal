@@ -53,8 +53,9 @@ async function load(req) {
 }
 async function invoice(req, res, next) {
   try {
-    const inv = await load(req);
+    let inv = await load(req);
     if (!inv) return next();
+    if (inv.nfc_order_id) { await invoices.refreshFromOrder(inv.nfc_order_id).catch(() => {}); inv = await load(req); } // the share link shows the order as it is now
     const s = await settings.all();
     const tpl = String(req.query.template || '');
     res.set('X-Robots-Tag', 'noindex').set('Content-Security-Policy', `default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${res.locals.nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${require('../config').clientUrl}`);
@@ -65,7 +66,9 @@ async function invoicePdf(req, res, next) {
   try {
     const inv = await load(req);
     if (!inv) return next();
-    res.type('application/pdf').set('Content-Disposition', `inline; filename="${inv.number}.pdf"`).send(await invoices.pdf(inv));
+    if (inv.nfc_order_id) await invoices.refreshFromOrder(inv.nfc_order_id).catch(() => {});
+    const fresh = await load(req);
+    res.type('application/pdf').set('Content-Disposition', `inline; filename="${inv.number}.pdf"`).send(await invoices.pdf(fresh, { template: String(req.query.template || '') }));
   } catch (e) { next(e); }
 }
 

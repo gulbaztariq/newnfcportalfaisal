@@ -127,6 +127,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
 
   /* ------------------------------------------------ invoices */
   const Invoice = sequelize.define('invoice', {
+    manual_items: { type: T.BOOLEAN, defaultValue: false }, // the lines were edited by hand: the invoice no longer follows its order's lines
     number: { type: T.STRING(40), allowNull: false, unique: true },
     token: { type: T.STRING(64), allowNull: false, unique: true }, // public share link
     type: { type: T.STRING(20), defaultValue: 'manual' }, // manual | order | subscription

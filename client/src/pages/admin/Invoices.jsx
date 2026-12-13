@@ -437,7 +437,7 @@ export function InvoiceView() {
       <PageHeader eyebrow={<span className="inline-flex items-center gap-2">Invoice <InvoiceStatus value={inv.status} /></span>} title={inv.number} description={`${inv.customer_name}${inv.customer_company ? ` · ${inv.customer_company}` : ''} · issued ${fmtDate(inv.issue_date)}${inv.sent_at ? ` · last sent ${fmtDateTime(inv.sent_at)}` : ''}`}>
         <Tip content="Copy share link"><Button variant="outline" size="icon" aria-label="Copy share link" onClick={copy}><Copy /></Button></Tip>
         <Tip content="Open public page"><ButtonLink href={data.public_url} target="_blank" rel="noreferrer" variant="outline" size="icon" aria-label="Open public page"><ExternalLink /></ButtonLink></Tip>
-        <Tip content="Download PDF"><ButtonLink href={`/api/admin/invoices/${inv.id}/pdf`} variant="outline" size="icon" aria-label="Download PDF"><Download /></ButtonLink></Tip>
+        <Tip content="Download PDF"><ButtonLink href={`/api/admin/invoices/${inv.id}/pdf${tpl ? `?template=${encodeURIComponent(tpl)}` : ''}`} variant="outline" size="icon" aria-label="Download PDF"><Download /></ButtonLink></Tip>
         <ButtonLink as={Link} to={`/admin/invoices/${inv.id}/edit`} variant="outline"><Pencil />Edit</ButtonLink>
         <Button onClick={() => setSendOpen(true)}><Send />Send</Button>
       </PageHeader>
