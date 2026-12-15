@@ -13,7 +13,7 @@ before(async () => { ctx = await boot(); });
 after(async () => { ctx.server.close(); await M.sequelize.close(); });
 
 const SOCIAL_ONLY = TEMPLATES.filter((t) => t.layout.startsWith('sm') && signature.ARCH[t.layout]); // the five social-only pages: a different kind of template, tested below
-const CAR = TEMPLATES.filter((t) => /^(cst|lug)/.test(t.layout)); // car sticker and luggage tag pages: not business cards, tested in car-sticker.test.js
+const CAR = TEMPLATES.filter((t) => /^(cst|lug|wf)/.test(t.layout)); // car sticker and luggage tag pages: not business cards, tested in car-sticker.test.js
 const SIG = TEMPLATES.filter((t) => signature.ARCH[t.layout] && !SOCIAL_ONLY.includes(t) && !CAR.includes(t));
 const BUSINESS = TEMPLATES.filter((t) => !SOCIAL_ONLY.includes(t) && !CAR.includes(t));
 const app = { app_name: 'Test', favicon: '/f.svg' };
@@ -45,8 +45,8 @@ test('signature collection: 56 designs, each with its own layout, name, category
   }
 });
 test('the catalogue keeps one template per page layout (same-layout copies were removed)', () => {
-  assert.equal(TEMPLATES.length, 143);
-  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 143);
+  assert.equal(TEMPLATES.length, 146);
+  assert.equal(new Set(TEMPLATES.map((t) => t.layout)).size, 146);
   assert.equal(TEMPLATES.filter((t) => !signature.ARCH[t.layout]).length, 72);
   for (const slug of ['vcard1', 'vcard8', 'vcard174']) assert.ok(TEMPLATES.some((t) => t.slug === slug), `${slug} is used by live cards`);
   for (const t of TEMPLATES) assert.ok(CATEGORIES.includes(metaOf(t).category), t.slug);

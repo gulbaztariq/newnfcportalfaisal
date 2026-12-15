@@ -50,6 +50,7 @@ async function safeSync(log = () => {}) {
   if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
   if (await contactFeature()) added.push('card plans: Contact details switched on');
   if (await loyaltyWifiFeature()) added.push('loyalty plans: Wi-Fi switched on');
+  if (await cardTabFeatures()) added.push('card plans: Business hours, QR code, Terms & Media switched on');
   if (await menuFeature()) added.push('card plans: Menu / catalogue switched on');
   if (await loyaltyBasics()) added.push('loyalty plans: analytics and social links switched on');
   return added;
@@ -80,6 +81,25 @@ async function contactFeature() {
   let n = 0;
   for (const plan of await Plan.findAll({ where: { kind: 'cards' } })) { await plan.update({ features: { ...(plan.features || {}), contact_details: true } }); n += 1; }
   await settings.set({ contact_feature_done: '1' });
+  return n;
+}
+
+/**
+ * Business hours, QR code, Terms & privacy and Media & embeds became plan features (so a plan like "Wi-Fi only" can leave them out).
+ * Existing card plans that look like normal business plans keep them, once; a plan with only a few features (a Wi-Fi-only plan) does not.
+ */
+async function cardTabFeatures() {
+  const settings = require('./settings');
+  if ((await settings.get('card_tabs_done')) === '1') return 0;
+  const { Plan } = require('../models');
+  const BUSINESS = ['social_links', 'custom_links', 'products_services', 'gallery', 'testimonials', 'enquiry_form', 'products', 'appointments', 'blog', 'seo', 'custom_pages'];
+  let n = 0;
+  for (const plan of await Plan.findAll({ where: { kind: 'cards' } })) {
+    const f = plan.features || {};
+    if (!BUSINESS.some((k) => f[k])) continue;
+    await plan.update({ features: { ...f, business_hours: f.business_hours ?? true, qr_code: f.qr_code ?? true, terms_privacy: f.terms_privacy ?? true, media_embeds: f.media_embeds ?? true } }); n += 1;
+  }
+  await settings.set({ card_tabs_done: '1' });
   return n;
 }
 

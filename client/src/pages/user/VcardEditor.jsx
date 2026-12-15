@@ -58,14 +58,15 @@ const TABS = [
 
 /* the plan feature each tab needs; tabs without an entry are always available */
 const CONTACT_KEYS = ['whatsapp', 'website']; // set under Contact details in the plan; the other networks are Social links
-const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details', bag: 'bag_details' };
+const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details', bag: 'bag_details', hours: 'business_hours', qr: 'qr_code', legal: 'terms_privacy', media: 'media_embeds' };
+/* tabs that are available when the plan has ANY of these (they hold several separate features) */
+const TAB_ANY = { advanced: ['seo', 'password', 'custom_css', 'custom_code', 'custom_fonts', 'pwa', 'allow_custom_domain', 'url_shortener', 'hide_branding', 'newsletter'] };
 
 export default function VcardEditor() {
   const { id } = useParams();
   const { settings, user } = useAuth();
   const [data, setData] = useState(null);
   const [features, setFeatures] = useState({});
-  const [onlyIncluded, setOnlyIncluded] = useState(() => localStorage.getItem('ed-only-included') === '1');
   const [templates, setTemplates] = useState([]);
   const [params] = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some((t) => t[0] === params.get('tab')) ? params.get('tab') : 'basic'));
@@ -113,7 +114,7 @@ export default function VcardEditor() {
   const moveSocial = (k, d) => { const i = filledKeys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= filledKeys.length) return; const next = [...filledKeys]; [next[i], next[j]] = [next[j], next[i]]; form.set('extras', { ...v.extras, social_order: next }); };
   const toggleSocial = (k, on) => form.set('extras', { ...v.extras, social_order: v.extras?.social_order?.length ? v.extras.social_order : filledKeys, social_off: on ? (v.extras?.social_off || []).filter((x) => x !== k) : [...new Set([...(v.extras?.social_off || []), k])] });
   const locked = (f) => !features[f];
-  const tabLocked = (k) => !!data && (k === 'social' ? locked('social_links') && locked('contact_details') : !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]]);
+  const tabLocked = (k) => !!data && (k === 'social' ? locked('social_links') && locked('contact_details') : !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]]) || (!!TAB_ANY[k] && !TAB_ANY[k].some((x) => features[x]));
   const tabList = [...TABS.filter(([k]) => !tabLocked(k)), ...TABS.filter(([k]) => tabLocked(k))]; // what the plan includes first, the rest after
   // fields locked by the user's organisation: read-only here (the server ignores changes to them as well)
   const orgLocks = new Set(user?.locked_fields || []);
@@ -181,13 +182,7 @@ export default function VcardEditor() {
         {/* section nav */}
         <Card className="scroll-fade h-fit min-w-0 p-2 xl:col-span-2 2xl:sticky 2xl:top-24 2xl:z-10 2xl:col-span-1 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto">
           <div className="flex flex-wrap gap-1 2xl:flex-col 2xl:flex-nowrap">
-            {data && tabList.some(([k]) => tabLocked(k)) && (
-              <label className="flex w-full shrink-0 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground 2xl:w-auto">
-                <span>Only my plan's features</span>
-                <Switch checked={onlyIncluded} onChange={(x) => { setOnlyIncluded(x); localStorage.setItem('ed-only-included', x ? '1' : '0'); if (x && tabLocked(tab)) setTab('basic'); }} aria-label="Show only the features in my plan" />
-              </label>
-            )}
-            {tabList.filter(([k]) => !(onlyIncluded && tabLocked(k))).map(([k, I, l]) => (
+            {tabList.filter(([k]) => !tabLocked(k)).map(([k, I, l]) => (
               <button key={k} type="button" onClick={() => setTab(k)} className={cn('relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition', tab === k ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground', tabLocked(k) && tab !== k && 'opacity-60')}>
                 {tab === k && <motion.span layoutId="ed-tab" className="absolute inset-0 rounded-xl bg-primary-soft" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
                 <I className="relative size-4" /><span className="relative">{l}</span>{tabLocked(k) && <Lock className="relative ml-auto size-3 text-warning" aria-label="Not in your plan" />}
