@@ -24,6 +24,7 @@ const A = {
   Subscriptions: lazyNamed(() => import('@/pages/admin/Payments'), 'Subscriptions'),
   CashPayments: lazyNamed(() => import('@/pages/admin/Payments'), 'CashPayments'),
   Transactions: lazyNamed(() => import('@/pages/admin/Payments'), 'Transactions'),
+  Trash: lazyNamed(() => import('@/pages/admin/Trash'), 'default'),
   Affiliations: lazyNamed(() => import('@/pages/admin/Payments'), 'Affiliations'),
   Withdrawals: lazyNamed(() => import('@/pages/admin/Payments'), 'Withdrawals'),
   NfcOrders: lazyNamed(() => import('@/pages/admin/Payments'), 'NfcOrders'),
@@ -217,6 +218,7 @@ export default function App() {
                 <Route path="subscriptions" element={<A.Subscriptions />} />
                 <Route path="cash-payments" element={<A.CashPayments />} />
                 <Route path="transactions" element={<A.Transactions />} />
+                <Route path="trash" element={<A.Trash />} />
                 <Route path="coupon-codes" element={<MS.CouponCodes />} />
                 <Route path="affiliations" element={<A.Affiliations />} />
                 <Route path="withdrawals" element={<A.Withdrawals />} />

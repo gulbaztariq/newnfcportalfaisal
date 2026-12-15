@@ -62,8 +62,9 @@ function makeUpload(folder, { types = IMAGE_TYPES, maxMb = 5 } = {}) {
 
 const fileUrl = (folder, file) => (file ? `/uploads/${folder}/${file.filename}` : undefined);
 
-function removeFile(url) {
+function removeFile(url, force = false) {
   if (!url || !url.startsWith('/uploads/')) return;
+  if (!force && require('../services/trash').keepFile(url)) return; // an admin delete in progress: the file stays until the deleted item is purged
   const abs = path.join(uploadDir, url.replace('/uploads/', ''));
   if (abs.startsWith(uploadDir)) fs.promises.unlink(abs).catch(() => {});
 }

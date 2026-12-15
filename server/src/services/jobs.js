@@ -64,12 +64,14 @@ async function overdueInvoices() {
 }
 
 async function stampMessages() { await require('./stampnotify').sweep(); }
+/** deleted items are kept for 30 days, then removed for good (with their files) */
+async function trashPurge() { await require('./trash').purgeOld(); }
 /** organisation reports e-mailed to their admins (weekly / monthly, as each organisation chose) */
 async function orgReports() { await require('./orgcontrol').sendDueReports(); }
 
 /** Everything the hourly timer does, awaitable (used by scripts/cron.js on hosts that cannot keep timers alive) */
 async function runHourly() {
-  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices], ['stampMessages', stampMessages], ['orgReports', orgReports]]) {
+  for (const [name, fn] of [['expiryReminders', expiryReminders], ['weeklyProductSync', weeklyProductSync], ['overdueInvoices', overdueInvoices], ['stampMessages', stampMessages], ['orgReports', orgReports], ['trashPurge', trashPurge]]) {
     try { await fn(); } catch (e) { console.error(`job ${name}`, e.message); }
   }
 }
@@ -83,6 +85,7 @@ function start() {
     overdueInvoices().catch((e) => console.error('job overdueInvoices', e.message));
     stampMessages().catch((e) => console.error('job stampMessages', e.message));
     orgReports().catch((e) => console.error('job orgReports', e.message));
+    trashPurge().catch((e) => console.error('job trashPurge', e.message));
   };
   const courier = () => courierSync().catch((e) => console.error('job courierSync', e.message));
   setTimeout(hourly, 30_000);

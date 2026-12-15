@@ -87,6 +87,7 @@ async function defaultCurrency() {
 /* ======================================================= users and admins */
 r.use(require('./tools')); // before the generic resources: it has its own /custom-domains/guide
 r.use(require('./business'));
+r.use('/trash', isSuperAdmin, require('./trash')); // Recently deleted: restore or remove for good
 r.use('/whatsapp-lines', isSuperAdmin, require('./whatsapp')); // tokens: super admin only
 r.use('/users', usersRouter('user'));
 r.use('/admins', usersRouter('admin'));
