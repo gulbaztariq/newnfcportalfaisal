@@ -50,7 +50,7 @@ async function publicData(p) {
   const { featuresOf } = require('../routes/user/helpers');
   const f = await featuresOf({ user: { id: p.user_id } });
   return {
-    profile: { slug: p.slug, name: p.name, tagline: p.tagline || '', logo: p.logo || '', color: p.color, wifi: p.show_wifi && p.wifi_ssid ? { ssid: p.wifi_ssid, password: p.wifi_password || '' } : null, menu: p.show_menu && (p.menu || []).length ? p.menu : null, social_links: f.social_links ? (p.social_links || {}) : {} },
+    profile: { slug: p.slug, name: p.name, tagline: p.tagline || '', logo: p.logo || '', color: p.color, wifi: f.wifi && p.show_wifi && p.wifi_ssid ? { ssid: p.wifi_ssid, password: p.wifi_password || '' } : null, menu: p.show_menu && (p.menu || []).length ? p.menu : null, social_links: f.social_links ? (p.social_links || {}) : {} },
     review: p.show_rating && review ? review.slug : null,
     stamps: p.show_stamps ? live : [],
   };

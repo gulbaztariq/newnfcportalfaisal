@@ -134,3 +134,18 @@ test('Wi-Fi on iPhone: a configuration profile joins the network in one go; gate
   assert.equal((await client(ctx.base).get(`/${no.alias}/wifi.mobileconfig`)).status, 404, 'not in the plan: nothing');
   assert.ok((await page(s.alias)).includes('wifi.mobileconfig'), 'the card button sends iPhones to the profile');
 });
+
+test('loyalty plans can include Wi-Fi: the shop page Wi-Fi follows the plan', async () => {
+  const { Plan } = require('../src/models');
+  const loyal = (wifi) => M.Plan.create({ name: `LW ${Date.now()}${Math.random()}`, kind: 'loyalty', price: 10, frequency: 'yearly', custom_duration_days: 365, max_customers: 100, no_of_vcards: 0, features: { stamp_cards: true, wifi } });
+  assert.ok(Plan);
+  const u = await makeUser({}); const c = client(ctx.base); await c.post('/api/auth/login', { email: u.email, password: 'Passw0rd!x' });
+  const p = await loyal(false); await subs.activate(u.id, p);
+  let h = await c.get('/api/user/hub'); assert.equal(h.status, 200, h.text); assert.equal(h.body.can_wifi, false);
+  await c.put('/api/user/hub', { name: 'Shop', show_wifi: true, wifi_ssid: 'Net', wifi_password: 'pw' });
+  assert.equal((await c.get('/api/user/hub')).body.page.show_wifi, false, 'not saved while the plan has no Wi-Fi');
+  await p.update({ features: { stamp_cards: true, wifi: true } });
+  h = await c.get('/api/user/hub'); assert.equal(h.body.can_wifi, true);
+  assert.equal((await c.put('/api/user/hub', { name: 'Shop', show_wifi: true, wifi_ssid: 'Net', wifi_password: 'pw' })).status, 200);
+  assert.equal((await c.get('/api/user/hub')).body.page.show_wifi, true);
+});
