@@ -65,6 +65,20 @@ module.exports = function defineBusiness(sequelize, json, M) {
   NfcOrder.belongsTo(User, { as: 'organisation', foreignKey: 'organisation_id', constraints: false });
 
   /* ------------------------------------------------ organisation journey (timeline shown to the super admin) */
+  /* recently deleted: snapshots of rows an admin deleted, restorable for 30 days (services/trash.js) */
+  const TrashItem = sequelize.define('trash_item', {
+    batch: { type: T.STRING(40), allowNull: false }, // everything one delete removed shares a batch
+    entity: { type: T.STRING(60), allowNull: false }, // model name
+    table_name: T.STRING(100),
+    row_id: T.STRING(60),
+    label: T.STRING(255),
+    seq: { type: T.INTEGER, defaultValue: 0 },
+    data: T.TEXT('long'), // the row as it was
+    files: T.TEXT, // uploaded files kept until the entry is purged (on the first item of the batch)
+    deleted_by: T.INTEGER,
+    deleted_by_name: T.STRING(150),
+  }, { updatedAt: false, indexes: [{ fields: ['batch'] }, { fields: ['created_at'] }] });
+
   const OrganisationEvent = sequelize.define('organisation_event', {
     owner_id: { type: T.INTEGER, allowNull: false }, // the organisation (owner user id)
     actor_id: T.INTEGER,
@@ -495,7 +509,7 @@ module.exports = function defineBusiness(sequelize, json, M) {
     ContactTag, ContactTagMessage,
     NfcOrderItem, ProductStockLog, ProductCategory, ShortLink, ShortLinkClick, LinkOtp, Invoice, InvoicePayment, FinanceAccount, Partner, FinanceCategory, FinanceEntry,
     Vendor, InventoryItem, ProductComponent, Purchase, StockMovement, VendorBill, VendorPayment, CourierSettlement,
-    GuestCustomer, OrganisationEvent,
+    GuestCustomer, OrganisationEvent, TrashItem,
     OrderSource,
     MessageLog, Announcement, AnnouncementRead, ActivityLog,
   };

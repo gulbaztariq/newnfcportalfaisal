@@ -2,7 +2,7 @@ import {
   LayoutDashboard, ShieldCheck, Users, LayoutTemplate, IdCard, Nfc, Package, Receipt, Banknote, ArrowLeftRight, TicketPercent,
   Network, Coins, Globe2, Languages, Mail, Newspaper, Settings, MessageSquareText, UserCircle, Wallet, Store, Link2, CalendarClock, MailCheck, MonitorPlay, Building2,
   ShoppingBag, FileText, TrendingUp, BookOpen, Boxes, Truck, Megaphone, History, QrCode, Landmark,
-  UserRound, BarChart3, Zap, Tags, Stamp, Star,
+  UserRound, BarChart3, Zap, Tags, Stamp, Star, ArchiveRestore,
 } from 'lucide-react';
 import { MODULES } from '@/lib/modules';
 import { can } from '@/lib/perms';
@@ -52,6 +52,7 @@ export const adminMenu = (user) => filterMenu([
     group: 'Management', items: [
       user?.role === 'super_admin' && { label: 'Staff & roles', icon: ShieldCheck, to: '/admin/admins', perm: 'super' },
       user?.role === 'super_admin' && { label: 'WhatsApp leads', icon: MessageSquareText, to: '/admin/whatsapp-leads', perm: 'super' },
+      user?.role === 'super_admin' && { label: 'Recently deleted', icon: ArchiveRestore, to: '/admin/trash', perm: 'super' },
       { label: 'Profile Templates', icon: LayoutTemplate, to: '/admin/templates', perm: 'templates' },
       { label: 'Custom Domains', icon: Link2, to: '/admin/custom-domains', perm: 'domains' },
       { label: 'WhatsApp Stores', icon: Store, to: '/admin/whatsapp-stores', perm: 'stores' },

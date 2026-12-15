@@ -391,6 +391,7 @@ module.exports = function usersRouter(role) {
     r.delete('/:id/organisation', wrap(async (req, res) => {
       const owner = await ownerOf(req.params.id);
       const name = (await Organisation.findOne({ where: { owner_id: owner.id } }))?.name || owner.fullName();
+      await require('../../services/trash').recordDissolved(owner, req); // undoable from Recently deleted
       await org.dissolve(owner);
       org.logEvent(owner.id, req.user, 'organisation_deleted', `Organisation ${name} deleted; ${owner.fullName()} and its users are individual users again`);
       audit(req, 'organisation.delete', 'user', owner.id, { name });

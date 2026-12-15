@@ -726,6 +726,8 @@ StoreCategory.hasMany(StoreProduct, { foreignKey: 'category_id' }); StoreProduct
 
 const business = require('./business')(sequelize, json, { User, Vcard, NfcCard, NfcOrder, WhatsappStore, Transaction, Plan });
 
+require('../services/trash').attach(sequelize.models); // rows an admin deletes are kept in Recently deleted
+
 module.exports = {
   sequelize, PLAN_FEATURES, STAFF_ROLES, COMPANY_ROLES, ...business,
   User, Organisation, Currency, Country, State, City, Language, Template, Plan, CouponCode, Transaction, Subscription,

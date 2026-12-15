@@ -74,6 +74,7 @@ api.use((req, _res, next) => {
 });
 api.use(loadUser);
 api.use('/auth', require('./routes/auth').router);
+api.use('/admin', require('./services/trash').middleware); // admin deletes are kept in Recently deleted
 api.use('/admin', require('./routes/admin'));
 api.use('/user', require('./routes/user'));
 api.use('/public', require('./routes/public').api);
