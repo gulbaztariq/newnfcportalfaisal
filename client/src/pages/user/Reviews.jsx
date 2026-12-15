@@ -10,6 +10,7 @@ import {
   TableCard, DataTable, Action, Actions, FilterSelect, Segmented, useList, useForm, run, confirm,
 } from '@/components/ui';
 import { LookPicker, useLooks } from '@/components/LookPicker';
+import { editImage } from '@/components/ImageEditor';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 const Stars = ({ n, className = 'size-4' }) => <span className="inline-flex" aria-label={`${n} stars`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${className} ${i <= n ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/30'}`} />)}</span>;
@@ -56,7 +57,7 @@ function PageForm({ page, onSaved }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <label className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted ${busy ? 'pointer-events-none opacity-60' : ''}`}>
                       <ImagePlus className="size-4" />{busy ? 'Uploading…' : logo ? 'Change logo' : 'Upload logo'}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; editImage(fl, {}).then((f) => f && pickLogo(f)); }} />
                     </label>
                     {logo && <Button size="sm" variant="outline" onClick={dropLogo}><X />Remove</Button>}
                     <span className="text-xs text-muted-foreground">PNG, JPG or WEBP up to 2 MB. Square works best.</span>

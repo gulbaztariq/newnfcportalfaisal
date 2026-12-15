@@ -58,9 +58,13 @@ const TABS = [
 
 /* the plan feature each tab needs; tabs without an entry are always available */
 const CONTACT_KEYS = ['whatsapp', 'website']; // set under Contact details in the plan; the other networks are Social links
-const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details', bag: 'bag_details', hours: 'business_hours', qr: 'qr_code', legal: 'terms_privacy', media: 'media_embeds' };
+const TAB_FEATURE = { menu: 'menu', links: 'custom_links', services: 'products_services', products: 'products', gallery: 'gallery', testimonials: 'testimonials', appointments: 'appointments', blog: 'blog', pages: 'custom_pages', payments: 'payment_links', wifi: 'wifi', car: 'car_details', bag: 'bag_details', hours: 'business_hours', qr: 'qr_code', legal: 'terms_privacy' };
 /* tabs that are available when the plan has ANY of these (they hold several separate features) */
-const TAB_ANY = { advanced: ['seo', 'password', 'custom_css', 'custom_code', 'custom_fonts', 'pwa', 'allow_custom_domain', 'url_shortener', 'hide_branding', 'newsletter'] };
+const TAB_ANY = {
+  advanced: ['seo', 'password', 'custom_css', 'custom_code', 'pwa', 'allow_custom_domain', 'hide_branding', 'newsletter', 'business_directory', 'enquiry_form', 'sticky_bar', 'lead_capture', 'enquiry_attachments'],
+  media: ['cover_video', 'instagram_embed', 'linkedin_embed', 'iframes'],
+};
+const CONTACT_FEATURE = { whatsapp: 'contact_phone', website: 'contact_website' }; // the two contact shortcuts that live with the social networks
 
 export default function VcardEditor() {
   const { id } = useParams();
@@ -114,7 +118,7 @@ export default function VcardEditor() {
   const moveSocial = (k, d) => { const i = filledKeys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= filledKeys.length) return; const next = [...filledKeys]; [next[i], next[j]] = [next[j], next[i]]; form.set('extras', { ...v.extras, social_order: next }); };
   const toggleSocial = (k, on) => form.set('extras', { ...v.extras, social_order: v.extras?.social_order?.length ? v.extras.social_order : filledKeys, social_off: on ? (v.extras?.social_off || []).filter((x) => x !== k) : [...new Set([...(v.extras?.social_off || []), k])] });
   const locked = (f) => !features[f];
-  const tabLocked = (k) => !!data && (k === 'social' ? locked('social_links') && locked('contact_details') : !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]]) || (!!TAB_ANY[k] && !TAB_ANY[k].some((x) => features[x]));
+  const tabLocked = (k) => !!data && (k === 'social' ? locked('social_links') && locked('contact_phone') && locked('contact_website') : !!TAB_FEATURE[k] && !features[TAB_FEATURE[k]]) || (!!TAB_ANY[k] && !TAB_ANY[k].some((x) => features[x]));
   const tabList = [...TABS.filter(([k]) => !tabLocked(k)), ...TABS.filter(([k]) => tabLocked(k))]; // what the plan includes first, the rest after
   // fields locked by the user's organisation: read-only here (the server ignores changes to them as well)
   const orgLocks = new Set(user?.locked_fields || []);
@@ -215,22 +219,19 @@ export default function VcardEditor() {
                     <div data-pv="about" className="sm:col-span-2">{lk('description', <Field label={<span className="flex w-full items-center justify-between">{ll('About you', 'description')} <AiButton kind="vcard" title={`${v.first_name || ''} ${v.last_name || ''}, ${v.occupation || v.job_title || ''}`.trim()} details={[v.company, v.description].filter(Boolean).join('. ')} onResult={(t) => form.set('description', t)} /></span>} className="sm:col-span-2"><Textarea {...form.input('description')} rows={4} /></Field>)}</div>
                   </CardBody>
                 </Card>
-                <Card data-pv="contact">
+                {(!locked('contact_phone') || !locked('contact_email') || !locked('contact_location')) && <Card data-pv="contact">
                   <CardHeader title="Contact details" />
                   <CardBody className="grid gap-4 sm:grid-cols-2">
-                    {locked('contact_details') && <div className="sm:col-span-2"><Upgrade what="Contact details (phone, WhatsApp, e-mail, location)" /></div>}
-                    <fieldset disabled={locked('contact_details')} className={locked('contact_details') ? 'contents opacity-50' : 'contents'}>
-                    {lk('email', <Field label={ll('E-mail', 'email')} error={form.errors.email}><Input {...form.input('email')} type="email" /></Field>)}
-                    {lk('phone', <Field label={ll('Phone', 'phone')}><div className="flex gap-2"><Input aria-label="Country code" className="w-20" placeholder="+1" value={v.region_code || ''} onChange={(e) => form.set('region_code', e.target.value.replace(/\D/g, ''))} /><Input aria-label="Phone number" {...form.input('phone')} className="flex-1" /></div></Field>)}
-                    {lk('alternative_email', <Field label={ll('Alternative e-mail', 'alternative_email')}><Input {...form.input('alternative_email')} type="email" /></Field>)}
-                    {lk('alternative_phone', <Field label={ll('Alternative phone', 'alternative_phone')}><Input {...form.input('alternative_phone')} /></Field>)}
-                    {lk('location', <Field label={ll('Location', 'location')}><Input {...form.input('location')} /></Field>)}
-                    {lk('location_url', <Field label={ll('Google Maps link', 'location_url')} error={form.errors.location_url}><Input {...form.input('location_url')} type="url" placeholder="https://maps.google.com/..." /></Field>)}
-                    </fieldset>
-                    <div className="sm:col-span-2"><SwitchRow id="hide_email" title="Hide my e-mail on the public card" description="Visitors will not see or save your e-mail addresses. Use this if the e-mail is a personal inbox." checked={!!v.extras?.hide_email} onChange={(x) => form.set('extras', { ...v.extras, hide_email: x })} /></div>
+                    {!locked('contact_email') && lk('email', <Field label={ll('E-mail', 'email')} error={form.errors.email}><Input {...form.input('email')} type="email" /></Field>)}
+                    {!locked('contact_phone') && lk('phone', <Field label={ll('Phone', 'phone')}><div className="flex gap-2"><Input aria-label="Country code" className="w-20" placeholder="+1" value={v.region_code || ''} onChange={(e) => form.set('region_code', e.target.value.replace(/\D/g, ''))} /><Input aria-label="Phone number" {...form.input('phone')} className="flex-1" /></div></Field>)}
+                    {!locked('contact_email') && lk('alternative_email', <Field label={ll('Alternative e-mail', 'alternative_email')}><Input {...form.input('alternative_email')} type="email" /></Field>)}
+                    {!locked('contact_phone') && lk('alternative_phone', <Field label={ll('Alternative phone', 'alternative_phone')}><Input {...form.input('alternative_phone')} /></Field>)}
+                    {!locked('contact_location') && lk('location', <Field label={ll('Location', 'location')}><Input {...form.input('location')} /></Field>)}
+                    {!locked('contact_location') && lk('location_url', <Field label={ll('Google Maps link', 'location_url')} error={form.errors.location_url}><Input {...form.input('location_url')} type="url" placeholder="https://maps.google.com/..." /></Field>)}
+                    {!locked('contact_email') && <div className="sm:col-span-2"><SwitchRow id="hide_email" title="Hide my e-mail on the public card" description="Visitors will not see or save your e-mail addresses. Use this if the e-mail is a personal inbox." checked={!!v.extras?.hide_email} onChange={(x) => form.set('extras', { ...v.extras, hide_email: x })} /></div>}
                     <Field label="Birthday"><Input {...form.input('dob')} type="date" /></Field>
                   </CardBody>
-                </Card>
+                </Card>}
                 <Card>
                   <CardHeader title="Card settings" />
                   <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -252,7 +253,7 @@ export default function VcardEditor() {
                 <Card>
                   <CardHeader title="Sections" description="Drag to reorder, rename the headings, and show or hide each part of your card"
                     actions={<Button size="sm" variant="ghost" onClick={() => { form.set('section_order', []); form.set('section_titles', {}); }}><RotateCcw />Reset</Button>} />
-                  <CardBody><SectionsEditor v={v} form={form} /></CardBody>
+                  <CardBody><SectionsEditor v={v} form={form} locked={locked} /></CardBody>
                 </Card>
                 {lk('template_id', <Card>
                   <CardHeader title={ll('Template', 'template_id')} description="Browse, preview and switch. Your content stays when you switch." />
@@ -265,11 +266,11 @@ export default function VcardEditor() {
               <Card>
                 <CardHeader icon={Share2} title={ll('Social links', 'social_links')} description="Only filled-in networks appear on your card" />
                 <CardBody>
-                  {locked('social_links') && locked('contact_details') ? <Upgrade what="Social links" /> : (
+                  {false ? null : (
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground">Switch a network off to hide it without deleting the link, and use the arrows to put your accounts in the order you want visitors to see them.</p>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {socialRows.filter(([k]) => (locked('social_links') ? CONTACT_KEYS.includes(k) : locked('contact_details') ? !CONTACT_KEYS.includes(k) : true)).map(([k, I, l], idx) => {
+                        {socialRows.filter(([k]) => !locked(CONTACT_FEATURE[k] || 'social_links')).map(([k, I, l], idx) => {
                           const has = !!v.social_links[k]; const off = offSet.has(k); const bad = has && !/^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(String(v.social_links[k]).trim());
                           return (
                             <div key={k} className={cn('flex items-center gap-2 rounded-2xl border p-2 pl-3 transition focus-within:border-primary', bad ? 'border-danger/60' : has && !off ? 'border-primary/30 bg-primary-soft/40' : 'border-border', off && 'opacity-60')}>
@@ -377,15 +378,15 @@ export default function VcardEditor() {
             {tab === 'advanced' && <AdvancedExtras v={v} form={form} locked={locked} data={data} />}
             {tab === 'advanced' && (
               <>
-                <Card>
+                {(!locked('enquiry_form') || !locked('qr_code') || !locked('hide_branding')) && <Card>
                   <CardHeader icon={Settings2} title="Options" />
                   <CardBody className="space-y-3">
-                    <SwitchRow id="eq" title="Enquiry form" description="Let visitors send you a message" checked={v.enable_enquiry_form} onChange={(x) => form.set('enable_enquiry_form', x)} />
-                    <SwitchRow id="qr" title="Show QR code" description="Display a downloadable QR code on the card" checked={v.show_qr_code} onChange={(x) => form.set('show_qr_code', x)} />
+                    {!locked('enquiry_form') && <SwitchRow id="eq" title="Enquiry form" description="Let visitors send you a message" checked={v.enable_enquiry_form} onChange={(x) => form.set('enable_enquiry_form', x)} />}
+                    {!locked('qr_code') && <SwitchRow id="qr" title="Show QR code" description="Display a downloadable QR code on the card" checked={v.show_qr_code} onChange={(x) => form.set('show_qr_code', x)} />}
                     {!locked('hide_branding') && <SwitchRow id="hb" title="Hide branding" description={`Remove "Made with ${settings.app_name}"`} checked={v.hide_branding} onChange={(x) => form.set('hide_branding', x)} />}
                   </CardBody>
-                </Card>
-                <Card>
+                </Card>}
+                {!locked('password') && <Card>
                   <CardHeader icon={Lock} title="Password protection" description="Visitors must enter a password to open the card" />
                   <CardBody>
                     {locked('password') ? <Upgrade what="Password protection" /> : (
@@ -396,8 +397,8 @@ export default function VcardEditor() {
                       </div>
                     )}
                   </CardBody>
-                </Card>
-                <Card>
+                </Card>}
+                {!locked('seo') && <Card>
                   <CardHeader title="SEO" description="How your card appears in search and when shared" />
                   <CardBody>
                     {locked('seo') ? <Upgrade what="SEO" /> : (
@@ -409,12 +410,12 @@ export default function VcardEditor() {
                       </div>
                     )}
                   </CardBody>
-                </Card>
-                <Card>
+                </Card>}
+                {!locked('custom_css') && <Card>
                   <CardHeader title="Custom CSS" />
                   <CardBody>{locked('custom_css') ? <Upgrade what="Custom CSS" /> : <Textarea {...form.input('custom_css')} rows={6} className="font-mono text-xs" placeholder=".name { letter-spacing: 1px; }" />}</CardBody>
-                </Card>
-                <Card>
+                </Card>}
+                {!locked('custom_code') && <Card>
                   <CardHeader title="Your own design (HTML, CSS & JavaScript)" description="Replace the template with a page you coded yourself. It runs in a secure sandbox on your card link." />
                   <CardBody className="space-y-4">
                     {locked('custom_code') ? <Upgrade what="Custom code designs" /> : (
@@ -425,7 +426,7 @@ export default function VcardEditor() {
                       </>
                     )}
                   </CardBody>
-                </Card>
+                </Card>}
               </>
             )}
           </motion.div>
@@ -549,8 +550,10 @@ function MenuPage({ u, i, onDrop, onRemove }) {
 }
 
 /** Drag-and-drop list of card sections: order (section_order), heading (section_titles) and visibility (sections) */
-function SectionsEditor({ v, form }) {
-  const keys = SECTIONS.map(([k]) => k);
+/* the plan feature(s) each section needs: the section is listed when the plan has any of them */
+const SECTION_FEATURE = { contact: ['contact_phone', 'contact_email', 'contact_location'], social: ['social_links', 'contact_phone', 'contact_website'], links: ['custom_links'], menu: ['menu'], services: ['products_services'], products: ['products'], store: ['whatsapp_store'], appointments: ['appointments'], gallery: ['gallery'], testimonials: ['testimonials'], payments: ['payment_links'], blog: ['blog'], embeds: ['instagram_embed', 'linkedin_embed', 'iframes', 'cover_video'], map: ['contact_location'], hours: ['business_hours'], qr: ['qr_code'], enquiry: ['enquiry_form'] };
+function SectionsEditor({ v, form, locked }) {
+  const keys = SECTIONS.map(([k]) => k).filter((k) => !SECTION_FEATURE[k] || SECTION_FEATURE[k].some((f) => !locked(f)));
   const order = [...new Set([...(v.section_order || []).filter((k) => keys.includes(k)), ...keys])];
   const setOrder = (o) => form.set('section_order', o);
   const move = (i, d) => { const o = [...order]; const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; setOrder(o); };

@@ -11,6 +11,7 @@ import {
   TableCard, DataTable, Action, Actions, SearchInput, FilterSelect, Segmented, useList, useForm, run, confirm,
 } from '@/components/ui';
 import { LookPicker, useLooks } from '@/components/LookPicker';
+import { editImage } from '@/components/ImageEditor';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 /* the five ready-made designs: same names, icons and colours as the public pages (server/src/services/stamps.js) */
@@ -154,7 +155,7 @@ function ProgramForm({ program, onSaved, create = false, onCancel, meta = {}, se
                 <Field key={k} label={label} hint={hint}>
                   <div className="flex items-center gap-3">
                     <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-muted">{imgs[k] ? <img src={imgs[k]} alt="" className="size-full object-cover" /> : <ImagePlus className="size-5 text-muted-foreground" />}</div>
-                    <label className="inline-flex h-9 cursor-pointer items-center rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted">{busy === k ? 'Uploading…' : imgs[k] ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { pick(k, e.target.files?.[0]); e.target.value = ''; }} /></label>
+                    <label className="inline-flex h-9 cursor-pointer items-center rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted">{busy === k ? 'Uploading…' : imgs[k] ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; editImage(fl, {}).then((f) => f && pick(k, f)); }} /></label>
                     {imgs[k] && <Button size="sm" variant="ghost" onClick={() => drop(k)}>Remove</Button>}
                   </div>
                 </Field>

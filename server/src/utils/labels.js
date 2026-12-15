@@ -7,7 +7,7 @@ const FEATURE_LABELS = {
   password: 'Password protection', hide_branding: 'Hide branding', custom_css: 'Custom CSS', custom_fonts: 'Custom fonts',
   custom_qrcode: 'Custom QR code', allow_custom_domain: 'Custom domain', business_directory: 'Business directory listing',
   whatsapp_store: 'WhatsApp store', ai_tools: 'AI writing tools', organisation: 'Organisation / team', affiliation: 'Affiliation', nfc_cards: 'NFC cards',
-  bag_details: 'Luggage details (bag photo, tag number, trip, reward)', car_details: 'Car details (number plate, photo, emergency info)', contact_details: 'Contact details (phone, WhatsApp, e-mail, location)', menu: 'Menu / catalogue', url_shortener: 'Dynamic links & QR', custom_code: 'Own code design (HTML/JS)', wifi: 'Wi-Fi connect button', business_hours: 'Business hours', qr_code: 'QR code', terms_privacy: 'Terms & privacy', media_embeds: 'Media & embeds (cover video)', stamp_cards: 'Stamp cards (loyalty)',
+  bag_details: 'Luggage details (bag photo, tag number, trip, reward)', car_details: 'Car details (number plate, photo, emergency info)', contact_phone: 'Phone & WhatsApp', contact_email: 'E-mail addresses', contact_location: 'Location & map', contact_website: 'Website link', cover_video: 'Cover video (upload or YouTube)', sticky_bar: 'Sticky quick-action bar', lead_capture: 'Ask for details before saving the contact', enquiry_attachments: 'Attachments in enquiries', menu: 'Menu / catalogue', url_shortener: 'Dynamic links & QR', custom_code: 'Own code design (HTML/JS)', wifi: 'Wi-Fi connect button', business_hours: 'Business hours', qr_code: 'QR code', terms_privacy: 'Terms & privacy', stamp_cards: 'Stamp cards (loyalty)',
 };
 
 function transactionInvoice(t) {

@@ -10,7 +10,7 @@ const put = (body) => c.put(`/api/user/vcards/${card.id}`, body);
 const page = async () => (await fetch(`${ctx.base}/${card.url_alias}`)).text();
 before(async () => {
   ctx = await boot(); u = await makeUser({});
-  const feats = Object.fromEntries(['custom_qrcode', 'gallery', 'products_services', 'enquiry_form', 'whatsapp_store'].map((k) => [k, true]));
+  const feats = Object.fromEntries(['custom_qrcode', 'gallery', 'products_services', 'enquiry_form', 'whatsapp_store', 'qr_code', 'terms_privacy', 'contact_email', 'contact_phone', 'business_hours'].map((k) => [k, true]));
   const plan = await M.Plan.create({ name: 'X plan', price: 1, frequency: 'yearly', no_of_vcards: 10, custom_duration_days: 365, storage_limit: 500, features: feats });
   await require('../src/services/subscription').activate(u.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'x-t', status: true });

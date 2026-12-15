@@ -179,11 +179,18 @@ function cleanProfile(d = {}, fallbackName = '') {
   return { first_name: first, last_name: last, job_title: str(d.job_title, 150) || null, company: str(d.company, 150) || null, phone: phone.replace(/\D/g, '') || null, region_code: str(d.region_code, 8).replace(/\D/g, '') || null };
 }
 
+/** the template a new card starts with: one of the plan's own templates (the preferred one if the plan has it, else the site default, else the first) */
+async function startTemplate(plan, preferredId, defaultSlug) {
+  const own = plan ? (await plan.getTemplates({ where: { status: true }, order: [['id', 'ASC']] })) : [];
+  if (own.length) return own.find((t) => t.id === preferredId) || own.find((t) => t.slug === defaultSlug) || own[0];
+  return (preferredId && (await M.Template.findOne({ where: { id: preferredId, status: true } })))
+    || (await M.Template.findOne({ where: { slug: defaultSlug || 'vcard1', status: true } })) || (await M.Template.findOne({ where: { status: true }, order: [['id', 'ASC']] }));
+}
+
 async function createCard(link, user, details) {
   const p = cleanProfile(details, holderOf(link) || user.first_name);
   const s = await settings.all();
-  const tpl = (link.template_id && (await M.Template.findOne({ where: { id: link.template_id, status: true } })))
-    || (await M.Template.findOne({ where: { slug: s.default_vcard_template || 'vcard1', status: true } })) || (await M.Template.findOne({ where: { status: true }, order: [['id', 'ASC']] }));
+  const tpl = await startTemplate(link.plan_id ? await M.Plan.findByPk(link.plan_id) : null, link.template_id, s.default_vcard_template);
   if (!tpl) fail(503, 'No card template is available yet. Please contact the administrator.');
   const name = `${p.first_name} ${p.last_name}`.trim();
   return M.Vcard.create({
@@ -302,4 +309,4 @@ const publicInfo = async (link) => ({
   needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null, vcard_id: link.claimed_at ? link.vcard_id || null : null,
 });
 
-module.exports = { userPlan, adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };
+module.exports = { startTemplate, userPlan, adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };

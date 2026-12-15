@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { PK_BANKS, PK_WALLETS, kindOf } from '@/lib/pkBanks';
 import { Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, Select, Switch, SwitchRow, ImageUpload, ColorInput, Dialog, EmptyState, Skeleton, Badge, Segmented, run, confirm, useForm } from '@/components/ui';
 import AiButton from '@/components/AiButton';
+import { editImage, editMany } from '@/components/ImageEditor';
 
 const RichText = lazy(() => import('@/components/ui/RichText'));
 const Editor = (p) => <Suspense fallback={<Skeleton className="h-48 rounded-xl" />}><RichText {...p} /></Suspense>;
@@ -48,7 +49,7 @@ export function CarTab({ v, form, locked, Upgrade, vcardId }) {
           <Field label="Car photo" hint="A clear picture helps people confirm they are scanning the right car (up to 5 MB)">
             <div className="flex items-center gap-3">
               {c.photo && <img src={c.photo} alt="" className="h-20 w-32 rounded-xl border object-cover" />}
-              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; editImage(fl, {}).then((f) => f && upload(f)); }} /></label>
               {c.photo && <Button type="button" variant="outline" onClick={drop}>Remove</Button>}
             </div>
           </Field>
@@ -102,7 +103,7 @@ export function BagTab({ v, form, locked, Upgrade, vcardId }) {
           <Field label="Bag photo" hint="A clear picture helps staff match the bag quickly (up to 5 MB)">
             <div className="flex items-center gap-3">
               {c.photo && <img src={c.photo} alt="" className="h-20 w-32 rounded-xl border object-cover" />}
-              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{c.photo ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; editImage(fl, {}).then((f) => f && upload(f)); }} /></label>
               {c.photo && <Button type="button" variant="outline" onClick={drop}>Remove</Button>}
             </div>
           </Field>
@@ -133,7 +134,7 @@ export function MediaTab({ v, form, locked, Upgrade, vcardId, onVideo }) {
   const list = (k) => v[k] || [];
   return (
     <>
-      <Card>
+      {!locked('cover_video') && <Card>
         <CardHeader icon={Film} title="Cover media" description="Show an image, a looping video or a YouTube video at the top of your card" />
         <CardBody className="space-y-4">
           <Segmented id="cover" value={v.cover_type || 'image'} onChange={(x) => form.set('cover_type', x)} options={[{ value: 'image', label: 'Image', icon: ImageIcon }, { value: 'video', label: 'Video', icon: Film }, { value: 'youtube', label: 'YouTube', icon: YtIcon }]} />
@@ -158,13 +159,13 @@ export function MediaTab({ v, form, locked, Upgrade, vcardId, onVideo }) {
             </motion.div>
           </AnimatePresence>
         </CardBody>
-      </Card>
+      </Card>}
       <Card>
         <CardHeader icon={Code2} title="Embeds" description="Show social posts, videos or any web page inside your card" />
         <CardBody className="space-y-4">
-          {locked('instagram_embed') ? <Upgrade what="Instagram embed" /> : <Field label="Instagram post or reel" error={form.errors.instagram_embed}><Input icon={InstaIcon} value={v.instagram_embed || ''} onChange={(e) => form.set('instagram_embed', e.target.value)} placeholder="https://www.instagram.com/p/..." /></Field>}
-          {locked('linkedin_embed') ? <Upgrade what="LinkedIn embed" /> : <Field label="LinkedIn post" error={form.errors.linkedin_embed} hint="Paste the post URL or its Embed code"><Input icon={LinkedIcon} value={v.linkedin_embed || ''} onChange={(e) => form.set('linkedin_embed', e.target.value)} placeholder="https://www.linkedin.com/posts/..." /></Field>}
-          {locked('iframes') ? <Upgrade what="iFrames" /> : (
+          {locked('instagram_embed') ? null : <Field label="Instagram post or reel" error={form.errors.instagram_embed}><Input icon={InstaIcon} value={v.instagram_embed || ''} onChange={(e) => form.set('instagram_embed', e.target.value)} placeholder="https://www.instagram.com/p/..." /></Field>}
+          {locked('linkedin_embed') ? null : <Field label="LinkedIn post" error={form.errors.linkedin_embed} hint="Paste the post URL or its Embed code"><Input icon={LinkedIcon} value={v.linkedin_embed || ''} onChange={(e) => form.set('linkedin_embed', e.target.value)} placeholder="https://www.linkedin.com/posts/..." /></Field>}
+          {locked('iframes') ? null : (
             <div>
               <div className="mb-2 flex items-center justify-between"><p className="text-[13px] font-medium">iFrames (https only, up to 5)</p><Button size="xs" variant="soft" onClick={() => form.set('iframes', [...list('iframes'), { title: '', url: '' }])} disabled={list('iframes').length >= 5}><Plus />Add</Button></div>
               <div className="space-y-2">
@@ -490,7 +491,7 @@ export function ProductsTab({ vcardId, locked, Upgrade, onChanged }) {
               {files.map((f, i) => <div key={i} className="relative"><img src={URL.createObjectURL(f)} alt="" className="size-20 rounded-xl object-cover ring-2 ring-primary" /><button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full bg-danger text-white"><X className="size-3" /></button></div>)}
               {keep.length + files.length < 6 && (
                 <label className="grid size-20 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-border text-muted-foreground transition hover:border-primary hover:text-primary">
-                  <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={(e) => setFiles([...files, ...Array.from(e.target.files)].slice(0, 6 - keep.length))} /><Plus className="size-5" />
+                  <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={async (e) => { const fl = e.target.files; const got = await editMany(fl, {}); e.target.value = ''; setFiles((cur) => [...cur, ...got].slice(0, 6 - keep.length)); }} /><Plus className="size-5" />
                 </label>
               )}
             </div>
@@ -565,7 +566,7 @@ export const PagesTab = (p) => <ContentList {...p} kind="pages" />;
 
 /* -------------------------------------------------- advanced extras */
 const DOB_ICONS = [['', 'Cake (default)'], ['ri-gift-line', 'Gift'], ['ri-calendar-event-line', 'Calendar'], ['ri-star-smile-line', 'Star'], ['ri-heart-3-line', 'Heart'], ['ri-emotion-happy-line', 'Smile']];
-function CardExtras({ v, form }) {
+function CardExtras({ v, form, locked }) {
   const x = v.extras || {}; const bn = x.banner || {};
   const set = (patch) => form.set('extras', { ...x, ...patch });
   const setBn = (patch) => set({ banner: { ...bn, ...patch } });
@@ -573,9 +574,9 @@ function CardExtras({ v, form }) {
   useEffect(() => { api.get('/user/stores', { params: { limit: 100 } }).then(({ data }) => setStores(data.data || [])).catch(() => {}); }, []);
   return (
     <>
-      <Field label="WhatsApp opening message" hint="Optional. When someone taps your WhatsApp button the chat opens with this text already typed, e.g. Hi, I saw your card and would like to know more."><Input value={x.whatsapp_text || ''} maxLength={300} onChange={(e) => set({ whatsapp_text: e.target.value })} /></Field>
+      {!locked('contact_phone') && <Field label="WhatsApp opening message" hint="Optional. When someone taps your WhatsApp button the chat opens with this text already typed, e.g. Hi, I saw your card and would like to know more."><Input value={x.whatsapp_text || ''} maxLength={300} onChange={(e) => set({ whatsapp_text: e.target.value })} /></Field>}
       <SwitchRow id="shr" title="Share menu" description="The Share button opens WhatsApp, Facebook, X, LinkedIn, Telegram, Snapchat, e-mail and copy link" checked={x.share_sheet !== false} onChange={(val) => set({ share_sheet: val })} />
-      <SwitchRow id="trm" title="Ask visitors to accept your terms" description="Adds a checkbox to the enquiry and appointment forms. Needs Terms or a Privacy policy on the Legal tab." checked={!!x.terms_checkbox} onChange={(val) => set({ terms_checkbox: val })} />
+      {!locked('terms_privacy') && <SwitchRow id="trm" title="Ask visitors to accept your terms" description="Adds a checkbox to the enquiry and appointment forms. Needs Terms or a Privacy policy on the Legal tab." checked={!!x.terms_checkbox} onChange={(val) => set({ terms_checkbox: val })} />}
       <SwitchRow id="bnr" title="Popup banner" description="A message with a button, shown once when someone opens your card" checked={!!bn.enabled} onChange={(val) => setBn({ enabled: val })} />
       {bn.enabled && (
         <div className="grid gap-3 rounded-2xl border border-border p-4 sm:grid-cols-2">
@@ -587,7 +588,7 @@ function CardExtras({ v, form }) {
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Birthday icon" hint="Shown next to your date of birth"><Select value={x.dob_icon || ''} onChange={(val) => set({ dob_icon: val })} options={DOB_ICONS.map(([value, label]) => ({ value, label }))} /></Field>
-        <Field label="Show a WhatsApp store on this card" hint={stores.length ? 'Adds a Shop section that opens your store' : 'Create a WhatsApp store first'}><Select value={x.store_id ? String(x.store_id) : ''} onChange={(val) => set({ store_id: val ? Number(val) : null })} allowEmpty placeholder="No store" options={stores.map((st) => ({ value: String(st.id), label: st.name }))} /></Field>
+        {!locked('whatsapp_store') && <Field label="Show a WhatsApp store on this card" hint={stores.length ? 'Adds a Shop section that opens your store' : 'Create a WhatsApp store first'}><Select value={x.store_id ? String(x.store_id) : ''} onChange={(val) => set({ store_id: val ? Number(val) : null })} allowEmpty placeholder="No store" options={stores.map((st) => ({ value: String(st.id), label: st.name }))} /></Field>}
       </div>
     </>
   );
@@ -605,16 +606,16 @@ export function AdvancedExtras({ v, form, locked, data }) {
             <Field label="Card language" hint="Labels on your card; Arabic, Urdu and Persian switch to right-to-left"><Select value={v.default_language || 'en'} onChange={(x) => form.set('default_language', x)} options={LANGUAGES.map(([value, label]) => ({ value, label }))} /></Field>
             <Field label="Week starts on"><Select value={v.week_format || 'mon'} onChange={(x) => form.set('week_format', x)} options={[{ value: 'mon', label: 'Monday' }, { value: 'sun', label: 'Sunday' }]} /></Field>
           </div>
-          <SwitchRow id="sticky" title="Sticky quick-action bar" description="Floating call / WhatsApp / save buttons at the bottom" checked={v.sticky_bar !== false} onChange={(x) => form.set('sticky_bar', x)} />
-          <SwitchRow id="ask" title="Ask for details before saving the contact" description="Visitors leave their name before downloading your contact file - you get them as leads" checked={!!v.ask_before_contact} onChange={(x) => form.set('ask_before_contact', x)} />
-          <SwitchRow id="att" title="Allow attachments in enquiries" description="Visitors can attach an image or PDF (max 5 MB)" checked={!!v.enquiry_attachment} onChange={(x) => form.set('enquiry_attachment', x)} />
-          <CardExtras v={v} form={form} />
-          <SwitchRow id="nl" title="Newsletter popup" description={locked('newsletter') ? 'Not included in your plan' : 'Collect e-mail subscribers with a friendly popup'} checked={!!v.newsletter_popup} disabled={locked('newsletter')} onChange={(x) => form.set('newsletter_popup', x)} />
-          <SwitchRow id="pwa" title="Installable app (PWA)" description={locked('pwa') ? 'Not included in your plan' : 'Visitors can add your card to their home screen'} checked={!!v.pwa_enable} disabled={locked('pwa')} onChange={(x) => form.set('pwa_enable', x)} />
-          {settings.business_directory_enable !== '0' && <SwitchRow id="dir" title="List in the business directory" description={locked('business_directory') ? 'Not included in your plan' : 'Appear on the public directory so new clients can find you'} checked={!!v.business_directory} disabled={locked('business_directory')} onChange={(x) => form.set('business_directory', x)} />}
+          {!locked('sticky_bar') && <SwitchRow id="sticky" title="Sticky quick-action bar" description="Floating call / WhatsApp / save buttons at the bottom" checked={v.sticky_bar !== false} onChange={(x) => form.set('sticky_bar', x)} />}
+          {!locked('lead_capture') && <SwitchRow id="ask" title="Ask for details before saving the contact" description="Visitors leave their name before downloading your contact file - you get them as leads" checked={!!v.ask_before_contact} onChange={(x) => form.set('ask_before_contact', x)} />}
+          {!locked('enquiry_attachments') && <SwitchRow id="att" title="Allow attachments in enquiries" description="Visitors can attach an image or PDF (max 5 MB)" checked={!!v.enquiry_attachment} onChange={(x) => form.set('enquiry_attachment', x)} />}
+          <CardExtras v={v} form={form} locked={locked} />
+          {!locked('newsletter') && <SwitchRow id="nl" title="Newsletter popup" description={locked('newsletter') ? 'Not included in your plan' : 'Collect e-mail subscribers with a friendly popup'} checked={!!v.newsletter_popup} disabled={locked('newsletter')} onChange={(x) => form.set('newsletter_popup', x)} />}
+          {!locked('pwa') && <SwitchRow id="pwa" title="Installable app (PWA)" description={locked('pwa') ? 'Not included in your plan' : 'Visitors can add your card to their home screen'} checked={!!v.pwa_enable} disabled={locked('pwa')} onChange={(x) => form.set('pwa_enable', x)} />}
+          {settings.business_directory_enable !== '0' && !locked('business_directory') && <SwitchRow id="dir" title="List in the business directory" description={locked('business_directory') ? 'Not included in your plan' : 'Appear on the public directory so new clients can find you'} checked={!!v.business_directory} disabled={locked('business_directory')} onChange={(x) => form.set('business_directory', x)} />}
         </CardBody>
       </Card>
-      <Card>
+      {!locked('allow_custom_domain') && <Card>
         <CardHeader icon={Globe2} title="Custom domain" description="Open this card on your own domain, e.g. card.yourcompany.com" />
         <CardBody className="space-y-3">
           {locked('allow_custom_domain') ? <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">Custom domains need a plan with the Custom domain feature.</p> : (
@@ -628,7 +629,7 @@ export function AdvancedExtras({ v, form, locked, data }) {
             </>
           )}
         </CardBody>
-      </Card>
+      </Card>}
     </>
   );
 }

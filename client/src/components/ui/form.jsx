@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { Check, ChevronDown, ImagePlus, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { check } from '@/lib/validate';
+import { editImage, aspectOf } from '@/components/ImageEditor';
 
 /* ----------------------------------------------------------------- select */
 const EMPTY = '__none__';
@@ -88,7 +89,7 @@ export function Segmented({ value, onChange, options, id = 'seg', className, siz
 }
 
 /* ------------------------------------------------------------- uploads */
-export function ImageUpload({ value, onChange, label = 'Upload image', hint = 'PNG, JPG or WEBP up to 4 MB', round, accept = 'image/png,image/jpeg,image/webp,image/gif', className, aspect = 'aspect-square' }) {
+export function ImageUpload({ value, onChange, label = 'Upload image', hint = 'PNG, JPG or WEBP up to 4 MB', round, accept = 'image/png,image/jpeg,image/webp,image/gif', className, aspect, fit }) {
   const [preview, setPreview] = useState(null);
   const [drag, setDrag] = useState(false);
   useEffect(() => {
@@ -98,7 +99,11 @@ export function ImageUpload({ value, onChange, label = 'Upload image', hint = 'P
     }
     setPreview(value || null); return undefined;
   }, [value]);
-  const pick = (f) => f && onChange(f);
+  const pick = async (f) => {
+    if (!f) return;
+    const edited = fit === false ? f : await editImage(f, { aspect: round ? 1 : aspectOf(aspect), round }); // choose how it sits in its frame before it goes up
+    if (edited) onChange(edited);
+  };
   return (
     <label
       onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
@@ -106,7 +111,7 @@ export function ImageUpload({ value, onChange, label = 'Upload image', hint = 'P
       className={cn('group relative flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed p-3 transition', drag ? 'border-primary bg-primary-soft' : 'border-border hover:border-primary/50 hover:bg-muted/40', className)}
     >
       <input type="file" accept={accept} className="sr-only" onChange={(e) => pick(e.target.files[0])} />
-      <span className={cn('relative grid size-16 shrink-0 place-items-center overflow-hidden bg-muted', round ? 'rounded-full' : 'rounded-xl', aspect)}>
+      <span className={cn('relative grid size-16 shrink-0 place-items-center overflow-hidden bg-muted', round ? 'rounded-full' : 'rounded-xl', aspect || 'aspect-square')}>
         {preview ? <img src={preview} alt="" className="size-full object-cover" /> : value instanceof File ? <UploadCloud className="size-6 text-primary" /> : <ImagePlus className="size-6 text-muted-foreground transition group-hover:scale-110 group-hover:text-primary" />}
       </span>
       <span className="min-w-0 flex-1">
