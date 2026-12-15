@@ -121,11 +121,11 @@ function Editor({ d, onSaved }) {
             <SwitchRow id="hb-rating" title="Star rating" description="Customers tap a star. 4 and 5 stars go to your Google review link, lower ratings can leave you a note. Needs your Google review page to be set up." checked={v.show_rating} onChange={(x) => form.set('show_rating', x)} />
             <SwitchRow id="hb-stamps" title="Stamp card" description="A button to your stamp card (one per campaign)." checked={v.show_stamps} onChange={(x) => form.set('show_stamps', x)} />
             <SwitchRow id="hb-menu" title="Menu" description="Your menu with prices and diet tags. Fill it in below." checked={v.show_menu} onChange={(x) => form.set('show_menu', x)} />
-            <SwitchRow id="hb-wifi" title="Wi-Fi" description="A button that shows your Wi-Fi name and password." checked={v.show_wifi} onChange={(x) => form.set('show_wifi', x)} />
+            <SwitchRow id="hb-wifi" title="Wi-Fi" description={d.can_wifi === false ? 'Wi-Fi is not in your plan. Upgrade to show a Wi-Fi button.' : 'A button that shows your Wi-Fi name and password.'} checked={v.show_wifi && d.can_wifi !== false} disabled={d.can_wifi === false} onChange={(x) => form.set('show_wifi', x)} />
             <SwitchRow id="hb-live" title="Page is live" description="Turn off to pause the page. Your QR code and link stop working until you turn it on." checked={v.status} onChange={(x) => form.set('status', x)} />
           </CardBody>
         </Card>
-        {v.show_wifi && (
+        {v.show_wifi && d.can_wifi !== false && (
           <Card>
             <CardHeader icon={Wifi} title="Wi-Fi" description="Shown when a customer taps the Wi-Fi button" />
             <CardBody className="grid gap-4 sm:grid-cols-2">

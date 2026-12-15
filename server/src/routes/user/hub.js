@@ -32,7 +32,7 @@ r.get('/hub', wrap(async (req, res) => {
   const f = await featuresOf(req);
   if (!f.stamp_cards) return res.json({ enabled: false, page: null });
   const p = await ensure(req);
-  res.json({ enabled: true, page: shape(p), can_social: !!f.social_links, tags: hub.TAGS, qr: await QRCode.toDataURL(`${appUrl}/hub/${p.slug}`, { margin: 1, width: 360 }) });
+  res.json({ enabled: true, page: shape(p), can_social: !!f.social_links, can_wifi: !!f.wifi, tags: hub.TAGS, qr: await QRCode.toDataURL(`${appUrl}/hub/${p.slug}`, { margin: 1, width: 360 }) });
 }));
 r.put('/hub', wrap(async (req, res) => {
   await requireFeature(req, 'stamp_cards', 'Stamp cards');
@@ -43,7 +43,7 @@ r.put('/hub', wrap(async (req, res) => {
   const tagline = b.tagline === undefined ? p.tagline : (String(b.tagline).trim().slice(0, 200) || null);
   const ssid = b.wifi_ssid === undefined ? p.wifi_ssid : (String(b.wifi_ssid).trim().slice(0, 64) || null);
   const pass = b.wifi_password === undefined ? p.wifi_password : (String(b.wifi_password).slice(0, 64) || null);
-  const showWifi = b.show_wifi === undefined ? p.show_wifi : bool(b.show_wifi);
+  const showWifi = !f.wifi ? false : b.show_wifi === undefined ? p.show_wifi : bool(b.show_wifi); // Wi-Fi is a plan feature
   if (showWifi && !ssid) errors.wifi_ssid = 'Enter the Wi-Fi name to show the button';
   const social = b.social_links !== undefined && f.social_links ? hub.cleanSocials(b.social_links, errors) : null;
   if (Object.keys(errors).length) fail(422, Object.values(errors)[0], errors);

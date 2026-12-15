@@ -77,7 +77,7 @@ export function Segmented({ value, onChange, options, id = 'seg', className, siz
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <button key={o.value} type="button" onClick={() => onChange(o.value)} className={cn('relative rounded-lg font-medium transition-colors cursor-pointer', size === 'sm' ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-sm', active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+          <button key={o.value} type="button" disabled={o.disabled} aria-disabled={o.disabled || undefined} onClick={() => !o.disabled && onChange(o.value)} className={cn('relative rounded-lg font-medium transition-colors', o.disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer', size === 'sm' ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-sm', active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
             {active && <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-lg bg-card shadow-soft" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
             <span className="relative inline-flex items-center gap-1.5">{o.icon && <o.icon className="size-3.5" />}{o.label}</span>
           </button>

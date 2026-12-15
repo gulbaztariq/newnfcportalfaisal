@@ -3,6 +3,7 @@ const { Setting } = require('../models');
 /** Every configurable key with its default value. Secrets are never sent to the browser in public payloads. */
 const DEFAULTS = {
   contact_feature_done: '', // set once existing card plans were given the Contact details feature (see dbsync)
+  loyalty_wifi_done: '', // set once existing loyalty plans were given the Wi-Fi feature
   perms_split_done: '', // set once staff permissions were split into separate templates / products / subscriptions / transactions keys (see dbsync)
   menu_feature_done: '', // set once existing card plans were given the Menu / catalogue feature (see dbsync)
   loyalty_basics_done: '', // set once loyalty plans have been given analytics and social links (see dbsync)

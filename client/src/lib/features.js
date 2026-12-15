@@ -17,6 +17,7 @@ export const LOYALTY_FEATURES = {
   stamp_branding: ['Custom stamp designs', 'Own colours, fonts, section order, stamp and reward pictures'],
   analytics: ['Analytics', 'Stamp, customer and branch analytics for the owner'],
   social_links: ['Social links', 'Instagram, Facebook, TikTok and more shown on the customer\'s card'],
+  wifi: ['Wi-Fi connect', 'A Wi-Fi button on the shop page that shows the network name and password to customers'],
 };
 /* the ones only loyalty plans have: business card plans never carry them (analytics and social links are shared) */
 const LOYALTY_EXCLUSIVE = ['stamp_cards', 'google_reviews', 'stamp_branding'];
