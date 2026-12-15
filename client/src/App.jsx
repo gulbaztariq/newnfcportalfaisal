@@ -6,6 +6,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth, homeFor } from '@/lib/auth';
 import { CartProvider } from '@/lib/cart';
 import { DialogHost, TooltipProvider, Spinner } from '@/components/ui';
+import { ImageEditorHost } from '@/components/ImageEditor';
 import { LogoMark } from '@/components/Logo';
 
 const PortalLayout = lazy(() => import('@/layouts/PortalLayout'));
@@ -286,6 +287,7 @@ export default function App() {
           </ErrorBoundary>
           </CartProvider>
           <DialogHost />
+          <ImageEditorHost />
           <Toaster position="top-right" visibleToasts={1} offset={{ top: 72, right: 16 }} richColors closeButton toastOptions={{ className: '!rounded-2xl !font-sans' }} />
         </BrowserRouter>
       </TooltipProvider>

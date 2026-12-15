@@ -16,6 +16,7 @@ import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { fmtDate, fmtDateTime, label } from '@/lib/format';
+import { editImage } from '@/components/ImageEditor';
 import {
   PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Sheet, Button, ButtonLink, Field, Input, Textarea, Select, Switch, SwitchRow,
   ImageUpload, Badge, StatusBadge, EmptyState, Card, CardHeader, CardBody, Skeleton, Tip, Segmented, Pagination, useList, useForm, run, confirm,
@@ -747,7 +748,7 @@ function ProductForm({ product, onClose, onSaved }) {
                   <div className="relative size-12">
                     <label className="grid size-12 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40 text-muted-foreground hover:border-primary" title="Image of this variation">
                       {x._file || (x.image && !x._remove) ? <img src={x._file ? URL.createObjectURL(x._file) : x.image} alt="" className="size-full object-cover" /> : <Upload className="size-4" />}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Image of ${x.name || 'variation'}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) { if (f.size > 4 * 1024 * 1024) toast.error('The image is over 4 MB'); else form.set('variants', v.variants.map((y, j) => (j === i ? { ...y, _file: f, _remove: false } : y))); } e.target.value = ''; }} />
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Image of ${x.name || 'variation'}`} onChange={async (e) => { const f = await editImage(e.target.files?.[0], { aspect: 1 }); if (f) { if (f.size > 4 * 1024 * 1024) toast.error('The image is over 4 MB'); else form.set('variants', v.variants.map((y, j) => (j === i ? { ...y, _file: f, _remove: false } : y))); } e.target.value = ''; }} />
                     </label>
                     {(x._file || (x.image && !x._remove)) && <button type="button" onClick={() => form.set('variants', v.variants.map((y, j) => (j === i ? { ...y, _file: undefined, _remove: !!y.image } : y)))} className="absolute -top-1.5 -right-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-danger text-white" aria-label="Remove image"><X className="size-3" /></button>}
                   </div>

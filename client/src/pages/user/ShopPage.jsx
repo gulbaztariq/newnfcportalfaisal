@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Store, ImagePlus, X, Plus, Trash2, Copy, Download, ExternalLink, Wifi, UtensilsCrossed, Share2, Star, Stamp } from 'lucide-react';
 import api from '@/lib/api';
 import { PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Textarea, SwitchRow, ColorInput, EmptyState, Skeleton, useForm, run, confirm } from '@/components/ui';
+import { editImage } from '@/components/ImageEditor';
 
 const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`)).catch(() => toast.error('Could not copy'));
 const SOCIALS = [['instagram', 'Instagram', 'instagram.com/yourshop'], ['facebook', 'Facebook', 'facebook.com/yourshop'], ['tiktok', 'TikTok', 'tiktok.com/@yourshop'], ['youtube', 'YouTube', 'youtube.com/@yourshop'], ['whatsapp', 'WhatsApp', 'wa.me/923001234567'], ['x', 'X', 'x.com/yourshop'], ['linkedin', 'LinkedIn', 'linkedin.com/company/yourshop'], ['website', 'Website', 'yourshop.com']];
@@ -105,7 +106,7 @@ function Editor({ d, onSaved }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <label className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium hover:bg-muted ${busy ? 'pointer-events-none opacity-60' : ''}`}>
                     <ImagePlus className="size-4" />{busy ? 'Uploading…' : logo ? 'Change logo' : 'Upload logo'}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; editImage(fl, {}).then((f) => f && pickLogo(f)); }} />
                   </label>
                   {logo && <Button size="sm" variant="outline" onClick={dropLogo}><X />Remove</Button>}
                   <span className="text-xs text-muted-foreground">PNG, JPG or WEBP up to 2 MB. Square works best.</span>

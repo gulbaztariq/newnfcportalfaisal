@@ -18,7 +18,8 @@ async function defaultVcard(user, { force = false } = {}) {
     const s = await settings.all();
     if ((!force && s.default_vcard_enable === '0') || user.role !== 'user') return null;
     if (await M().Vcard.count({ where: { user_id: user.id } })) return null;
-    const tpl = (await M().Template.findOne({ where: { slug: s.default_vcard_template || 'vcard1', status: true } })) || (await M().Template.findOne({ where: { status: true }, order: [['id', 'ASC']] }));
+    const links = require('./links');
+    const tpl = await links.startTemplate((await links.userPlan(user.id))?.plan || null, null, s.default_vcard_template);
     if (!tpl) return null;
     const name = `${user.first_name} ${user.last_name}`.trim();
     const v = await M().Vcard.create({

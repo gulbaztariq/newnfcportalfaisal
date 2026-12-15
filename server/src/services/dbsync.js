@@ -49,6 +49,7 @@ async function safeSync(log = () => {}) {
   if (moved) added.push(`${moved} subscription(s) moved to their plan's slot`);
   if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
   if (await contactFeature()) added.push('card plans: Contact details switched on');
+  if (await splitCardFeatures()) added.push('card plans: contact details and card options split into separate features');
   if (await loyaltyWifiFeature()) added.push('loyalty plans: Wi-Fi switched on');
   if (await cardTabFeatures()) added.push('card plans: Business hours, QR code, Terms & Media switched on');
   if (await menuFeature()) added.push('card plans: Menu / catalogue switched on');
@@ -100,6 +101,28 @@ async function cardTabFeatures() {
     await plan.update({ features: { ...f, business_hours: f.business_hours ?? true, qr_code: f.qr_code ?? true, terms_privacy: f.terms_privacy ?? true, media_embeds: f.media_embeds ?? true } }); n += 1;
   }
   await settings.set({ card_tabs_done: '1' });
+  return n;
+}
+
+/**
+ * Contact details split into phone / e-mail / location / website, and the cover video, sticky bar, lead capture and enquiry attachments became
+ * their own plan features. Existing business plans keep all of them, once; a plan with only a few features (a Wi-Fi-only plan) does not.
+ */
+async function splitCardFeatures() {
+  const settings = require('./settings');
+  if ((await settings.get('card_split_done')) === '1') return 0;
+  const { Plan } = require('../models');
+  const BUSINESS = ['social_links', 'custom_links', 'products_services', 'gallery', 'testimonials', 'enquiry_form', 'products', 'appointments', 'blog', 'seo', 'custom_pages'];
+  let n = 0;
+  for (const plan of await Plan.findAll({ where: { kind: 'cards' } })) {
+    const f = { ...(plan.features || {}) };
+    const next = { ...f };
+    delete next.media_embeds;
+    if (BUSINESS.some((k) => f[k])) for (const k of ['cover_video', 'sticky_bar', 'lead_capture', 'enquiry_attachments']) if (next[k] === undefined) next[k] = true;
+    for (const k of ['contact_phone', 'contact_email', 'contact_location', 'contact_website']) if (next[k] === undefined) next[k] = !!f.contact_details; // f is read through the getter, so legacy plans are already expanded
+    if (JSON.stringify(next) !== JSON.stringify(f)) { await plan.update({ features: next }); n += 1; }
+  }
+  await settings.set({ card_split_done: '1' });
   return n;
 }
 

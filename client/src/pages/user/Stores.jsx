@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import { Bars } from '@/components/ui/charts';
 import AiButton from '@/components/AiButton';
+import { editMany } from '@/components/ImageEditor';
 
 const STORE_FONTS = ['Plus Jakarta Sans', 'Inter', 'Poppins', 'Playfair Display', 'Noto Naskh Arabic', 'Noto Nastaliq Urdu'];
 function StoreExtras({ v, form, sid }) {
@@ -344,7 +345,7 @@ function Catalogue({ st, reload }) {
             <div className="flex flex-wrap gap-2">
               {keep.map((u) => <div key={u} className="relative"><img src={u} alt="" className="size-20 rounded-xl object-cover" /><button type="button" onClick={() => setKeep(keep.filter((x) => x !== u))} className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full bg-danger text-white"><X className="size-3" /></button></div>)}
               {files.map((f, i) => <div key={i} className="relative"><img src={URL.createObjectURL(f)} alt="" className="size-20 rounded-xl object-cover ring-2 ring-primary" /><button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full bg-danger text-white"><X className="size-3" /></button></div>)}
-              {keep.length + files.length < 6 && <label className="grid size-20 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"><input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={(e) => setFiles([...files, ...Array.from(e.target.files)].slice(0, 6 - keep.length))} /><Plus className="size-5" /></label>}
+              {keep.length + files.length < 6 && <label className="grid size-20 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"><input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={async (e) => { const got = await editMany(e.target.files, {}); e.target.value = ''; setFiles((cur) => [...cur, ...got].slice(0, 6 - keep.length)); }} /><Plus className="size-5" /></label>}
             </div>
           </div>
         </div>

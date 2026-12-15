@@ -35,5 +35,5 @@ test('each Wi-Fi page shows the join code, network and password, with no save-co
 
 test('a plan can switch off Business hours, QR code, Terms and Media as separate features', async () => {
   const { PLAN_FEATURES } = require('../src/models');
-  for (const k of ['business_hours', 'qr_code', 'terms_privacy', 'media_embeds']) assert.ok(PLAN_FEATURES.includes(k), k);
+  for (const k of ['business_hours', 'qr_code', 'terms_privacy', 'cover_video', 'sticky_bar', 'lead_capture', 'enquiry_attachments', 'contact_phone', 'contact_email', 'contact_location', 'contact_website']) assert.ok(PLAN_FEATURES.includes(k), k);
 });

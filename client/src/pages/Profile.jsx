@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { fullName, label } from '@/lib/format';
 import { PageHeader, Card, CardHeader, CardBody, CardFooter, Button, Field, Input, Avatar, Segmented, useForm, run } from '@/components/ui';
 import TwoFactor from '@/components/TwoFactor';
+import { editImage } from '@/components/ImageEditor';
 
 export default function Profile() {
   const { user, setUser } = useAuth();
@@ -38,7 +39,7 @@ export default function Profile() {
           <label className={locks.has('profile_image') ? 'relative -mt-12' : 'group relative -mt-12 cursor-pointer'} title={locks.has('profile_image') ? 'Your photo is managed by your organisation' : undefined}>
             <Avatar src={preview} name={fullName(user)} size={96} className="border-4 border-card shadow-lift" />
             <span className="absolute inset-0 grid place-items-center rounded-full bg-zinc-950/50 text-white opacity-0 transition group-hover:opacity-100"><Camera className="size-6" /></span>
-            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locks.has('profile_image')} onChange={(e) => { const f = e.target.files[0]; if (f) { form.set('avatar', f); setPreview(URL.createObjectURL(f)); } }} />
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locks.has('profile_image')} onChange={async (e) => { const f = await editImage(e.target.files[0], { aspect: 1, round: true }); e.target.value = ''; if (f) { form.set('avatar', f); setPreview(URL.createObjectURL(f)); } }} />
           </label>
           <div className="flex-1 pt-3"><h2 className="font-display text-xl font-bold">{fullName(user)}</h2><p className="text-sm text-muted-foreground">{user.email} · {label(user.role)}</p></div>
           <Segmented id="pt" value={tab} onChange={(v) => setParams(v === 'profile' ? {} : { tab: v })} options={[{ value: 'profile', label: 'Profile', icon: User }, { value: 'password', label: 'Password', icon: KeyRound }, { value: 'security', label: 'Security', icon: ShieldCheck }]} />

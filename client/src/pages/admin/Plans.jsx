@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { money, label, formatDays } from '@/lib/format';
 import { PageHeader, Card, CardHeader, CardBody, Button, ButtonLink, Field, Input, Select, Switch, Badge, Segmented, Skeleton, EmptyState, Tip, useForm, run, confirm } from '@/components/ui';
 
-import { FEATURE_LABELS, CARD_FEATURE_LABELS, LOYALTY_FEATURES } from '@/lib/features';
+import { FEATURE_LABELS, CARD_FEATURE_LABELS, LOYALTY_FEATURES, FEATURE_GROUPS } from '@/lib/features';
 import { DESIGNS as STAMP_DESIGNS } from '../user/Stamps';
 const ALL_DESIGNS = Object.keys(STAMP_DESIGNS);
 
@@ -159,12 +159,27 @@ export function PlanForm() {
           {!loyalty && <Card>
             <CardHeader title="Features" description="What users on this plan can use"
               actions={<Button size="xs" variant="outline" onClick={() => form.set('features', Object.fromEntries(Object.keys(CARD_FEATURE_LABELS).map((k) => [k, !allOn])))}>{allOn ? 'Clear all' : 'Select all'}</Button>} />
-            <CardBody className="grid gap-2 sm:grid-cols-2">
-              {Object.entries(CARD_FEATURE_LABELS).map(([k, l]) => (
-                <label key={k} className={cn('flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm transition', v.features[k] ? 'border-primary/40 bg-primary-soft/60' : 'border-border hover:bg-muted/50')}>
-                  {l}<Switch size="sm" checked={!!v.features[k]} onChange={(x) => form.set('features', { ...v.features, [k]: x })} />
-                </label>
-              ))}
+            <CardBody className="space-y-6">
+              {[...FEATURE_GROUPS, ['Other', Object.keys(CARD_FEATURE_LABELS).filter((k) => !FEATURE_GROUPS.some(([, ks]) => ks.includes(k)))]].map(([title, keys]) => {
+                const ks = keys.filter((k) => CARD_FEATURE_LABELS[k]);
+                if (!ks.length) return null;
+                const all = ks.every((k) => v.features[k]);
+                return (
+                  <section key={title}>
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h4>
+                      <button type="button" className="cursor-pointer text-xs font-medium text-primary hover:underline" onClick={() => form.set('features', { ...v.features, ...Object.fromEntries(ks.map((k) => [k, !all])) })}>{all ? 'Clear group' : 'Select group'}</button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {ks.map((k) => (
+                        <label key={k} className={cn('flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition', v.features[k] ? 'border-primary/40 bg-primary-soft/60' : 'border-border hover:bg-muted/50')}>
+                          {CARD_FEATURE_LABELS[k]}<Switch size="sm" checked={!!v.features[k]} onChange={(x) => form.set('features', { ...v.features, [k]: x })} />
+                        </label>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </CardBody>
           </Card>}
         </div>

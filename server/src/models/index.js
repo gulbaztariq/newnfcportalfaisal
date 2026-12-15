@@ -144,7 +144,7 @@ const PLAN_FEATURES = [
   'affiliation', 'custom_qrcode', 'iframes', 'allow_custom_domain', 'nfc_cards',
   'products', 'appointments', 'instagram_embed', 'linkedin_embed', 'payment_links', 'pwa', 'virtual_background',
   'custom_pages', 'newsletter', 'business_directory', 'whatsapp_store', 'ai_tools', 'organisation',
-  'url_shortener', 'custom_code', 'wifi', 'business_hours', 'qr_code', 'terms_privacy', 'media_embeds', 'stamp_cards', 'google_reviews', 'stamp_branding', 'menu', 'contact_details', 'car_details', 'bag_details',
+  'url_shortener', 'custom_code', 'wifi', 'business_hours', 'qr_code', 'terms_privacy', 'cover_video', 'sticky_bar', 'lead_capture', 'enquiry_attachments', 'stamp_cards', 'google_reviews', 'stamp_branding', 'menu', 'contact_phone', 'contact_email', 'contact_location', 'contact_website', 'car_details', 'bag_details',
 ];
 const Plan = sequelize.define('plan', {
   name: { type: T.STRING(100), allowNull: false },
@@ -162,7 +162,10 @@ const Plan = sequelize.define('plan', {
   is_default: { type: T.BOOLEAN, defaultValue: false },
   status: { type: T.BOOLEAN, defaultValue: true },
   custom_select: { type: T.BOOLEAN, defaultValue: false }, // allow users to pick any of the plan templates
-  features: json('features', {}),
+  features: (() => { // plans saved when Contact details was one switch keep all four parts of it
+    const base = json('features', {});
+    return { ...base, get() { const f = base.get.call(this); if (f && f.contact_details && !['contact_phone', 'contact_email', 'contact_location', 'contact_website'].some((k) => k in f)) return { ...f, contact_phone: true, contact_email: true, contact_location: true, contact_website: true }; return f; } };
+  })(),
   tax_name: T.STRING(60),
   tax_rate: { type: T.DECIMAL(6, 2), defaultValue: 0 }, // percent added on top of the price
   no_of_visitors: { type: T.INTEGER, defaultValue: 0 }, // profile openings per plan period, 0 = unlimited

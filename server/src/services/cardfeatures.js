@@ -24,10 +24,12 @@ function restrictCard(card, f) {
   // contact details (phone, WhatsApp, e-mail, location, website) are their own plan feature, apart from the social networks
   const sl = { ...(c.social_links || {}) };
   if (!f.social_links) for (const k of Object.keys(sl)) if (!CONTACT_LINKS.includes(k)) delete sl[k];
-  if (!f.contact_details) {
-    for (const k of CONTACT_LINKS) delete sl[k];
-    for (const k of ['phone', 'alternative_phone', 'email', 'alternative_email', 'location', 'location_url']) c[k] = null;
-  }
+  // contact details are four plan features: phone & WhatsApp, e-mail, location & map, website
+  const drop = (keys) => { for (const k of keys) c[k] = null; };
+  if (!f.contact_phone) { drop(['phone', 'alternative_phone']); delete sl.whatsapp; }
+  if (!f.contact_email) drop(['email', 'alternative_email']);
+  if (!f.contact_location) drop(['location', 'location_url']);
+  if (!f.contact_website) delete sl.website;
   c.social_links = sl;
   if (!f.custom_links) c.custom_links = [];
   if (!f.payment_links) c.payment_links = [];
@@ -49,6 +51,13 @@ function restrictCard(card, f) {
   if (!f.menu) { c.menu_pages = []; c.menu_title = null; c.menu_desc = null; }
   if (!f.car_details && c.extras) c.extras = { ...c.extras, car: null };
   if (!f.bag_details && c.extras) c.extras = { ...c.extras, bag: null };
+  if (!f.business_hours) c.business_hours = {};
+  if (!f.qr_code) c.show_qr_code = false;
+  if (!f.terms_privacy) { c.terms_conditions = null; c.privacy_policy = null; }
+  if (!f.cover_video) { if (c.cover_type === 'video' || c.cover_type === 'youtube') c.cover_type = 'image'; c.cover_video = null; }
+  if (!f.sticky_bar) c.sticky_bar = false;
+  if (!f.lead_capture) c.ask_before_contact = false;
+  if (!f.enquiry_attachments) c.enquiry_attachment = false;
   if (!f.wifi && c.extras) c.extras = { ...c.extras, wifi: null };
   return c;
 }

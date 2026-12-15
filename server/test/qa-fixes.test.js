@@ -34,7 +34,7 @@ test('a custom link without text, or a bank account without a number, is refused
 test('hide e-mail removes the address from the public card', () => {
   const { restrictCard } = require('../src/services/cardfeatures');
   assert.equal(restrictCard({ email: 'a@b.co', alternative_email: 'c@d.co', extras: { hide_email: true } }, {}).email, null);
-  assert.equal(restrictCard({ email: 'a@b.co', extras: {} }, { contact_details: true }).email, 'a@b.co');
+  assert.equal(restrictCard({ email: 'a@b.co', extras: {} }, { contact_email: true }).email, 'a@b.co');
 });
 
 test('the transaction list carries the plan currency', async () => {

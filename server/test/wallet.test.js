@@ -17,7 +17,7 @@ before(async () => {
   certs = { wwdr: fs.readFileSync(path.join(d, 'ca.pem'), 'utf8'), cert: fs.readFileSync(path.join(d, 's.pem'), 'utf8'), key: fs.readFileSync(path.join(d, 's.key'), 'utf8') }; fs.rmSync(d, { recursive: true, force: true });
   google = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   ctx = await boot();
-  const u = await makeUser({}); const plan = await M.Plan.create({ name: 'W plan', price: 1, frequency: 'yearly', no_of_vcards: 5, custom_duration_days: 365 }); await require('../src/services/subscription').activate(u.id, plan);
+  const u = await makeUser({}); const plan = await M.Plan.create({ name: 'W plan', price: 1, frequency: 'yearly', no_of_vcards: 5, custom_duration_days: 365, features: { contact_phone: true, contact_email: true, contact_location: true, qr_code: true } }); await require('../src/services/subscription').activate(u.id, plan);
   const tpl = await M.Template.findOne() || await M.Template.create({ name: 'T', slug: 'w-t', status: true });
   card = await M.Vcard.create({ user_id: u.id, template_id: tpl.id, url_alias: `wal-${Date.now()}`, name: 'Wallet card', first_name: 'Sara', last_name: 'Malik', job_title: 'Head of Sales', company: 'Acme Traders', email: 'sara@acme.test', phone: '3001234567', region_code: '92', location: 'Lahore', status: true, show_qr_code: true, theme: { primary: '#0a7d4b' }, social_links: { website: 'https://acme.test' } });
 });
