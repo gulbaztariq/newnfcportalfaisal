@@ -8,7 +8,7 @@ let ctx; let o; let anon; let owner; let plain; let op;
 const G = 'https://g.page/r/CabcDEF123/review';
 before(async () => {
   ctx = await boot();
-  const mk = (n, f) => M.Plan.create({ name: n, kind: 'loyalty', price: 5, frequency: 'yearly', no_of_vcards: 0, custom_duration_days: 365, max_customers: 10, max_campaigns: 2, features: { stamp_cards: true, google_reviews: true, ...f } });
+  const mk = (n, f) => M.Plan.create({ name: n, kind: 'loyalty', price: 5, frequency: 'yearly', no_of_vcards: 0, custom_duration_days: 365, max_customers: 10, max_campaigns: 2, features: { stamp_cards: true, google_reviews: true, wifi: true, ...f } });
   const withSocial = await mk('Hub with social', { social_links: true }); const without = await mk('Hub without', {});
   owner = await makeUser({}); await subs.activate(owner.id, withSocial);
   plain = await makeUser({}); await subs.activate(plain.id, without);
