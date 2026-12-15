@@ -50,7 +50,7 @@ const BAR_LAYOUTS = new Set(['local', 'shopfront', 'clinic', 'estate', 'bistro',
 const LINK_LAYOUTS = new Set(['lkember', 'lkmidnight', 'lkglass', 'lkmint', 'lkcream', 'lkneon', 'lkroyal', 'lksunset', 'lkmono', 'lkcandy']);
 // signature collection (signature.js): designs with their own page structure, category, description and default design
 const SIGNATURE_LAYOUTS = Object.keys(require('./signature').ARCH);
-const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Stacked Deck', 'Car Sticker', 'Luggage Tag'];
+const CATEGORIES = ['Minimal', 'Luxury', 'Corporate', 'Professional', 'Creative', 'Influencer', 'Technology', 'Healthcare', 'Real Estate', 'Hospitality', 'Personal Branding', 'Premium Social Media', 'Stacked Deck', 'Car Sticker', 'Luggage Tag', 'Wi-Fi'];
 const META = {};
 /** signature template: catalogue entry plus its gallery metadata. `extra` holds default custom options (see custom.js). */
 const S = (slug, name, profession, layout, category, description, [primary, secondary, background, text], font, extra = {}) => {
@@ -283,5 +283,9 @@ module.exports = {
     S('vcard209', 'Aura Deck', 'Signature: Stacked deck', 'dkaura', 'Stacked Deck', 'A digital business card app look: a purple-to-orange card with round glass Call, Email, Website and Location buttons and underlined tabs.', ['#6d4cf5', '#ff8a5c', '#f4ecff', '#1d1b3a'], F.poppins),
     S('vcard210', 'Iris Deck', 'Signature: Stacked deck', 'dkiris', 'Stacked Deck', 'A purple My Profile look: a purple header and card, colourful skill pills, pastel rounded section cards and an icon bar.', ['#6d4ce8', '#8fb0ea', '#eeeefa', '#1e2340'], F.montserrat),
     S('vcard211', 'Ledger Deck', 'Signature: Stacked deck', 'dkledger', 'Stacked Deck', 'Clean like a shop profile: a centred photo, a dashed divider, small round buttons and a navy segmented control over white cards.', ['#0f2a5c', '#2bb5a8', '#f5f6f8', '#14213d'], F.inter),
+    /* Wi-Fi pages (signature12.js): scan-to-join code, network name and password with copy and join buttons */
+    S('vcard212', 'Glass Portal', 'Wi-Fi', 'wfglass', 'Wi-Fi', 'A dark page with glowing orbs and a frosted card: a big scan-to-join code, the network and password with a copy button.', ['#6366f1', '#06b6d4', '#0a0f1f', '#f4f7ff'], F.manrope),
+    S('vcard213', 'Guest Ticket', 'Wi-Fi', 'wfcafe', 'Wi-Fi', 'Warm paper with a dashed tear-off edge, like a cafe guest ticket: the code, network and password as ticket fields.', ['#b45309', '#f59e0b', '#f3e7d3', '#2b1d10'], F.poppins),
+    S('vcard214', 'Signal Pulse', 'Wi-Fi', 'wfneon', 'Wi-Fi', 'A bold gradient with signal rings pulsing behind a large code and the network and password in rounded pill rows.', ['#7c3aed', '#0ea5e9', '#06111f', '#ffffff'], F.outfit),
   ],
 };
