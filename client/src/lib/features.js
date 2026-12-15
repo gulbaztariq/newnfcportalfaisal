@@ -1,4 +1,5 @@
 /* Plan feature keys -> labels (mirrors server/src/utils/labels.js) */
+import { MODULES } from './modules';
 export const FEATURE_LABELS = {
   products_services: 'Services', products: 'Products', appointments: 'Appointments', testimonials: 'Testimonials', gallery: 'Gallery',
   social_links: 'Social links', custom_links: 'Custom links', enquiry_form: 'Enquiry form', payment_links: 'Payment links',
@@ -22,7 +23,7 @@ export const LOYALTY_FEATURES = {
 /* the ones only loyalty plans have: business card plans never carry them (analytics and social links are shared) */
 const LOYALTY_EXCLUSIVE = ['stamp_cards', 'google_reviews', 'stamp_branding'];
 /* business card plans: everything except the loyalty features, which belong to loyalty plans */
-export const CARD_FEATURE_LABELS = Object.fromEntries(Object.entries(FEATURE_LABELS).filter(([k]) => !LOYALTY_EXCLUSIVE.includes(k)));
+export const CARD_FEATURE_LABELS = Object.fromEntries(Object.entries(FEATURE_LABELS).filter(([k]) => !LOYALTY_EXCLUSIVE.includes(k) && (MODULES.nfcOrders || k !== 'nfc_cards')));
 
 /* the plan form lists the features in these groups, each one its own switch; anything not listed here goes under "Other" */
 export const FEATURE_GROUPS = [

@@ -107,7 +107,7 @@ export const userMenu = (user, features, loyaltyOnly) => hideByPlan(filterMenu([
       { label: 'Shop page', icon: Store, to: '/user/shop', perm: 'vcards' },
       { label: 'Stamp cards', icon: Stamp, to: '/user/stamps', perm: 'vcards' },
       { label: 'Google reviews', icon: Star, to: '/user/reviews', perm: 'vcards' },
-      { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
+      MODULES.nfcOrders && { label: 'NFC orders', icon: Nfc, to: '/user/nfc-orders', perm: 'orders' },
       { label: 'Virtual Background', icon: MonitorPlay, to: '/user/virtual-background', perm: 'vcards' },
     ],
   },

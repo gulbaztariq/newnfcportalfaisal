@@ -266,7 +266,7 @@ export default function App() {
                 <Route path="settings" element={<U.Settings />} />
                 <Route path="product-orders" element={<U.ProductOrders />} />
                 <Route path="links" element={<MyLinksPage />} />
-                <Route path="nfc-orders" element={<UB.Orders />} />
+                <Route path="nfc-orders" element={MODULES.nfcOrders ? <UB.Orders /> : <Navigate to="/user/dashboard" replace />} />
                 <Route path="orders/:id" element={<UB.OrderDetail />} />
                 <Route path="short-links" element={<UB.ShortLinks />} />
                 <Route path="stamps" element={<UserStamps />} />

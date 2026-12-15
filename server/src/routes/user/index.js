@@ -868,6 +868,7 @@ r.get('/transactions', wrap(async (req, res) => {
 }));
 
 /* ============================================================== NFC orders */
+const NFC_ORDERS = false; // customers ordering NFC cards from their dashboard is switched off for now
 r.get('/nfc-cards', wrap(async (_req, res) => res.json({ data: await M.NfcCard.findAll({ where: { status: true } }) })));
 r.get('/nfc-orders', wrap(async (req, res) => {
   const rows = await M.NfcOrder.findAll({ where: { user_id: req.user.id }, attributes: { exclude: ['admin_note', 'cost_amount', 'stock_vendor_id', 'courier_charges'] }, include: [{ model: M.NfcCard, attributes: ['name', 'front_image'] }, { model: M.Vcard, attributes: ['name', 'url_alias'] }, { model: M.NfcOrderItem, as: 'items' }], order: [['id', 'DESC']] });
@@ -875,6 +876,7 @@ r.get('/nfc-orders', wrap(async (req, res) => {
 }));
 const logoUpload = makeUpload('nfc', { maxMb: 3 }).single('logo');
 r.post('/nfc-orders', logoUpload, wrap(async (req, res) => {
+  if (!NFC_ORDERS) fail(404, 'NFC card orders are not available'); // switched off for now (client/src/lib/modules.js)
   await requireFeature(req, 'nfc_cards', 'NFC card orders');
   validate(req.body, { nfc_card_id: 'required', vcard_id: 'required', name: 'required|max:120', email: 'required|email', phone: 'required|phone', address: 'required|max:1000', quantity: 'required|integer|minv:1|maxv:1000', payment_type: `required|in:manual,${payments.NAMES.join(',')}` });
   const card = await M.NfcCard.findOne({ where: { id: req.body.nfc_card_id, status: true } });
