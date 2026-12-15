@@ -610,7 +610,10 @@ r.post('/vcards/:id/cover-video', videoUpload, trackStorage, wrap(async (req, re
 r.get('/features', wrap(async (req, res) => {
   const al = await subs.vcardAllowance(req.user.id);
   const loyaltyOnly = await isLoyaltyOnly(req.user.id); // a restaurant on a loyalty plan alone: stamp cards, no profiles
-  res.json({ data: await featuresOf(req), loyalty_only: loyaltyOnly, allowance: { used: al.used, limit: loyaltyOnly ? 0 : al.limit, can_create: loyaltyOnly ? false : al.canCreate } });
+  // the sidebar lists only what the account's own plans include; what an activated card's plan adds is used from that card's editor
+  const own = { ...((await subs.current(req.user.id))?.plan?.features || {}) };
+  for (const [k, on] of Object.entries((await subs.loyalty(req.user.id))?.plan?.features || {})) if (on) own[k] = true;
+  res.json({ data: await featuresOf(req), menu: own, loyalty_only: loyaltyOnly, allowance: { used: al.used, limit: loyaltyOnly ? 0 : al.limit, can_create: loyaltyOnly ? false : al.canCreate } });
 }));
 r.get('/analytics', wrap(async (req, res) => {
   await requireFeature(req, 'analytics', 'Analytics');
