@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import { AreaTrend, Donut } from '@/components/ui/charts';
 import ExportMenu from '@/components/ExportMenu';
+import { editImage } from '@/components/ImageEditor';
 
 export { ExportMenu };
 
@@ -203,8 +204,11 @@ export function VirtualBackground() {
   const [withQr, setWithQr] = useState(true);
   const [photo, setPhoto] = useState(null);
   const pick = useRef(null);
-  const onPhoto = (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
+  const onPhoto = async (e) => {
+    const picked = e.target.files?.[0]; e.target.value = '';
+    if (!picked) return;
+    const f = picked.type.startsWith('image/') ? await editImage(picked, { aspect: 16 / 9 }) : picked; // fit it to the 16:9 download first
+    if (!f) return;
     if (!f.type.startsWith('image/')) { toast.error('Background must be an image (JPG, PNG or WebP)'); return; }
     if (f.size > 10 * 1024 * 1024) { toast.error('Background image must be 10 MB or smaller'); return; }
     const i = new Image(); i.onload = () => { setPhoto(i); setStyle('custom'); }; i.onerror = () => toast.error('This image could not be opened'); i.src = URL.createObjectURL(f);

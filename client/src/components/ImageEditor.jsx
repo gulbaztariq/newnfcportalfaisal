@@ -31,7 +31,7 @@ export function aspectOf(cls) {
 }
 
 const RATIOS = [['original', 'Original', null], ['1', '1:1', 1], ['4/3', '4:3', 4 / 3], ['16/9', '16:9', 16 / 9], ['3/1', 'Wide 3:1', 3], ['3/4', '3:4', 3 / 4]];
-const MAX = 1600;
+const MAX = 1920;
 
 function load(file) {
   return new Promise((ok, no) => { const u = URL.createObjectURL(file); const i = new Image(); i.onload = () => ok({ img: i, url: u }); i.onerror = () => { URL.revokeObjectURL(u); no(new Error('load')); }; i.src = u; });
