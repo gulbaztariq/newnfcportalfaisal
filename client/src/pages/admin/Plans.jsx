@@ -52,6 +52,12 @@ export default function Plans() {
                     ))}
                   </div>
                   <ul className="mt-5 flex-1 space-y-2 text-sm">
+                    {kind === 'loyalty' && [
+                      [Number(p.max_campaigns) > 0 ? `${Number(p.max_campaigns)} stamp ${Number(p.max_campaigns) === 1 ? 'campaign' : 'campaigns'}` : 'Unlimited campaigns'],
+                      [Number(p.max_branches) > 0 ? `${Number(p.max_branches)} ${Number(p.max_branches) === 1 ? 'branch' : 'branches'} per campaign` : 'Unlimited branches'],
+                      [Number(p.max_staff) > 0 ? `${Number(p.max_staff)} staff ${Number(p.max_staff) === 1 ? 'account' : 'accounts'} per campaign` : 'Unlimited staff accounts'],
+                      [Array.isArray(p.stamp_designs) ? `${p.stamp_designs.length} stamp card designs` : 'All stamp card designs'],
+                    ].map(([l]) => <li key={l} className="flex items-center gap-2"><Check className="size-4 text-success" /><b className="font-semibold">{l}</b></li>)}
                     {feats.slice(0, 6).map(([k, l]) => <li key={k} className="flex items-center gap-2"><Check className="size-4 text-success" />{l}</li>)}
                     {feats.length > 6 && <li className="text-xs text-muted-foreground">+{feats.length - 6} more features</li>}
                     {kind !== 'loyalty' && <li className="flex items-center gap-2 text-muted-foreground"><Check className="size-4 text-success" />{p.templates.length} templates</li>}
