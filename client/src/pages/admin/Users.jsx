@@ -158,7 +158,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
       <PageHeader title={isAdmin ? 'Staff & roles' : orgOnly ? 'Organisations' : 'Users'} description={orgOnly ? 'Companies with their own users. Make an existing user the organisation admin, then assign existing users to it. Users keep their own plans. The organisation admin adds more users, makes managers and supervisors and chooses what each can do.' : isAdmin ? 'The people who run the admin panel. Staff have a role with permissions, not a plan: make roles on the Roles tab, then give each person one. Staff sign in with an e-mailed code, then a code from their authenticator app (set up on their first sign-in). Add someone with just a name and e-mail; they get an invitation. Lost phone? Reset their authenticator from this list.' : 'Everyone who has an account on the platform.'}>
         {!isAdmin && canManage && <ExportMenu what="users" base="/api/admin/export" />}
         {!isAdmin && MODULES.organisation && canManage && <Button variant={orgOnly ? 'primary' : 'outline'} onClick={() => setPromoting(true)}><Building2 />Add organisation</Button>}
-        {canManage && !orgOnly && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>}
+        {canManage && !orgOnly && isAdmin && <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>} {/* staff only: customers are added by orders, organisations and sign-up */}
       </PageHeader>
       {isAdmin && <div className="mb-5"><Segmented id="staff-tab" value={tab} onChange={setTab} options={[{ value: 'staff', label: 'Staff' }, { value: 'roles', label: `Roles${roles ? ` (${roles.length})` : ''}` }]} /></div>}
       {isAdmin && tab === 'roles' && meta && <StaffRoles roles={roles} modules={meta.modules} reload={() => { loadRoles(); list.reload(); }} />}
@@ -170,7 +170,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search name or e-mail..." />
       </>}>
         <DataTable loading={list.loading} rows={list.rows} columns={columns} selected={selected} onSelect={isAdmin || !canManage ? undefined : setSelected}
-          empty={<EmptyState icon={isAdmin ? ShieldCheck : UsersIcon} title={`No ${isAdmin ? 'admins' : 'users'} found`} action={<Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button>} />} />
+          empty={<EmptyState icon={isAdmin ? ShieldCheck : UsersIcon} title={`No ${isAdmin ? 'admins' : 'users'} found`} action={isAdmin ? <Button onClick={() => openForm()}><Plus />Add {singular.toLowerCase()}</Button> : undefined} />} />
       </TableCard>
       </div>
 
