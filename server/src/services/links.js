@@ -303,10 +303,23 @@ async function subFor(v, userId) {
   return subscription.current(userId || v?.user_id);
 }
 
-const publicInfo = async (link) => ({
-  code: link.code, kind: link.kind, state: stateOf(link), kind_label: KIND_LABEL[link.kind] || null,
-  plan: link.plan_id ? (await M.Plan.findByPk(link.plan_id, { attributes: ['id', 'name'] }))?.name || null : null,
-  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null, vcard_id: link.claimed_at ? link.vcard_id || null : null,
-});
+/** what a plan is for, so the claim page can say it: a loyalty card, a car sticker, a luggage tag, a Wi-Fi page, or a business card */
+const BUSINESS_FEATURES = ['social_links', 'custom_links', 'products_services', 'gallery', 'testimonials', 'products', 'appointments', 'blog', 'custom_pages', 'menu', 'business_hours', 'enquiry_form', 'payment_links'];
+function purposeOf(plan) {
+  if (!plan) return 'card';
+  if (plan.kind === 'loyalty') return 'loyalty';
+  const f = plan.features || {};
+  if (BUSINESS_FEATURES.some((k) => f[k])) return 'card';
+  return (f.car_details && 'car') || (f.bag_details && 'bag') || (f.wifi && 'wifi') || 'card';
+}
 
-module.exports = { startTemplate, userPlan, adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };
+const publicInfo = async (link) => {
+  const plan = link.plan_id ? await M.Plan.findByPk(link.plan_id, { attributes: ['id', 'name', 'kind', 'features'] }) : null;
+  return {
+  code: link.code, kind: link.kind, state: stateOf(link), kind_label: KIND_LABEL[link.kind] || null,
+  plan: plan?.name || null, purpose: link.kind === 'vcard' ? purposeOf(plan) : null,
+  needs: link.kind === 'vcard' ? 'profile' : 'url', preset_url: link.preset_url || null, holder: holderOf(link) || null, vcard_id: link.claimed_at ? link.vcard_id || null : null,
+  };
+};
+
+module.exports = { purposeOf, startTemplate, userPlan, adoptLegacy, holderOf, cleanNames, checkSpec, validateDetails, KINDS, KIND_LABEL, OTP_MINUTES, stateOf, generate, startOtp, checkOtp, ensureUser, claim, completeDetails, reset, transfer, subFor, publicInfo, cleanEmail, checkDestination };

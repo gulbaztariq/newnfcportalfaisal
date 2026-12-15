@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, MailCheck, IdCard, Link2, Star } from 'lucide-react';
+import { ArrowRight, ArrowLeft, MailCheck, IdCard, Link2, Star, Car, Briefcase, Wifi, Stamp } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth, homeFor } from '@/lib/auth';
@@ -12,6 +12,14 @@ const ABOUT = {
   vcard: ['Create your digital business card', 'Enter your e-mail, confirm the code we send you, and this link becomes your card. You will land in your dashboard.'],
   redirect: ['Connect your link', 'Tell us where this link should open, then confirm your e-mail.'],
   review: ['Connect your Google reviews', 'Paste your business review link, then confirm your e-mail.'],
+};
+/* what a card link is for (from its plan): the wording on the claim page. Add a line here for each new kind of plan. */
+const PURPOSE = {
+  card: { label: 'Business card', title: 'Create your digital business card', sub: 'Enter your e-mail, confirm the code we send you, and this link becomes your card. You will land in your dashboard.', hello: 'this card is for you.', icon: IdCard },
+  car: { label: 'Car sticker', title: 'Configure your car sticker', sub: 'Enter your e-mail, confirm the code we send you, and this sticker becomes yours. You will add your car details in your dashboard.', hello: 'this sticker is for you.', icon: Car },
+  bag: { label: 'Luggage tag', title: 'Configure your luggage tag', sub: 'Enter your e-mail, confirm the code we send you, and this tag becomes yours. You will add your bag details in your dashboard.', hello: 'this tag is for you.', icon: Briefcase },
+  wifi: { label: 'Wi-Fi page', title: 'Configure your Wi-Fi page', sub: 'Enter your e-mail, confirm the code we send you, and this link becomes your Wi-Fi page. You will add your network details in your dashboard.', hello: 'this Wi-Fi page is for you.', icon: Wifi },
+  loyalty: { label: 'Loyalty card', title: 'Set up your loyalty card', sub: 'Enter your e-mail, confirm the code we send you, and this link becomes your loyalty card. You will land in your dashboard.', hello: 'this loyalty card is for you.', icon: Stamp },
 };
 const STATE_TEXT = {
   active: ['This link is already in use', 'It has been connected to an e-mail. You can open it from the link you were given.'],
@@ -60,16 +68,18 @@ export default function ClaimLink() {
     const [t, d] = STATE_TEXT[info.state] || ['This link is not available', 'Please try again later.'];
     return <Shell title={t} subtitle={d}><Link to="/login" className="text-sm font-medium text-primary hover:underline">Sign in to manage your links</Link></Shell>;
   }
-  const Icon = ICON[info.kind] || Link2;
-  const [title, sub] = ABOUT[info.kind] || ABOUT.redirect;
+  const P = info.kind === 'vcard' ? PURPOSE[info.purpose] || PURPOSE.card : null;
+  const Icon = P ? P.icon : ICON[info.kind] || Link2;
+  const [title, sub] = P ? [P.title, P.sub] : ABOUT[info.kind] || ABOUT.redirect;
+  const planName = String(info.plan || '').replace(/\s+plan$/i, ''); // plans are often already called "... Plan"
   return (
     <Shell title={step ? 'Check your e-mail' : title} subtitle={step ? `We sent a 6-digit code to ${f.email}. Enter it to finish.` : sub}
       footer={<>Already have links? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link></>}>
       {step === 0 ? (
         <form onSubmit={(e) => { e.preventDefault(); send(); }} noValidate className="space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-primary-soft px-4 py-3 text-sm"><Icon className="size-5 text-primary" /><span><b>{info.kind_label}</b>{info.plan ? <span className="text-muted-foreground"> · {info.plan} plan</span> : null}</span></div>
+          <div className="flex items-center gap-3 rounded-2xl bg-primary-soft px-4 py-3 text-sm"><Icon className="size-5 text-primary" /><span><b>{P ? P.label : info.kind_label}</b>{planName ? <span className="text-muted-foreground"> · {planName} plan</span> : null}</span></div>
           {info.kind === 'vcard' ? (
-            info.holder ? <p className="text-sm">Hello <b>{info.holder}</b>, this card is for you.</p> : null
+            info.holder ? <p className="text-sm">Hello <b>{info.holder}</b>, {P.hello}</p> : null
           ) : (
             <Field label={info.kind === 'review' ? 'Google review link' : 'Where should this link open?'} required error={err.url} hint={info.kind === 'review' ? 'Open your business on Google and copy its "Get more reviews" link.' : 'You can change it later.'}>
               <Input value={f.url} onChange={set('url')} placeholder="https://" autoFocus inputMode="url" />
