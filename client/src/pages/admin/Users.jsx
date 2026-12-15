@@ -16,7 +16,7 @@ import StaffRoles from './StaffRoles';
 import ExportMenu from '@/components/ExportMenu';
 import {
   PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, ButtonLink, Field, Input, Select, Switch, ImageUpload, Badge, StatusBadge,
-  UserCell, Avatar, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, Checkbox, Textarea, useList, useForm, run, confirm,
+  UserCell, Avatar, Tip, Card, CardHeader, CardBody, EmptyState, Skeleton, Segmented, Checkbox, Textarea, useList, useForm, run, confirm,
 } from '@/components/ui';
 
 const blank = { first_name: '', last_name: '', email: '', contact: '', region_code: '', password: '', password_confirmation: '', is_active: true, plan_id: '', avatar: null, role: 'manager', permissions: null, access: 'custom' };
@@ -111,7 +111,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
   };
 
   const columns = [
-    { key: 'user', label: singular, render: (u) => <UserCell user={u} /> },
+    { key: 'user', label: singular, className: 'max-w-[240px]', render: (u) => <UserCell user={u} /> },
     !isAdmin && {
       key: 'type', label: 'Account', render: (u) => (u.is_organisation ? (
         <div className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export default function Users({ role = 'user', orgOnly = false }) {
     },
     isAdmin && { key: 'role', label: 'Role', render: (u) => <Badge tone={u.role === 'admin' || u.role === 'super_admin' ? 'primary' : u.staff_role_name ? 'info' : 'neutral'}>{u.role === 'super_admin' ? 'Super admin' : u.role === 'admin' ? 'Admin' : u.staff_role_name || 'Custom access'}</Badge> },
     isAdmin && { key: 'perm', label: 'Access', render: (u) => <span className="text-xs text-muted-foreground">{u.role === 'admin' || u.role === 'super_admin' ? 'Everything' : `${(() => { const p = Array.isArray(u.permissions) ? u.permissions : meta?.defaults[u.role] || []; return Object.keys(meta?.modules || {}).filter((m) => p.includes(`${m}.view`) || p.includes(`${m}.manage`)).length; })()} modules`}</span> },
-    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.is_organisation ? <span className="text-muted-foreground">-</span> : u.plan || u.loyalty_plan ? <span className="flex flex-wrap gap-1">{u.plan && <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (via card link)' : ''}</Badge>}{u.loyalty_plan && <Badge tone="info">{u.loyalty_plan.name}</Badge>}</span> : <span className="text-muted-foreground">-</span>) },
+    !isAdmin && { key: 'plan', label: 'Plan', render: (u) => (u.plan || u.loyalty_plan ? <span className="flex flex-wrap gap-1">{u.plan && <Badge tone="primary">{u.plan.name}{u.plan_via_link ? ' (via card link)' : ''}</Badge>}{u.loyalty_plan && <Badge tone="info">{u.loyalty_plan.name}</Badge>}</span> : <span className="text-muted-foreground">-</span>) },
     !isAdmin && !orgOnly && { key: 'vcards', label: 'Profiles', render: (u) => <span className="font-medium">{u.vcards_count}</span> },
     orgOnly && { key: 'ocards', label: 'Cards', render: (u) => <span className="text-sm"><b className="font-medium">{u.org_stats?.live_cards ?? 0}</b> live<span className="block text-xs text-muted-foreground">of {u.org_stats?.cards ?? 0}</span></span> },
     orgOnly && { key: 'olinks', label: 'Links', render: (u) => <span className="font-medium">{u.org_stats?.links ?? 0}</span> },
@@ -131,8 +131,8 @@ export default function Users({ role = 'user', orgOnly = false }) {
     orgOnly && { key: 'ostate', label: 'State', render: (u) => (u.org_stats?.suspended ? <Badge tone="danger" dot>Suspended</Badge> : <Badge tone="success" dot>Active</Badge>) },
     orgOnly && { key: 'orenew', label: 'Renewal', render: (u) => (u.org_stats?.contract_renewal ? <span className={cn('text-sm whitespace-nowrap', new Date(u.org_stats.contract_renewal) < new Date() ? 'text-danger' : 'text-muted-foreground')}>{fmtDate(u.org_stats.contract_renewal)}</span> : <span className="text-muted-foreground">-</span>) },
     isAdmin && { key: 'signin', label: 'Sign-in', render: (u) => <div className="text-xs"><Badge tone={u.two_factor_enabled ? 'success' : 'warning'}>{u.two_factor_enabled ? 'Authenticator on' : 'Authenticator not set'}</Badge><p className="mt-1 text-muted-foreground">{u.last_login_at ? `Last: ${fmtDateTime(u.last_login_at)}` : 'Never signed in'}</p></div> },
-    { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <StatusBadge value="verified" /> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
-    { key: 'created', label: 'Joined', className: 'whitespace-nowrap', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
+    { key: 'verified', label: 'E-mail', render: (u) => (u.email_verified_at ? <Tip content="E-mail verified"><span className="inline-grid size-7 place-items-center rounded-full bg-success-soft text-success"><MailCheck className="size-4" /></span></Tip> : <div className="flex gap-1"><Button size="xs" variant="soft" onClick={() => verify(u)}><MailCheck />Verify</Button>{!isAdmin && <Button size="xs" variant="ghost" onClick={() => resend(u)} title="Resend verification e-mail"><Send /></Button>}</div>) },
+    { key: 'created', label: 'Joined', className: 'hidden whitespace-nowrap 2xl:table-cell', render: (u) => <span className="text-muted-foreground">{fmtDate(u.created_at)}</span> },
     { key: 'active', label: 'Active', render: (u) => <Switch size="sm" disabled={u.role === 'super_admin'} checked={u.is_active} onChange={(v) => status(u, v)} /> },
     {
       key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
