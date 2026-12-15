@@ -19,6 +19,7 @@ import { MediaTab, PaymentLinksTab, LegalTab, WifiTab, CarTab, BagTab, QrTab, Ap
 import { GripVertical, Eye, EyeOff, BookOpen, Upload } from 'lucide-react';
 import { Copy } from 'lucide-react';
 import { Film, Package, CalendarClock, Newspaper, FileStack, Wallet as WalletIcon, QrCode as QrIcon, Scale, BarChart3 } from 'lucide-react';
+import { editMany } from '@/components/ImageEditor';
 
 const SOCIAL = [
   ['website', Globe, 'Website'], ['facebook', Facebook, 'Facebook'], ['instagram', Instagram, 'Instagram'], ['twitter', Twitter, 'X / Twitter'],
@@ -525,7 +526,7 @@ function MenuTab({ v, form, vcardId, pages, onPages }) {
       </Card>
       <Card>
         <CardHeader title={`Pages (${pages.length}/30)`} description="Drag to reorder. Changes to pages are saved immediately."
-          actions={<label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{busy ? 'Uploading...' : 'Add pages'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy || pages.length >= 30} onChange={(e) => { upload([...e.target.files]); e.target.value = ''; }} /></label>} />
+          actions={<label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground', busy && 'pointer-events-none opacity-60')}><Upload className="size-4" />{busy ? 'Uploading...' : 'Add pages'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy || pages.length >= 30} onChange={async (e) => { const fl = [...e.target.files]; e.target.value = ''; upload(await editMany(fl, {})); }} /></label>} />
         <CardBody>
           {!pages.length ? <EmptyState icon={BookOpen} title="No pages yet" description="Add JPG, PNG or WebP images, one per page (up to 8 MB each)." /> : (
             <Reorder.Group axis="y" values={pages} onReorder={(o) => onPages(o)} className="space-y-2">
