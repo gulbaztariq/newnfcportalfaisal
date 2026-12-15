@@ -52,3 +52,13 @@ test('a new card starts from a template of the plan, not the site default', asyn
   await plan.setTemplates([a, b]);
   assert.equal((await links.startTemplate(plan, null, b.slug)).id, b.id, 'the default is used when the plan has it');
 });
+
+test('the claim page knows what a plan is for', () => {
+  const { purposeOf } = require('../src/services/links');
+  assert.equal(purposeOf({ kind: 'loyalty', features: {} }), 'loyalty');
+  assert.equal(purposeOf({ kind: 'cards', features: { car_details: true, contact_phone: true } }), 'car');
+  assert.equal(purposeOf({ kind: 'cards', features: { bag_details: true } }), 'bag');
+  assert.equal(purposeOf({ kind: 'cards', features: { wifi: true } }), 'wifi');
+  assert.equal(purposeOf({ kind: 'cards', features: { wifi: true, social_links: true } }), 'card');
+  assert.equal(purposeOf(null), 'card');
+});
