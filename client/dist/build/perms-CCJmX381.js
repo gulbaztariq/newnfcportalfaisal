@@ -1,1 +1,0 @@
-function e(e,t){if(!e)return!1;let n=e.permissions;if(n==null)return!0;let[r,i]=t.split(`.`),a=[`view`,`add`,`edit`,`delete`];return n.includes(`${r}.manage`)||n.includes(t)?!0:i===`view`?a.some(e=>n.includes(`${r}.${e}`)):i===`manage`&&a.every(e=>n.includes(`${r}.${e}`))}export{e as t};
