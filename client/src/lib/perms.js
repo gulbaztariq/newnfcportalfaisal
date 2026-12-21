@@ -4,5 +4,9 @@ export function can(user, key) {
   const list = user.permissions;
   if (list === null || list === undefined) return true;
   const [mod, action] = key.split('.');
-  return list.includes(key) || (action === 'view' && list.includes(`${mod}.manage`));
+  const A = ['view', 'add', 'edit', 'delete'];
+  if (list.includes(`${mod}.manage`) || list.includes(key)) return true;
+  if (action === 'view') return A.some((a) => list.includes(`${mod}.${a}`));
+  if (action === 'manage') return A.every((a) => list.includes(`${mod}.${a}`));
+  return false;
 }

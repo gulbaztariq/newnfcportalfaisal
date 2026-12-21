@@ -18,12 +18,12 @@ function filterMenu(groups, allowed) {
 
 /* Super admin menu: InfyVCards super admin documentation + business modules (orders, finance, inventory) */
 export const adminMenu = (user) => filterMenu([
-  { group: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard', perm: 'dashboard' }, { label: 'Card analytics', icon: BarChart3, to: '/admin/card-analytics', perm: 'dashboard' }, { label: 'Profit analytics', icon: TrendingUp, to: '/admin/analytics', perm: 'analytics' }] },
+  { group: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard' }, { label: 'Card analytics', icon: BarChart3, to: '/admin/card-analytics' }, { label: 'Profit analytics', icon: TrendingUp, to: '/admin/analytics', perm: 'analytics' }] },
   {
     group: 'Sales', items: [
       { label: 'Orders', icon: ShoppingBag, to: '/admin/orders', perm: 'orders' },
       { label: 'Users', icon: Users, to: '/admin/users', perm: 'users' },
-      MODULES.organisation && { label: 'Organisations', icon: Building2, to: '/admin/organisations', perm: 'users' },
+      MODULES.organisation && { label: 'Organisations', icon: Building2, to: '/admin/organisations', perm: 'organisations' },
       { label: 'Profiles', icon: IdCard, to: '/admin/profiles', perm: 'vcards' },
       { label: 'Products', icon: Nfc, to: '/admin/products', perm: 'products' },
       { label: 'Categories', icon: Tags, to: '/admin/product-categories', perm: 'products' },

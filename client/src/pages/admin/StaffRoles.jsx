@@ -19,7 +19,7 @@ export default function StaffRoles({ roles, modules, reload }) {
     try { await run(editing.id ? api.put(`/admin/admins/roles/${editing.id}`, form.values) : api.post('/admin/admins/roles', form.values)); setEditing(null); reload(); } catch (ex) { form.setErrors(ex.errors || {}); } finally { setSaving(false); }
   };
   const remove = async (r) => { if (await confirm({ title: `Delete the role ${r.name}?`, description: 'Roles that staff are using cannot be deleted.' })) { await run(api.delete(`/admin/admins/roles/${r.id}`)).catch(() => {}); reload(); } };
-  const count = (r) => Object.keys(modules).filter((m) => (r.permissions || []).some((k) => k === `${m}.view` || k === `${m}.manage`)).length;
+  const count = (r) => Object.keys(modules).filter((m) => (r.permissions || []).some((k) => k.startsWith(`${m}.`))).length;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -36,7 +36,7 @@ export default function StaffRoles({ roles, modules, reload }) {
                   <div className="min-w-0 flex-1"><p className="truncate font-display text-lg font-semibold">{r.name}</p><p className="text-sm text-muted-foreground">{r.description || 'No description'}</p></div>
                 </div>
                 <div className="flex flex-wrap gap-2"><Badge tone="primary">{count(r)} of {Object.keys(modules).length} modules</Badge><Badge tone="outline"><UsersIcon className="size-3.5" />{r.users_count} staff</Badge></div>
-                <p className="text-xs text-muted-foreground">{Object.entries(modules).filter(([m]) => r.permissions.includes(`${m}.view`) || r.permissions.includes(`${m}.manage`)).map(([, l]) => l).join(', ')}</p>
+                <p className="text-xs text-muted-foreground">{Object.entries(modules).filter(([m]) => r.permissions.some((k) => k.startsWith(`${m}.`))).map(([, l]) => l).join(', ')}</p>
                 <div className="mt-auto flex items-center justify-end gap-2">
                   <Button size="sm" variant="outline" onClick={() => open(r)}><Pencil />Edit</Button>
                   <Button size="icon-sm" variant="danger-soft" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}><Trash2 /></Button>

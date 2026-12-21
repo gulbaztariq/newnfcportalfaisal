@@ -62,3 +62,17 @@ test('the claim page knows what a plan is for', () => {
   assert.equal(purposeOf({ kind: 'cards', features: { wifi: true, social_links: true } }), 'card');
   assert.equal(purposeOf(null), 'card');
 });
+
+test('staff permissions: separate add, edit and delete; the dashboard is open to all staff', () => {
+  const p = require('../src/services/permissions');
+  const u = { role: 'manager', permissions: ['orders.view', 'orders.add', 'users.view', 'users.manage'] };
+  assert.equal(p.can(u, 'orders.add'), true);
+  assert.equal(p.can(u, 'orders.edit'), false);
+  assert.equal(p.can(u, 'orders.delete'), false);
+  assert.equal(p.can(u, 'users.delete'), true); // the old "manage" still means everything
+  assert.equal(p.can({ role: 'manager', permissions: ['finance.edit'] }, 'finance.view'), true);
+  assert.equal(p.can({ role: 'manager', permissions: ['a.view', 'a.add', 'a.edit', 'a.delete'] }, 'a.manage'), true);
+  assert.deepEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(p.actionOf), ['view', 'add', 'edit', 'edit', 'delete']);
+  assert.equal(p.moduleFor(p.ADMIN_PATHS, '/dashboard'), undefined);
+  assert.ok(p.ADMIN_MODULES.organisations && p.ADMIN_MODULES.customers);
+});
