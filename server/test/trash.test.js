@@ -70,6 +70,20 @@ test('finance tables list their deactivated rows tagged with the entity', async 
   }
 });
 
+test('vendor bills and payments list their deactivated rows and reactivate', async () => {
+  const v = await M.Vendor.create({ name: `Ven ${Date.now()}`, type: 'supplier', status: true });
+  const acc = await M.FinanceAccount.create({ name: `VA ${Date.now()}`, type: 'cash', status: true });
+  const bill = await M.VendorBill.create({ vendor_id: v.id, amount: 100, date: new Date().toISOString().slice(0, 10) });
+  const pay = await M.VendorPayment.create({ vendor_id: v.id, amount: 50, account_id: acc.id, date: new Date().toISOString().slice(0, 10) });
+  for (const [path, model, row] of [['vendor-bills', 'VendorBill', bill], ['vendor-payments', 'VendorPayment', pay]]) {
+    assert.equal((await admin.del(`/api/admin/${path}/${row.id}`)).status, 200, path);
+    const l = await admin.get(`/api/admin/${path}?deactivated=1&vendor_id=${v.id}`); assert.equal(l.status, 200, path);
+    const hit = l.body.data.find((x) => x.id === row.id); assert.ok(hit && hit.__entity, path);
+    assert.equal((await admin.post(`/api/admin/reactivate/${hit.__entity}`, { ids: [row.id] })).status, 200, path);
+    assert.ok(await M[model].findByPk(row.id), path);
+  }
+});
+
 test('the wipe tools still remove rows for good', async () => {
   const { als } = require('../src/services/softdelete');
   const u = await makeUser({});
