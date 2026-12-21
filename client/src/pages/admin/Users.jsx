@@ -9,7 +9,7 @@ import { GenerateLinksDialog, ResetMoveDialog, StateBadge, kindLabel } from './L
 import { cn } from '@/lib/cn';
 import api, { toFormData } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { can } from '@/lib/perms';
+import { can, allow } from '@/lib/perms';
 import { fmtDate, fmtDateTime, fullName, label } from '@/lib/format';
 import PermissionMatrix from '@/components/PermissionMatrix';
 import StaffRoles from './StaffRoles';
@@ -139,8 +139,8 @@ export default function Users({ role = 'user', orgOnly = false }) {
       key: '_a', label: '', className: 'text-right', render: (u) => (u.role === 'super_admin' ? <span className="text-xs text-muted-foreground">{u.id === me?.id ? 'This is you · edit it in My account' : 'Super admin account'}</span> : (
         <Actions>
           {!isAdmin && <Action pin icon={Eye} label="View details" onClick={() => navigate(`/admin/users/${u.id}`)} />}
-          {canManage && u.is_organisation && <Action icon={UserPlus} label="Assign users to this organisation" tone="success" onClick={() => setAssignTo(u.id)} />}
-          {cDel && u.is_organisation && <Action icon={Building2} label="Delete organisation (the admin and users become individual users)" tone="danger" onClick={() => dissolveOrg(u)} />}
+          {allow('organisations', 'edit') && u.is_organisation && <Action icon={UserPlus} label="Assign users to this organisation" tone="success" onClick={() => setAssignTo(u.id)} />}
+          {allow('organisations', 'delete') && u.is_organisation && <Action icon={Building2} label="Delete organisation (the admin and users become individual users)" tone="danger" onClick={() => dissolveOrg(u)} />}
           {canManage && !isAdmin && <Action icon={Link2} label="Generate links for this user" tone="success" onClick={() => setLinkFor(u)} />}
           {canManage && !isAdmin && <Action icon={Package} label="Assign plan" tone="success" onClick={() => { setAssignPlan(''); setAssign(u); }} />}
           {canManage && (!isAdmin || u.is_active) && <Action icon={UserCog} label={isAdmin ? 'Log in as this staff member' : 'Impersonate'} tone="warning" onClick={() => impersonate(u)} />}
@@ -417,7 +417,7 @@ function OrgControlCard({ ownerId, profile, onSaved }) {
   };
   return (
     <Card className="lg:col-span-3">
-      <CardHeader icon={ShieldCheck} title="Staff controls" description="Only staff see this: limits, contract and notes" actions={<Button size="sm" variant={profile.suspended ? 'primary' : 'outline'} className={profile.suspended ? '' : 'text-danger'} onClick={toggle} loading={busy}>{profile.suspended ? 'Reactivate organisation' : 'Suspend organisation'}</Button>} />
+      <CardHeader icon={ShieldCheck} title="Staff controls" description="Only staff see this: limits, contract and notes" actions={!allow('organisations', 'edit') ? null : <Button size="sm" variant={profile.suspended ? 'primary' : 'outline'} className={profile.suspended ? '' : 'text-danger'} onClick={toggle} loading={busy}>{profile.suspended ? 'Reactivate organisation' : 'Suspend organisation'}</Button>} />
       <CardBody className="space-y-4">
         {profile.suspended && <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger">This organisation is suspended: all its cards are offline.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -427,7 +427,7 @@ function OrgControlCard({ ownerId, profile, onSaved }) {
           <Field label="Contract renewal" error={errs.contract_renewal}><Input type="date" value={f.contract_renewal} onChange={(e) => set('contract_renewal', e.target.value)} /></Field>
         </div>
         <Field label="Notes" hint="Contract terms, agreements, anything to remember"><Textarea rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
-        <div className="flex justify-end"><Button onClick={() => save()} loading={busy}>Save</Button></div>
+        {allow('organisations', 'edit') && <div className="flex justify-end"><Button onClick={() => save()} loading={busy}>Save</Button></div>}
       </CardBody>
     </Card>
   );
@@ -515,7 +515,7 @@ function OrganisationCard({ u, onChanged }) {
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-3">
       <Card>
-        <CardHeader icon={Building2} title="Organisation" actions={<Button size="sm" variant="outline" className="text-danger" onClick={dissolve}><Trash2 />Delete organisation</Button>} />
+        <CardHeader icon={Building2} title="Organisation" actions={allow('organisations', 'delete') ? <Button size="sm" variant="outline" className="text-danger" onClick={dissolve}><Trash2 />Delete organisation</Button> : null} />
         <CardBody className="space-y-4">
           <div className="flex items-center gap-3">
             {o.logo ? <img src={o.logo} alt="" className="size-14 rounded-2xl border border-border object-contain p-1" /> : <span className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary"><Building2 className="size-6" /></span>}
@@ -529,9 +529,9 @@ function OrganisationCard({ u, onChanged }) {
       </Card>
       <Card className="overflow-hidden lg:col-span-2">
         <CardHeader icon={UsersIcon} title={`Users (${o.members.length})`} actions={<div className="flex gap-2">
-          <ButtonLink as={Link} to={`/admin/orders/new?organisation=${u.id}`} size="sm" variant="outline"><ShoppingBag />New order</ButtonLink>
-          <Button size="sm" variant="outline" onClick={() => setImporting(true)}><Upload />Import CSV</Button>
-          <Button size="sm" onClick={() => setAdding(true)}><UserPlus />Assign users</Button>
+          {allow('orders', 'add') && <ButtonLink as={Link} to={`/admin/orders/new?organisation=${u.id}`} size="sm" variant="outline"><ShoppingBag />New order</ButtonLink>}
+          {allow('organisations', 'edit') && <Button size="sm" variant="outline" onClick={() => setImporting(true)}><Upload />Import CSV</Button>}
+          {allow('organisations', 'edit') && <Button size="sm" onClick={() => setAdding(true)}><UserPlus />Assign users</Button>}
         </div>} />
         <DataTable rows={o.members} empty={<EmptyState icon={UsersIcon} title="No users yet" description="Import them from a CSV file, or the organisation adds them from its own portal." />} columns={[
           { key: 'u', label: 'User', render: (m) => <UserCell user={m} to={`/admin/users/${m.id}`} /> },
@@ -539,9 +539,9 @@ function OrganisationCard({ u, onChanged }) {
           { key: 's', label: 'Status', render: (m) => <Badge tone={ORG_STATUS_TONE[m.org_status || 'active']} dot>{label(m.org_status || 'active')}</Badge> },
           { key: 'l', label: 'Last login', render: (m) => <span className="text-muted-foreground">{fmtDate(m.last_login_at)}</span> },
           { key: 'a', label: '', render: (m) => <Actions>
-            <Action icon={UserCog} label="Impersonate" tone="warning" onClick={() => run(api.post(`/admin/users/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})} />
-            <Action icon={ShieldCheck} label="Make this user the organisation admin" tone="success" onClick={() => makeOwner(m)} />
-            <Action icon={UserMinus} label="Remove from organisation" tone="danger" onClick={async () => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'They become an individual user again and keep their plan and cards.' })) { await run(api.delete(`/admin/users/${u.id}/organisation/members/${m.id}`)).catch(() => {}); onChanged(); setRev((r) => r + 1); } }} />
+            <Action icon={UserCog} label="Impersonate" tone="warning" hidden={!allow('users', 'edit')} onClick={() => run(api.post(`/admin/users/${m.id}/impersonate`)).then(() => { window.location.href = '/user/dashboard'; }).catch(() => {})} />
+            <Action icon={ShieldCheck} label="Make this user the organisation admin" tone="success" hidden={!allow('organisations', 'edit')} onClick={() => makeOwner(m)} />
+            <Action icon={UserMinus} label="Remove from organisation" tone="danger" hidden={!allow('organisations', 'edit')} onClick={async () => { if (await confirm({ title: `Remove ${fullName(m)}?`, description: 'They become an individual user again and keep their plan and cards.' })) { await run(api.delete(`/admin/users/${u.id}/organisation/members/${m.id}`)).catch(() => {}); onChanged(); setRev((r) => r + 1); } }} />
           </Actions> },
         ]} />
       </Card>

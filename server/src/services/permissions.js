@@ -85,7 +85,7 @@ const clean = (list, company) => {
 
 /* admin API path prefix -> module */
 const ADMIN_PATHS = [
-  [/^\/(users|admins)/, 'users'], [/^\/vcards/, 'vcards'], [/^\/templates/, 'templates'], [/^\/(short-links|links)/, 'shortlinks'],
+  [/^\/users\/[^/]+\/organisation/, 'organisations'], [/^\/(users|admins)/, 'users'], [/^\/vcards/, 'vcards'], [/^\/templates/, 'templates'], [/^\/(short-links|links)/, 'shortlinks'],
   [/^\/custom-domains/, 'domains'], [/^\/whatsapp-stores/, 'stores'], [/^\/(nfc-cards|product-categories|products)/, 'products'], [/^\/(nfc-orders|orders|orders-meta|order-sources|sample-orders)/, 'orders'], [/^\/organisations/, 'organisations'], [/^\/(customers|guest-customers|contact-tags)/, 'customers'],
   [/^\/invoices/, 'invoices'], [/^\/(finance|expenses|partners|accounts|courier-settlements)/, 'finance'],
   [/^\/(inventory|vendors|purchases|stock)/, 'inventory'], [/^\/analytics/, 'analytics'],
