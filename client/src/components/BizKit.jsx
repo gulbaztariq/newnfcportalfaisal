@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { FileText, Info, Plus, Pencil, Trash2, UploadCloud, X, ExternalLink } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell } from 'recharts';
 import api, { toFormData } from '@/lib/api';
+import { useOffList } from '@/lib/deactivated';
 import { cn } from '@/lib/cn';
 import {
   TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, Field, Input, Textarea, Select, Switch, Segmented, Pagination,
@@ -88,15 +89,17 @@ export function RangePicker({ range, id = 'range' }) {
 }
 
 /* ------------------------------------------------------------------ data */
-export function useFetch(url, params) {
+export function useFetch(url, params, list = false) {
   const [state, setState] = useState({ data: null, loading: true });
+  const off = useOffList(list ? url : null); // list = true: this is the page's main list, so it gets the Deactivated view
   const key = JSON.stringify(params || {});
   const load = useCallback(async () => {
     if (!url) return;
     setState((s) => ({ ...s, loading: true }));
     try { const { data } = await api.get(url, { params }); setState({ data, loading: false }); } catch (e) { toast.error(e.message); setState((s) => ({ ...s, loading: false, error: e })); }
-  }, [url, key]); // eslint-disable-line
+  }, [url, key, off]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const f = () => load(); window.addEventListener('deactivated:changed', f); return () => window.removeEventListener('deactivated:changed', f); }, [load]);
   return { ...state, reload: load };
 }
 /** Unpaged option list: useLookup('/admin/finance/accounts', (a) => ({ value: a.id, label: a.name })) */
