@@ -16,4 +16,6 @@ const sequelize = db.dialect === 'sqlite'
       logging: isProd ? false : false,
     });
 
+require('./services/softdelete').patchDefine(sequelize); // "delete" deactivates instead of removing rows
+
 module.exports = sequelize;

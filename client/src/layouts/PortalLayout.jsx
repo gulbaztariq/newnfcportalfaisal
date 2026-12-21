@@ -15,6 +15,7 @@ import { fullName, label } from '@/lib/format';
 import Logo, { LogoMark } from '@/components/Logo';
 import { Avatar, Button, ButtonLink, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Sheet, Tip } from '@/components/ui';
 import { adminMenu, userMenu, flatten } from './menus';
+import { DeactivatedToggle } from '@/lib/deactivated';
 import { AnnouncementsProvider, AnnouncementBell, AnnouncementBanner } from '@/components/Announcements';
 
 function isActive(pathname, to) { return pathname === to || pathname.startsWith(`${to}/`); }
@@ -217,6 +218,7 @@ export default function PortalLayout({ area }) {
           <button type="button" aria-label="Search pages" onClick={() => setCmd(true)} className="ml-auto flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border bg-muted/60 text-sm sm:w-auto sm:min-w-0 sm:flex-1 sm:max-w-xs sm:justify-start sm:px-3 text-muted-foreground transition hover:border-primary/40 md:ml-8">
             <Search className="size-4 shrink-0" /><span className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-left sm:block">Go to a page...</span><span className="hidden shrink-0 sm:inline-flex"><Kbd>Ctrl K</Kbd></span>
           </button>
+          {area === 'admin' && <DeactivatedToggle />}
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {area === 'user' && canCreate && <ButtonLink as={Link} to="/user/profiles/create" size="sm" className="hidden sm:inline-flex"><Plus />New Profile</ButtonLink>}
             <AnnouncementBell />

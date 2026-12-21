@@ -74,7 +74,8 @@ api.use((req, _res, next) => {
 });
 api.use(loadUser);
 api.use('/auth', require('./routes/auth').router);
-api.use('/admin', require('./services/trash').middleware); // admin deletes are kept in Recently deleted
+api.use(require('./services/trash').middleware); // files of deleted (deactivated) rows stay
+api.use('/admin', require('./services/softdelete').middleware); // ?deactivated=1 lists, /tools removes for good
 api.use('/admin', require('./routes/admin'));
 api.use('/user', require('./routes/user'));
 api.use('/public', require('./routes/public').api);
@@ -151,7 +152,7 @@ app.use((req, res) => res.status(404).send(errorPage(404, 'Oops, the page you ar
 app.use((err, req, res, _next) => {
   let status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 422 : 500);
   let message = err.code === 'LIMIT_FILE_SIZE' ? 'The file is too large' : err.message;
-  if (err.name === 'SequelizeUniqueConstraintError') { status = 422; message = 'This value is already taken'; }
+  if (err.name === 'SequelizeUniqueConstraintError') { status = 422; message = 'This value is already taken (it may belong to a deactivated item: reactivate that one instead)'; }
   if (err.name === 'SequelizeForeignKeyConstraintError') { status = 422; message = 'This record is in use and cannot be changed'; }
   if (status >= 500) { console.error(err); message = config.isProd ? 'Server error' : message; }
   if (req.originalUrl.startsWith('/api')) return res.status(status).json({ message, errors: err.errors && !Array.isArray(err.errors) ? err.errors : undefined });
