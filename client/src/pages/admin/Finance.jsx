@@ -1,5 +1,6 @@
 /* Finance: profit analytics, unified ledger, expenses / income, accounts & partners, courier COD settlements */
 import { MODULES } from '@/lib/modules';
+import { allow } from '@/lib/perms';
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -341,7 +342,7 @@ export function Expenses() {
     <>
       <PageHeader eyebrow="Finance" title={isExp ? 'Expenses' : 'Other income'} description={isExp ? 'Record business expenses with the bill or receipt, who paid it and from which account. Expenses reduce net profit.' : 'Income outside orders and subscriptions (services, commissions, refunds received). Added to revenue.'}>
         <Segmented id="exp-type" value={type} onChange={(t) => { setType(t); setSelected([]); setF({ category: '' }); }} options={[{ value: 'expense', label: 'Expenses', icon: ArrowUpRight }, { value: 'income', label: 'Income', icon: ArrowDownLeft }]} />
-        <Button onClick={() => openForm()}><Plus />Add {noun}</Button>
+        {allow('finance', 'add') && <Button onClick={() => openForm()}><Plus />Add {noun}</Button>}
       </PageHeader>
 
       {loading && !data ? <TileSkeleton n={3} /> : (
@@ -353,7 +354,7 @@ export function Expenses() {
       )}
 
       <TableCard title={isExp ? 'Expense entries' : 'Income entries'} toolbar={<>
-        {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
+        {allow('finance', 'delete') && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
         <FilterSelect value={month} onChange={setMonth} placeholder="All months" options={monthsBack(12).map((m) => ({ value: m, label: monthLabel(m) }))} />
         <FilterSelect value={flt.category} onChange={(v) => setF({ category: v })} placeholder="All categories" options={cats} />
         <FilterSelect value={flt.partner_id} onChange={(v) => setF({ partner_id: v })} placeholder="All partners" options={partners} />
@@ -373,7 +374,7 @@ export function Expenses() {
             { key: 'payment_method', label: 'Method', render: (r) => r.payment_method || <span className="text-muted-foreground">-</span> },
             { key: 'status', label: 'Status', render: (r) => <Badge tone={r.status === 'unpaid' ? 'warning' : 'success'} dot>{r.status === 'unpaid' ? (isExp ? 'Unpaid' : 'Pending') : (isExp ? 'Paid' : 'Received')}</Badge> },
             { key: 'attachment', label: 'Receipt', className: 'text-center', render: (r) => <AttachmentLink url={r.attachment} /> },
-            { key: '_a', label: '', className: 'text-right', render: (r) => <Actions><Action icon={Pencil} label="Edit" tone="info" onClick={() => openForm(r)} /><Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(r)} /></Actions> },
+            { key: '_a', label: '', className: 'text-right', render: (r) => <Actions><Action icon={Pencil} label="Edit" tone="info" hidden={!allow('finance', 'edit')} onClick={() => openForm(r)} /><Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('finance', 'delete')} onClick={() => remove(r)} /></Actions> },
           ]} />
         {rows.length > 0 && <TotalsRow><TotalItem label="Entries">{rows.length}</TotalItem><TotalItem label={isExp ? 'Paid' : 'Received'}>{pkr(paid)}</TotalItem><TotalItem label="Pending">{pkr(total - paid)}</TotalItem><TotalItem label="Total">{pkr(total)}</TotalItem></TotalsRow>}
         <ClientPager pager={pager} />

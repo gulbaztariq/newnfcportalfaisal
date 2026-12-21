@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { setPermUser } from '@/lib/perms';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Command } from 'cmdk';
@@ -157,6 +158,7 @@ export default function PortalLayout({ area }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('sidebar') === 'collapsed'; } catch { return false; } });
+  setPermUser(user); // lets pages hide the buttons the person's role does not allow
   const [mobile, setMobile] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [sub, setSub] = useState(undefined); // undefined while loading: the card shows the account, never a false "No plan"

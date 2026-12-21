@@ -35,8 +35,8 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader eyebrow="Overview" title={`${greet}, ${user.first_name}`} description="Here's what's happening across your platform today.">
-        <ButtonLink as={Link} to="/admin/users" variant="outline"><Plus />Add user</ButtonLink>
-        <ButtonLink as={Link} to="/admin/orders/new"><ShoppingBag />New order</ButtonLink>
+        {can(user, 'users.add') && <ButtonLink as={Link} to="/admin/users" variant="outline"><Plus />Add user</ButtonLink>}
+        {can(user, 'orders.add') && <ButtonLink as={Link} to="/admin/orders/new"><ShoppingBag />New order</ButtonLink>}
       </PageHeader>
 
       {d.business && (

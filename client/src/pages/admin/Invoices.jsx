@@ -1,5 +1,6 @@
 /* Invoices: list with summary, editor with live totals + template picker, detail with live preview, payments and sending */
 import { useEffect, useMemo, useState } from 'react';
+import { allow } from '@/lib/perms';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -138,7 +139,7 @@ export function Invoices() {
   return (
     <>
       <PageHeader eyebrow="Billing" title="Invoices" description="Invoices for orders, subscriptions and manual sales. Share them online, send by e-mail or WhatsApp, download PDFs and record payments.">
-        <ButtonLink as={Link} to="/admin/invoices/create"><Plus />New invoice</ButtonLink>
+        {allow('invoices', 'add') && <ButtonLink as={Link} to="/admin/invoices/create"><Plus />New invoice</ButtonLink>}
       </PageHeader>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {s ? <>
@@ -166,9 +167,9 @@ export function Invoices() {
             { key: '_a', label: '', className: 'text-right', render: (i) => (
               <Actions>
                 <Action icon={Eye} label="View" to={`/admin/invoices/${i.id}`} />
-                <Action icon={Pencil} label="Edit" tone="info" to={`/admin/invoices/${i.id}/edit`} />
+                <Action icon={Pencil} label="Edit" tone="info" hidden={!allow('invoices', 'edit')} to={`/admin/invoices/${i.id}/edit`} />
                 <Action icon={Download} label="Download PDF" tone="success" href={`/api/admin/invoices/${i.id}/pdf`} />
-                <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(i)} />
+                <Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('invoices', 'delete')} onClick={() => remove(i)} />
               </Actions>
             ) },
           ]} />

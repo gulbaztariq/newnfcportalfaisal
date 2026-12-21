@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { allow } from '@/lib/perms';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Plus, Pencil, Trash2, Star, Package, Check, ArrowLeft, Users, IdCard, Clock, HardDrive, Eye, Download, Store, Receipt, Stamp } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function Plans() {
   return (
     <>
       <PageHeader title="Plans" description={kind === 'loyalty' ? 'Loyalty plans for restaurants and shops: stamp cards with a limit on how many customers can register. Held alongside a business card plan.' : 'Subscription plans, pricing and the features each plan unlocks.'}>
-        <ButtonLink as={Link} to={`/admin/plans/create?kind=${kind}`}><Plus />{kind === 'loyalty' ? 'New loyalty plan' : 'New plan'}</ButtonLink>
+        {allow('plans', 'add') && <ButtonLink as={Link} to={`/admin/plans/create?kind=${kind}`}><Plus />{kind === 'loyalty' ? 'New loyalty plan' : 'New plan'}</ButtonLink>}
       </PageHeader>
       <Segmented id="plankind" className="mb-5" value={kind} onChange={setKind} options={[{ value: 'cards', label: 'Business card plans' }, { value: 'loyalty', label: 'Loyalty plans' }]} />
       {!rows ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-96 rounded-3xl" />)}</div> : !rows.length ? <Card><EmptyState icon={Package} title={kind === 'loyalty' ? 'No loyalty plans yet' : 'No plans yet'} description={kind === 'loyalty' ? 'Create one, for example "Starter: up to 100 customers".' : undefined} /></Card> : (
@@ -66,7 +67,7 @@ export default function Plans() {
                     <ButtonLink as={Link} to={`/admin/plans/${p.id}/edit`} variant="soft" size="sm" className="flex-1"><Pencil />Edit</ButtonLink>
                     <Tip content="Download PDF"><a href={`/api/admin/plans/${p.id}/pdf`} className="grid size-8 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-primary hover:text-primary"><Download className="size-4" /></a></Tip>
                     {!p.is_default && kind !== 'loyalty' && <Tip content="Make default"><Button variant="outline" size="icon-sm" onClick={() => makeDefault(p)}><Star /></Button></Tip>}
-                    {!p.is_default && <Tip content="Delete"><Button variant="danger-soft" size="icon-sm" onClick={() => remove(p)}><Trash2 /></Button></Tip>}
+                    {!p.is_default && allow('plans', 'delete') && <Tip content="Delete"><Button variant="danger-soft" size="icon-sm" onClick={() => remove(p)}><Trash2 /></Button></Tip>}
                   </div>
                 </Card>
               </motion.div>

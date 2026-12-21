@@ -1,5 +1,6 @@
 /* Vendors (printing houses, suppliers, couriers): balances, rates, stock held, bills and payments */
 import { useRef, useState } from 'react';
+import { allow } from '@/lib/perms';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Factory, Plus, Pencil, Trash2, Eye, ArrowLeft, Phone, Mail, MapPin, Boxes, Tag, FileText, HandCoins, X, Printer, Truck, Package, Building2 } from 'lucide-react';
 import api from '@/lib/api';
@@ -100,7 +101,7 @@ export function Vendors() {
   return (
     <>
       <PageHeader eyebrow="Vendors" title="Vendors" description="Printing houses, material suppliers and couriers you work with. Track their rates, the stock they hold for you, bills and what you still owe.">
-        <Button onClick={() => setDialog({ open: true, vendor: null })}><Plus />Add vendor</Button>
+        {allow('inventory', 'add') && <Button onClick={() => setDialog({ open: true, vendor: null })}><Plus />Add vendor</Button>}
       </PageHeader>
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <FadeIn><Tile label="Total billed" value={pkr(sum(all, 'billed'))} sub={`${all.length} vendor(s)`} /></FadeIn>
@@ -124,8 +125,8 @@ export function Vendors() {
             { key: '_a', label: '', className: 'text-right', render: (v) => (
               <div onClick={(e) => e.stopPropagation()}><Actions>
                 <Action icon={Eye} label="Open" to={`/admin/vendors/${v.id}`} />
-                <Action icon={Pencil} label="Edit" tone="info" onClick={() => setDialog({ open: true, vendor: v })} />
-                <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(v)} />
+                <Action icon={Pencil} label="Edit" tone="info" hidden={!allow('inventory', 'edit')} onClick={() => setDialog({ open: true, vendor: v })} />
+                <Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('inventory', 'delete')} onClick={() => remove(v)} />
               </Actions></div>
             ) },
           ]} />

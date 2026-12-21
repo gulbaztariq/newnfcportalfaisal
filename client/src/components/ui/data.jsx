@@ -207,7 +207,8 @@ const ACTION = {
   danger: 'hover:bg-danger-soft hover:text-danger',
 };
 /** Icon-only row action with tooltip */
-export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href, pin, ...rest }) { // eslint-disable-line no-unused-vars
+export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href, pin, hidden, ...rest }) { // eslint-disable-line no-unused-vars
+  if (hidden) return null; // an action the person's role does not allow
   const cls = cn('grid size-8 place-items-center rounded-lg text-muted-foreground transition cursor-pointer', ACTION[tone]);
   const el = to ? <Link to={to} className={cls} aria-label={label}><Icon className="size-4" /></Link>
     : href ? <a href={href} className={cls} aria-label={label} {...rest}><Icon className="size-4" /></a>
@@ -220,8 +221,8 @@ export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href,
  */
 export function Actions({ children, max = 3 }) {
   const navigate = useNavigate();
-  const items = Children.toArray(children).filter(isValidElement);
-  if (items.length <= max || !items.every((el) => el.type === Action)) return <div className="flex items-center justify-end gap-0.5">{children}</div>;
+  const items = Children.toArray(children).filter((el) => isValidElement(el) && !el.props.hidden);
+  if (items.length <= max || !items.every((el) => el.type === Action)) return <div className="flex items-center justify-end gap-0.5">{items}</div>;
   const pinned = items.filter((el) => el.props.pin);
   const inline = (pinned.length ? pinned : items.slice(0, max - 1)).slice(0, max - 1);
   const rest = items.filter((el) => !inline.includes(el));
