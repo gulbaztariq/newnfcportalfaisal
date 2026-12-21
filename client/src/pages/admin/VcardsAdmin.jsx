@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { allow } from '@/lib/perms';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
-import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, CopyPlus, Plus } from 'lucide-react';
+import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, CopyPlus } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -83,10 +83,6 @@ export function Vcards() {
   const [cloneTo, setCloneTo] = useState('');
   const [users, setUsers] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [addForm, setAddForm] = useState({ user_id: '', name: '', template_id: '' });
-  const openAdd = () => { setAddForm({ user_id: '', name: '', template_id: '' }); setAdding(true); if (!users.length) api.get('/admin/users', { params: { per_page: 100, role: 'user' } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${fullName(u)} (${u.email})` })))); };
-  const addCard = async () => { setBusy(true); try { await run(api.post('/admin/vcards', addForm)); setAdding(false); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   const removeMany = async () => {
     if (!(await confirm({ title: `Delete ${selected.length} ${selected.length === 1 ? 'profile' : 'profiles'}?`, description: 'Their public links stop working immediately.' }))) return;
     await run(api.post('/admin/vcards/bulk-delete', { ids: selected })).catch(() => {}); setSelected([]); list.reload();
@@ -95,7 +91,7 @@ export function Vcards() {
   const clone = async () => { setBusy(true); try { await run(api.post(`/admin/vcards/${cloning.id}/clone`, { user_id: cloneTo })); setCloning(null); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   return (
     <>
-      <PageHeader title="Profiles" description="Every digital card created on the platform.">{allow('vcards', 'add') && <Button onClick={openAdd}><Plus />Add Profile</Button>}</PageHeader>
+      <PageHeader title="Profiles" description="Every digital card created on the platform."/>
       <TableCard title="All Profiles" list={list} toolbar={<>
         {allow('vcards', 'delete') && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
         <FilterSelect value={list.params.template_id} onChange={(v) => list.set({ template_id: v })} placeholder="All templates" options={templates.map((t) => ({ value: t.id, label: templates.filter((x) => x.name === t.name).length > 1 ? `${t.name} (#${t.id})` : t.name }))} />
@@ -131,14 +127,6 @@ export function Vcards() {
           },
         ]} />
       </TableCard>
-      <Dialog open={adding} onOpenChange={setAdding} size="sm" icon={Plus} title="Add a profile" description="Creates a new card and assigns it to a user. The card link is generated automatically and cannot be changed later. One user can own many cards under one login."
-        footer={<><Button variant="outline" onClick={() => setAdding(false)}>Cancel</Button><Button onClick={addCard} loading={busy} disabled={!addForm.user_id}>Create and assign</Button></>}>
-        <div className="grid gap-4">
-          <Field label="Assign to" required><Select value={addForm.user_id} onChange={(x) => setAddForm((f) => ({ ...f, user_id: x }))} options={users} placeholder="Choose a user" /></Field>
-          <Field label="Card name" hint="Optional. Defaults to the user's name."><Input value={addForm.name} onChange={(e) => setAddForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Sales team card" /></Field>
-          <Field label="Template" hint="Optional. The default template is used if left empty."><Select value={addForm.template_id} onChange={(x) => setAddForm((f) => ({ ...f, template_id: x }))} allowEmpty placeholder="Default template" options={templates.map((t) => ({ value: t.id, label: t.name }))} /></Field>
-        </div>
-      </Dialog>
       <Dialog open={!!cloning} onOpenChange={(o) => !o && setCloning(null)} size="sm" icon={CopyPlus} title={`Clone ${cloning?.name || ''}`} description="Creates a copy with all sections. Pick who should own the copy."
         footer={<><Button variant="outline" onClick={() => setCloning(null)}>Cancel</Button><Button onClick={clone} loading={busy}>Clone Profile</Button></>}>
         <Field label="Owner"><Select value={cloneTo} onChange={setCloneTo} options={users.length ? users : cloning?.user ? [{ value: cloning.user.id, label: `${cloning.user.first_name} ${cloning.user.last_name}` }] : []} /></Field>
