@@ -1,5 +1,6 @@
 /* Inventory: items with stock per location, adjustments / transfers, movement history, purchases & imports with landed cost */
 import { Fragment, useState } from 'react';
+import { allow } from '@/lib/perms';
 import { Link } from 'react-router-dom';
 import {
   Boxes, Plus, Pencil, Trash2, SlidersHorizontal, ArrowLeftRight, AlertTriangle, Warehouse, History, ShoppingCart, Eye, Globe2, Home, PackagePlus, X, Calculator, MapPin,
@@ -93,7 +94,7 @@ export function InventoryItems() {
   return (
     <>
       <PageHeader eyebrow="Inventory" title="Inventory items" description="Blank cards, NFC chips, tags, standees and packaging. Stock is tracked per location (main store or at a printing vendor) and valued at the weighted average landed cost.">
-        <Button onClick={() => openForm()}><Plus />Add item</Button>
+        {allow('inventory', 'add') && <Button onClick={() => openForm()}><Plus />Add item</Button>}
       </PageHeader>
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <FadeIn><Tile label="Items" value={items.length} sub={`${items.filter((i) => i.status).length} active`} /></FadeIn>
@@ -128,8 +129,8 @@ export function InventoryItems() {
               <Actions>
                 <Action icon={SlidersHorizontal} label="Adjust stock" tone="warning" onClick={() => setAdjust(i)} />
                 <Action icon={ArrowLeftRight} label="Transfer" tone="success" onClick={() => setTransfer(i)} />
-                <Action icon={Pencil} label="Edit" tone="info" onClick={() => openForm(i)} />
-                <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(i)} />
+                <Action icon={Pencil} label="Edit" tone="info" hidden={!allow('inventory', 'edit')} onClick={() => openForm(i)} />
+                <Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('inventory', 'delete')} onClick={() => remove(i)} />
               </Actions>
             ) },
           ]} />
@@ -456,7 +457,7 @@ export function Purchases() {
   return (
     <>
       <PageHeader eyebrow="Inventory" title="Purchases & imports" description="Buy stock locally or import it. Shipping, customs duty and clearing are spread across the items by value to get the true landed cost per unit.">
-        <Button onClick={() => setOpen(true)}><Plus />New purchase / import</Button>
+        {allow('inventory', 'add') && <Button onClick={() => setOpen(true)}><Plus />New purchase / import</Button>}
       </PageHeader>
       <TableCard title="Purchase history" list={list} toolbar={
         <Segmented id="pur-kind" size="sm" value={kind} onChange={(x) => list.set({ is_import: x })} options={[{ value: '', label: 'All' }, { value: '0', label: 'Local' }, { value: '1', label: 'Imports' }]} />

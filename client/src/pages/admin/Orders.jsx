@@ -1,5 +1,6 @@
 /* Admin: orders (shop + portal + manual) with workflow, Leopards courier, invoices, NFC writing; products with costing */
 import { MODULES } from '@/lib/modules';
+import { allow } from '@/lib/perms';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ContactTags } from './ContactTags';
@@ -54,7 +55,7 @@ export function Orders() {
       <PageHeader title="Orders" description="Website shop, portal and manual orders: design, printing, Leopards dispatch, delivery and payment in one place.">
         {MODULES.courierSync && <Tip content="Refresh Leopards tracking for every dispatched order"><Button variant="outline" onClick={sync} loading={syncing}><RefreshCw />Sync courier</Button></Tip>}
         <ButtonLink as={Link} to="/admin/order-sources" variant="outline"><Globe />Order sources</ButtonLink>
-        <ButtonLink as={Link} to="/admin/orders/new"><Plus />New order</ButtonLink>
+        {allow('orders', 'add') && <ButtonLink as={Link} to="/admin/orders/new"><Plus />New order</ButtonLink>}
       </PageHeader>
       <div className="mb-4"><Segmented id="orders-view" value={view} onChange={(v) => setSp(v === 'orders' ? {} : { view: v }, { replace: true })} options={[{ value: 'orders', label: 'Orders' }, { value: 'guests', label: 'Guest customers' }, { value: 'tags', label: 'Contact tags' }]} /></div>
       {view === 'tags' ? (

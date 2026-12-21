@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { allow } from '@/lib/perms';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, CopyPlus, Plus } from 'lucide-react';
@@ -94,9 +95,9 @@ export function Vcards() {
   const clone = async () => { setBusy(true); try { await run(api.post(`/admin/vcards/${cloning.id}/clone`, { user_id: cloneTo })); setCloning(null); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   return (
     <>
-      <PageHeader title="Profiles" description="Every digital card created on the platform."><Button onClick={openAdd}><Plus />Add Profile</Button></PageHeader>
+      <PageHeader title="Profiles" description="Every digital card created on the platform.">{allow('vcards', 'add') && <Button onClick={openAdd}><Plus />Add Profile</Button>}</PageHeader>
       <TableCard title="All Profiles" list={list} toolbar={<>
-        {selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
+        {allow('vcards', 'delete') && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
         <FilterSelect value={list.params.template_id} onChange={(v) => list.set({ template_id: v })} placeholder="All templates" options={templates.map((t) => ({ value: t.id, label: templates.filter((x) => x.name === t.name).length > 1 ? `${t.name} (#${t.id})` : t.name }))} />
         <FilterSelect value={list.params.status} onChange={(v) => list.set({ status: v })} placeholder="All statuses" options={[{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }]} />
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder="Search profiles..." />
@@ -124,7 +125,7 @@ export function Vcards() {
                 <Action icon={Eye} label="Preview" href={url(v)} target="_blank" rel="noreferrer" />
                 <Action icon={Copy} label="Copy preview URL" tone="info" onClick={() => copy(v)} />
                 <Action icon={CopyPlus} label="Clone" tone="success" onClick={() => openClone(v)} />
-                <Action icon={Trash2} label="Delete" tone="danger" onClick={() => remove(v)} />
+                <Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('vcards', 'delete')} onClick={() => remove(v)} />
               </Actions>
             ),
           },

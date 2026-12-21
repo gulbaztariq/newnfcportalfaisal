@@ -2,6 +2,7 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { Plus, Eye, Pencil, Trash2 } from 'lucide-react';
 import api, { toFormData } from '@/lib/api';
+import { usePerm } from '@/lib/perms';
 import {
   PageHeader, TableCard, DataTable, SearchInput, FilterSelect, Action, Actions, Dialog, Button, Field, Input, Textarea, Select, Switch, ImageUpload,
   useList, useForm, run, confirm, EmptyState,
@@ -30,8 +31,10 @@ function FormField({ f, form, options }) {
   return <Field label={f.label} htmlFor={`f-${f.name}`} required={f.required} error={err} hint={f.hint} className={f.half ? '' : 'sm:col-span-2'}>{control}</Field>;
 }
 
-export default function CrudPage({ title, description, endpoint, singular, icon, columns, fields = [], filters = [], canCreate = true, canEdit = true, canDelete = true, view, defaults = {}, size = 'md', searchPlaceholder, headerActions, bulkDelete }) {
+export default function CrudPage({ title, description, endpoint, singular, icon, columns, fields = [], filters = [], canCreate: canCreateIn = true, canEdit: canEditIn = true, canDelete: canDeleteIn = true, view, defaults = {}, size = 'md', searchPlaceholder, headerActions, bulkDelete }) {
   const list = useList(endpoint);
+  const perm = usePerm(endpoint); // staff: only the buttons their role allows
+  const canCreate = canCreateIn && perm.add; const canEdit = canEditIn && perm.edit; const canDelete = canDeleteIn && perm.del;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewing, setViewing] = useState(null);
@@ -74,11 +77,11 @@ export default function CrudPage({ title, description, endpoint, singular, icon,
         {canCreate && <Button onClick={() => openForm()}><Plus />Add {singular}</Button>}
       </PageHeader>
       <TableCard title={`All ${title.toLowerCase()}`} list={list} toolbar={<>
-        {bulkDelete && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
+        {bulkDelete && canDelete && selected.length > 0 && <Button size="sm" variant="danger-soft" onClick={removeMany}><Trash2 />Delete {selected.length}</Button>}
         {filters.map((f) => <FilterSelect key={f.name} value={list.params[f.name]} onChange={(v) => list.set({ [f.name]: v })} placeholder={f.label} options={f.options || filterOptions} />)}
         <SearchInput value={list.params.search} onChange={(search) => list.set({ search })} placeholder={searchPlaceholder || `Search ${title.toLowerCase()}...`} />
       </>}>
-        <DataTable loading={list.loading} rows={list.rows} selected={selected} onSelect={bulkDelete ? setSelected : undefined}
+        <DataTable loading={list.loading} rows={list.rows} selected={selected} onSelect={bulkDelete && canDelete ? setSelected : undefined}
           empty={<EmptyState icon={icon} title={`No ${title.toLowerCase()} yet`} description={canCreate ? `Create your first ${singular.toLowerCase()} to get started.` : undefined} action={canCreate && <Button onClick={() => openForm()}><Plus />Add {singular}</Button>} />}
           columns={[...columns, hasActions && {
             key: '_a', label: '', className: 'text-right', render: (row) => (
