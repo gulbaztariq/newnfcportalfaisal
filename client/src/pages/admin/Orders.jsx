@@ -446,7 +446,7 @@ export function OrderDetail() {
             {next && <Button onClick={() => moveTo(next)} loading={busy === next}>Move to {d.labels[next]}</Button>}
             {!terminal && <Button variant="danger-soft" onClick={async () => { if (await confirm({ title: 'Cancel this order?', description: 'Stock taken for it goes back to inventory.', confirmText: 'Cancel order' })) setStatus('cancelled'); }}>Cancel</Button>}
             {o.order_status === 'shipped' && <Button variant="outline" onClick={() => setStatus('returned')}>Mark returned</Button>}
-            {terminal && <Button variant="danger-soft" onClick={async () => { if (await confirm({ title: `Delete order ${o.order_number}?`, description: 'The order is removed for good. This cannot be undone.', confirmText: 'Delete order' })) { await run(api.delete(`/admin/orders/${o.id}`)).catch(() => null) && navigate('/admin/orders'); } }}><Trash2 />Delete</Button>}
+            {terminal && <Button variant="danger-soft" onClick={async () => { if (await confirm({ title: `Delete order ${o.order_number}?`, description: 'The order and everything linked to it (invoice, links, customer account with its profiles, unless the customer has another order) is deactivated. It can be brought back from the Deactivated view.', confirmText: 'Delete order' })) { await run(api.delete(`/admin/orders/${o.id}`)).catch(() => null) && navigate('/admin/orders'); } }}><Trash2 />Delete</Button>}
           </div>
         </CardBody>
       </Card>

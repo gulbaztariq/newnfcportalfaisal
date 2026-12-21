@@ -763,10 +763,9 @@ r.put('/orders/:id/edit', wrap(async (req, res) => {
  * With delete_customers the customer accounts (and guest records) behind them go too, but only when no other order is left
  * for that customer; staff, organisation owners and the signed-in admin are never removed. Super admin only.
  */
-r.post('/orders/bulk-delete', isSuperAdmin, wrap(async (req, res) => {
-  const ids = [...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter((n) => n > 0))].slice(0, 500);
+async function removeOrders(req, rawIds, withCustomers) {
+  const ids = [...new Set((Array.isArray(rawIds) ? rawIds : []).map(Number).filter((n) => n > 0))].slice(0, 500);
   if (!ids.length) fail(422, 'Choose at least one order');
-  const withCustomers = toBool(req.body.delete_customers);
   const rows = await M.NfcOrder.findAll({ where: { id: ids } });
   const userIds = new Set(); const guestIds = new Set();
   let removed = 0;
@@ -800,18 +799,15 @@ r.post('/orders/bulk-delete', isSuperAdmin, wrap(async (req, res) => {
       guests += await M.GuestCustomer.destroy({ where: { id: gid } });
     }
   }
-  res.json({ message: `${removed} order${removed === 1 ? '' : 's'} deleted${withCustomers ? `, ${users} customer account${users === 1 ? '' : 's'} and ${guests} guest record${guests === 1 ? '' : 's'} removed` : ''}`, orders: removed, users, guests });
-}));
+  return { message: `${removed} order${removed === 1 ? '' : 's'} deleted${withCustomers ? `, ${users} customer account${users === 1 ? '' : 's'} and ${guests} guest record${guests === 1 ? '' : 's'} removed` : ''}`, orders: removed, users, guests };
+}
+r.post('/orders/bulk-delete', isSuperAdmin, wrap(async (req, res) => { const out = await removeOrders(req, req.body.ids, toBool(req.body.delete_customers)); res.json(out); }));
+/** deleting one order removes (deactivates) everything that belongs to it, including the customer behind it unless they have another order */
 r.delete('/orders/:id', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);
   if (!o) fail(404, 'Not found');
-  if (o.stock_consumed) await inventory.restoreForOrder(o, req.user.id);
-  await stock.give(o, req.user); // the pieces taken from the product stock when it was placed go back (nothing happens if it was cancelled before)
-  // the order's own invoice goes with it unless money was already recorded on it
-  for (const inv of await M.Invoice.findAll({ where: { nfc_order_id: o.id } })) if (!(Number(inv.paid_amount) > 0)) await inv.destroy();
-  await o.destroy();
-  security.audit(req, 'order.delete', 'nfc_order', o.id, { number: o.order_number });
-  res.json({ message: 'Order deleted' });
+  const out = await removeOrders(req, [o.id], true);
+  res.json({ message: 'Order deleted', ...out });
 }));
 r.post('/orders/:id/notify', wrap(async (req, res) => {
   const o = await M.NfcOrder.findByPk(req.params.id);

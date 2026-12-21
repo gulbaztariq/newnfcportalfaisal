@@ -46,6 +46,19 @@ test('a deleted order (with its customer) is deactivated, listed under deactivat
   assert.ok(await M.NfcOrder.findByPk(id));
 });
 
+test('deleting a single order also deactivates its customer and their profile', async () => {
+  const cust = await makeUser({}); const t = await tpl();
+  const card = await M.Vcard.create({ user_id: cust.id, template_id: t.id, name: 'Single card', url_alias: `sng${Date.now()}${++seq}`, status: true });
+  const plan = await M.Plan.create({ name: `SD plan3 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
+  const o = await admin.post('/api/admin/orders', { name: 'Single Client', phone: '03001234567', customer_type: 'existing', user_id: cust.id, order_type: 'digital', fulfilment: 'digital', details_later: true, items: [], links: [{ kind: 'vcard', plan_id: plan.id, quantity: 1 }] });
+  assert.equal(o.status, 201, o.text.slice(0, 200)); const id = o.body.data.id;
+  assert.equal((await admin.del(`/api/admin/orders/${id}`)).status, 200);
+  assert.equal(await M.NfcOrder.findByPk(id), null);
+  assert.equal(await M.User.findByPk(cust.id), null, 'customer deactivated with the order');
+  assert.equal(await M.Vcard.findByPk(card.id), null, 'and their profile');
+  assert.equal(await M.ShortLink.count({ where: { nfc_order_id: id } }), 0, 'and its links');
+});
+
 test('a plan deleted from the list is only deactivated; staff need Edit on the module to reactivate', async () => {
   const plan = await M.Plan.create({ name: `SD plan2 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
   assert.equal((await admin.del(`/api/admin/plans/${plan.id}`)).status, 200);
