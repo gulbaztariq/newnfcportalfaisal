@@ -50,6 +50,7 @@ async function safeSync(log = () => {}) {
   if (await splitPermissions()) added.push('staff permissions: templates, products, subscriptions and transactions separated');
   if (await contactFeature()) added.push('card plans: Contact details switched on');
   if (await splitCardFeatures()) added.push('card plans: contact details and card options split into separate features');
+  if (await moreModulePermissions()) added.push('staff roles: Organisations and Customers became their own permissions');
   if (await loyaltyWifiFeature()) added.push('loyalty plans: Wi-Fi switched on');
   if (await cardTabFeatures()) added.push('card plans: Business hours, QR code, Terms & Media switched on');
   if (await menuFeature()) added.push('card plans: Menu / catalogue switched on');
@@ -71,6 +72,24 @@ async function splitPermissions() {
     if (next.size !== u.permissions.length) { await u.update({ permissions: [...next] }); n += 1; }
   }
   await settings.set({ perms_split_done: '1' });
+  return n;
+}
+
+/** Organisations (was under Users) and Customers (was under Orders) became their own permissions: roles that had the old one keep access, once */
+async function moreModulePermissions() {
+  const settings = require('./settings');
+  if ((await settings.get('perms_more_done')) === '1') return 0;
+  const { User, StaffRole } = require('../models');
+  const PAIRS = [['users', 'organisations'], ['orders', 'customers']];
+  const ACTS = ['view', 'add', 'edit', 'delete', 'manage'];
+  let n = 0;
+  const widen = (list) => { const next = new Set(list); for (const [from, to] of PAIRS) for (const a of ACTS) if (next.has(`${from}.${a}`)) next.add(`${to}.${a}`); return next; };
+  for (const row of [...(await User.findAll({ where: { role: ['manager', 'supervisor'] } })), ...(await StaffRole.findAll())]) {
+    if (!Array.isArray(row.permissions)) continue;
+    const next = widen(row.permissions);
+    if (next.size !== row.permissions.length) { await row.update({ permissions: [...next] }); n += 1; }
+  }
+  await settings.set({ perms_more_done: '1' });
   return n;
 }
 

@@ -5,6 +5,7 @@ const DEFAULTS = {
   contact_feature_done: '', // set once existing card plans were given the Contact details feature (see dbsync)
   card_split_done: '', // set once contact details and card options were split into separate plan features (see dbsync)
   card_tabs_done: '', // set once existing card plans were given Business hours, QR code, Terms & privacy and Media & embeds (see dbsync)
+  perms_more_done: '', // set once staff roles were given the new Organisations and Customers permissions
   loyalty_wifi_done: '', // set once existing loyalty plans were given the Wi-Fi feature
   perms_split_done: '', // set once staff permissions were split into separate templates / products / subscriptions / transactions keys (see dbsync)
   menu_feature_done: '', // set once existing card plans were given the Menu / catalogue feature (see dbsync)
