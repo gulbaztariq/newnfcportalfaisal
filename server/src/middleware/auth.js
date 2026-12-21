@@ -48,6 +48,11 @@ const isSuperAdmin = requireRole('super_admin');
 function adminPermissions(req, _res, next) {
   const perms = require('../services/permissions');
   if (req.user.role === 'super_admin' || req.user.role === 'admin') return next();
+  const re = /^\/reactivate\/([a-z_]+)/.exec(req.path);
+  if (re) { // bringing a deactivated item back is an edit of its module
+    const m = require('../services/softdelete').ENTITY_MODULE[re[1]];
+    return m && perms.can(req.user, `${m}.edit`) ? next() : next(new HttpError(403, 'You do not have permission to reactivate this'));
+  }
   const mod = perms.moduleFor(perms.ADMIN_PATHS, req.path);
   const action = perms.actionOf(req.method);
   if (mod === undefined) return action === 'view' ? next() : next(new HttpError(403, 'You do not have permission to do this'));

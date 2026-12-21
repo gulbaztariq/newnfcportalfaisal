@@ -1,4 +1,4 @@
-/* Recently deleted: an admin delete is kept as one entry and restored in one click with everything that went with it. */
+/* Delete = deactivate: nothing leaves the database; lists can show deactivated rows and bring them back. */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { boot, client, makeUser, settings, M } = require('./helpers');
@@ -11,63 +11,56 @@ before(async () => {
 after(async () => { ctx.server.close(); await M.sequelize.close(); });
 const tpl = async () => (await M.Template.findOne()) || M.Template.create({ slug: `tr${Date.now()}`, name: 'T', status: true, defaults: {} });
 
-test('deleting an order with its customer, profile, links and invoice is one entry; one click brings everything back', async () => {
+test('deleting a user deactivates the user and their profiles; the row stays; reactivating brings both back', async () => {
   const cust = await makeUser({}); const t = await tpl();
-  const card = await M.Vcard.create({ user_id: cust.id, template_id: t.id, name: 'Trash card', url_alias: `trash${Date.now()}${++seq}`, status: true });
+  const card = await M.Vcard.create({ user_id: cust.id, template_id: t.id, name: 'Soft card', url_alias: `soft${Date.now()}${++seq}`, status: true });
   await M.VcardService.create({ vcard_id: card.id, name: 'Haircut' });
-  const plan = await M.Plan.create({ name: `TR plan ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
-  const o = await admin.post('/api/admin/orders', { name: 'Trash Client', phone: '03001234567', customer_type: 'existing', user_id: cust.id, order_type: 'digital', fulfilment: 'digital', details_later: true, items: [], links: [{ kind: 'vcard', plan_id: plan.id, names: ['L1'], title: 'L1' }, { kind: 'vcard', plan_id: plan.id, names: ['L2'], title: 'L2' }] });
+
+  assert.equal((await admin.del(`/api/admin/users/${cust.id}`)).status, 200);
+  assert.equal(await M.User.findByPk(cust.id), null, 'hidden from normal queries');
+  const raw = await M.User.findByPk(cust.id, { paranoid: false }); assert.ok(raw && raw.deactivated_at, 'still in the database, marked');
+  assert.ok((await M.Vcard.findByPk(card.id, { paranoid: false })).deactivated_at, 'their profile is deactivated with them');
+  assert.equal((await admin.get(`/api/admin/users?search=${encodeURIComponent(cust.email)}`)).body.data.length, 0, 'not in the normal list');
+
+  const list = await admin.get(`/api/admin/users?deactivated=1&search=${encodeURIComponent(cust.email)}`);
+  assert.equal(list.status, 200, list.text); assert.equal(list.body.entity, 'user'); assert.equal(list.body.data.length, 1);
+  assert.ok(list.body.data[0].deactivated_at);
+
+  const back = await admin.post('/api/admin/reactivate/user', { ids: [cust.id] }); assert.equal(back.status, 200, back.text);
+  assert.ok(await M.User.findByPk(cust.id), 'user back'); assert.ok(await M.Vcard.findByPk(card.id), 'profile back too');
+  assert.equal(await M.VcardService.count({ where: { vcard_id: card.id } }), 1, 'and its own data');
+  assert.equal((await admin.get(`/api/admin/users?deactivated=1&search=${encodeURIComponent(cust.email)}`)).body.data.length, 0);
+});
+
+test('a deleted order (with its customer) is deactivated, listed under deactivated, and reactivates', async () => {
+  const cust = await makeUser({}); const t = await tpl();
+  await M.Vcard.create({ user_id: cust.id, template_id: t.id, name: 'Order card', url_alias: `ord${Date.now()}${++seq}`, status: true });
+  const plan = await M.Plan.create({ name: `SD plan ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
+  const o = await admin.post('/api/admin/orders', { name: 'Soft Client', phone: '03001234567', customer_type: 'existing', user_id: cust.id, order_type: 'digital', fulfilment: 'digital', details_later: true, items: [], links: [{ kind: 'vcard', plan_id: plan.id, quantity: 1 }] });
   assert.equal(o.status, 201, o.text.slice(0, 200)); const id = o.body.data.id;
-  await admin.post(`/api/admin/orders/${id}/invoice`, {});
-  const inv = await M.Invoice.findOne({ where: { nfc_order_id: id } }); assert.ok(inv);
-  const links = (await M.ShortLink.findAll({ where: { nfc_order_id: id } })).map((l) => l.id); assert.ok(links.length >= 2);
-
-  // bulk delete the order together with the customer account
-  const del = await admin.post('/api/admin/orders/bulk-delete', { ids: [id], delete_customers: true }); assert.equal(del.status, 200, del.text);
-  assert.equal(await M.NfcOrder.findByPk(id), null); assert.equal(await M.User.findByPk(cust.id), null); assert.equal(await M.ShortLink.count({ where: { id: links } }), 0);
-
-  const list = await admin.get('/api/admin/trash'); assert.equal(list.status, 200, list.text);
-  const entry = list.body.data.find((g) => g.entity === 'nfc_order' && g.label.includes('Trash Client')); assert.ok(entry, JSON.stringify(list.body.data.map((g) => g.label)));
-  assert.ok(entry.related.Link >= 2 && entry.related.User >= 1 && entry.related.Profile >= 1, JSON.stringify(entry.related));
-
-  const back = await admin.post(`/api/admin/trash/${entry.batch}/restore`, {}); assert.equal(back.status, 200, back.text);
-  assert.ok(await M.NfcOrder.findByPk(id), 'order back'); const u = await M.User.findByPk(cust.id); assert.ok(u && u.email === cust.email, 'customer back');
-  assert.equal(await M.ShortLink.count({ where: { id: links } }), links.length, 'links back'); assert.ok(await M.Invoice.findByPk(inv.id), 'invoice back');
-  assert.ok(await M.Vcard.findByPk(card.id), 'profile back'); assert.equal(await M.VcardService.count({ where: { vcard_id: card.id } }), 1, 'the profile\'s own data too');
-  assert.equal(await M.NfcOrderItem.count({ where: { nfc_order_id: id } }) > 0, true, 'order lines');
-  assert.equal((await admin.get('/api/admin/trash')).body.data.some((g) => g.batch === entry.batch), false, 'gone from the list');
-  assert.equal((await admin.post(`/api/admin/trash/${entry.batch}/restore`, {})).status, 404);
+  assert.equal((await admin.post('/api/admin/orders/bulk-delete', { ids: [id] })).status, 200);
+  assert.equal(await M.NfcOrder.findByPk(id), null); assert.ok((await M.NfcOrder.findByPk(id, { paranoid: false })).deactivated_at);
+  const list = await admin.get('/api/admin/orders?deactivated=1'); assert.equal(list.status, 200, list.text);
+  assert.ok(list.body.data.some((x) => x.id === id), 'listed as deactivated'); assert.equal(list.body.entity, 'nfc_order');
+  assert.equal((await admin.post('/api/admin/reactivate/nfc_order', { ids: [id] })).status, 200);
+  assert.ok(await M.NfcOrder.findByPk(id));
 });
 
-test('a single deleted link and a plan are restorable; delete forever removes the entry; only a super admin sees the trash', async () => {
-  const l = await M.ShortLink.create({ code: `trl${Date.now()}${++seq}`, kind: 'vcard', target_type: 'unassigned', title: 'Lonely link' });
-  assert.equal((await admin.del(`/api/admin/short-links/${l.id}`)).status, 200);
-  let list = (await admin.get('/api/admin/trash')).body.data; const e = list.find((g) => g.label === 'Lonely link'); assert.ok(e && e.type === 'Link');
-  assert.equal((await admin.post(`/api/admin/trash/${e.batch}/restore`, {})).status, 200); assert.ok(await M.ShortLink.findByPk(l.id));
-  // delete a link again and remove it for good
-  await admin.del(`/api/admin/short-links/${l.id}`);
-  list = (await admin.get('/api/admin/trash')).body.data; const e2 = list.find((g) => g.label === 'Lonely link');
-  assert.equal((await admin.del(`/api/admin/trash/${e2.batch}`)).status, 200); assert.equal((await admin.get('/api/admin/trash')).body.data.some((g) => g.batch === e2.batch), false);
-  assert.equal(await M.ShortLink.findByPk(l.id), null);
-  // a restore that collides (the same unique code was taken again) is refused and changes nothing
-  const l2 = await M.ShortLink.create({ code: `trc${Date.now()}${++seq}`, kind: 'vcard', target_type: 'unassigned', title: 'Clash link' });
-  await admin.del(`/api/admin/short-links/${l2.id}`);
-  await M.ShortLink.create({ id: l2.id, code: `other${Date.now()}`, kind: 'vcard', target_type: 'unassigned' });
-  const e3 = (await admin.get('/api/admin/trash')).body.data.find((g) => g.label === 'Clash link');
-  assert.equal((await admin.post(`/api/admin/trash/${e3.batch}/restore`, {})).status, 409);
-  // staff without super admin cannot open it
-  const staff = await makeUser({ role: 'admin' }); const sc = client(ctx.base); await sc.post('/api/auth/login', { email: staff.email, password: 'Passw0rd!x' });
-  assert.equal((await sc.get('/api/admin/trash')).status, 403);
+test('a plan deleted from the list is only deactivated; staff need Edit on the module to reactivate', async () => {
+  const plan = await M.Plan.create({ name: `SD plan2 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
+  assert.equal((await admin.del(`/api/admin/plans/${plan.id}`)).status, 200);
+  assert.ok((await M.Plan.findByPk(plan.id, { paranoid: false })).deactivated_at);
+  const staff = await makeUser({ role: 'manager', permissions: ['plans.view', 'plans.add'] }); const s = client(ctx.base);
+  assert.equal((await s.post('/api/auth/login', { email: staff.email, password: 'Passw0rd!x' })).status, 200);
+  assert.equal((await s.post('/api/admin/reactivate/plan', { ids: [plan.id] })).status, 403, 'Add alone is not enough');
+  await staff.update({ permissions: ['plans.view', 'plans.edit'] });
+  assert.equal((await s.post('/api/admin/reactivate/plan', { ids: [plan.id] })).status, 200);
+  assert.ok(await M.Plan.findByPk(plan.id));
 });
 
-test('an organisation that was deleted can be brought back with its users and links', async () => {
-  const boss = await makeUser({}); const a = await makeUser({});
-  await admin.post(`/api/admin/users/${boss.id}/organisation/promote`, { org_name: `Undo Org ${++seq}` });
-  await admin.post(`/api/admin/users/${boss.id}/organisation/assign`, { user_ids: [a.id], company_role: 'manager' });
-  assert.equal((await admin.del(`/api/admin/users/${boss.id}/organisation`)).status, 200);
-  assert.equal((await M.User.findByPk(a.id)).organisation_id, null);
-  const e = (await admin.get('/api/admin/trash')).body.data.find((g) => g.entity === '_org_dissolve' && g.label.includes('Undo Org')); assert.ok(e);
-  assert.equal((await admin.post(`/api/admin/trash/${e.batch}/restore`, {})).status, 200);
-  const A = await M.User.findByPk(a.id); assert.equal(A.organisation_id, boss.id); assert.equal(A.company_role, 'manager');
-  assert.equal((await M.User.findByPk(boss.id)).is_organisation, true); assert.equal(await M.Organisation.count({ where: { owner_id: boss.id } }), 1);
+test('the wipe tools still remove rows for good', async () => {
+  const { als } = require('../src/services/softdelete');
+  const u = await makeUser({});
+  await als.run({ hard: true }, () => u.destroy());
+  assert.equal(await M.User.findByPk(u.id, { paranoid: false }), null);
 });

@@ -46,13 +46,13 @@ function labelOf(entity, r) {
 
 /* ------------------------------------------------------------------ context */
 const active = () => !!als.getStore()?.batch;
+/* Deleting now deactivates (see softdelete.js), so nothing new is captured here; this only keeps the uploaded files of a row that is being deleted.
+   The older "Recently deleted" entries stay restorable until they are purged. */
 const middleware = (req, res, next) => {
   const p = req.originalUrl.split('?')[0];
-  const track = (req.method === 'DELETE' || (req.method === 'POST' && /\/bulk-delete$/.test(p))) && !/\/api\/admin\/(tools|trash)\b/.test(p);
-  if (!track) return next();
-  const ctx = { batch: crypto.randomBytes(10).toString('hex'), seq: 0, seen: new Set(), files: [], req };
-  res.on('finish', () => finish(ctx).catch(() => {}));
-  return als.run(ctx, next);
+  const del = (req.method === 'DELETE' || (req.method === 'POST' && /\/bulk-delete$/.test(p))) && !/\/api\/admin\/(tools|trash)\b/.test(p);
+  if (!del) return next();
+  return als.run({ keepFiles: true }, next);
 };
 
 /* ------------------------------------------------------------------ model graph */
@@ -103,26 +103,10 @@ async function put(ctx, Model, rows, transaction, depth = 0) {
   }
 }
 
-/** attach to every model: rows destroyed while an admin delete request runs are kept */
-function attach(models) {
-  for (const Model of Object.values(models)) {
-    if (SKIP.has(Model.name)) continue;
-    Model.addHook('beforeBulkDestroy', async (options) => {
-      const ctx = als.getStore(); if (!ctx?.batch || options.force === 'noTrash') return;
-      try { const rows = await Model.unscoped().findAll({ where: options.where, raw: true, limit: MAX_ROWS, transaction: options.transaction }); await put(ctx, Model, rows, options.transaction); } catch (e) { console.error('[trash]', Model.name, e.message); }
-    });
-    Model.addHook('beforeDestroy', async (instance, options) => {
-      const ctx = als.getStore(); if (!ctx?.batch) return;
-      try {
-        const pk = Model.primaryKeyAttribute || 'id';
-        const row = await Model.unscoped().findOne({ where: { [pk]: instance.get(pk) }, raw: true, transaction: options.transaction });
-        if (row) await put(ctx, Model, [row], options.transaction);
-      } catch (e) { console.error('[trash]', Model.name, e.message); }
-    });
-  }
-}
+/** kept for compatibility: nothing is captured any more (deactivation replaced it) */
+function attach() {}
 /** a file of a deleted row stays until the entry is purged (called by removeFile) */
-function keepFile(url) { const ctx = als.getStore(); if (!ctx?.batch) return false; ctx.files.push(url); return true; }
+function keepFile(url) { const ctx = als.getStore(); if (!ctx) return false; if (ctx.files) ctx.files.push(url); return !!ctx.keepFiles || !!ctx.batch; }
 /** write down the files kept by this request; called when the response is done */
 async function finish(ctx) {
   if (!ctx?.batch || !ctx.files.length) return;

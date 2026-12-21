@@ -203,7 +203,9 @@ async function syncTemplates(log = () => {}) {
   const { TEMPLATES, RETIRED } = require('../views/templates/catalog');
   const fresh = [];
   for (const t of TEMPLATES.filter((x) => !RETIRED.includes(x.slug))) {
-    const [row, created] = await Template.findOrCreate({ where: { slug: t.slug }, defaults: { name: t.name, profession: t.profession, defaults: t.defaults } });
+    const [row, made] = await Template.findOrCreate({ where: { slug: t.slug }, defaults: { name: t.name, profession: t.profession, defaults: t.defaults }, paranoid: false });
+    let created = made;
+    if (!made && row.deactivated_at) { await row.restore(); created = true; } // a catalogue design someone deactivated comes back with the upgrade
     if (!row.defaults || !Object.keys(row.defaults).length) await row.update({ defaults: t.defaults });
     if (created) { fresh.push(row); log(`+ template ${t.slug} ${t.name}`); }
   }

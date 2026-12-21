@@ -121,7 +121,8 @@ module.exports = function defineBusiness(sequelize, json, M) {
   ShortLink.belongsTo(NfcOrder, { foreignKey: 'nfc_order_id' });
   // a link that pointed at a profile which no longer exists becomes "unassigned" (it stops redirecting, but a printed QR can be re-used)
   const orphan = () => ShortLink.update({ target_type: 'unassigned' }, { where: { target_type: 'vcard', vcard_id: null } }).catch(() => {});
-  Vcard.addHook('afterDestroy', orphan);
+  // profiles are deactivated, not removed, so the database no longer clears the link's profile by itself
+  Vcard.addHook('afterDestroy', async (row, options) => { if (!options.force) await ShortLink.update({ vcard_id: null }, { where: { vcard_id: row.id }, transaction: options.transaction, hooks: false }); await orphan(); });
   Vcard.addHook('afterBulkDestroy', orphan);
   /* one-time e-mail codes for claiming, resetting and moving a link */
   const LinkOtp = sequelize.define('link_otp', {

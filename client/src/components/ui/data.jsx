@@ -2,13 +2,14 @@ import { Children, isValidElement, useCallback, useEffect, useRef, useState } fr
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Inbox, MoreHorizontal, Search, TrendingUp } from 'lucide-react';
+import { ArchiveRestore, ChevronLeft, ChevronRight, Inbox, MoreHorizontal, Search, TrendingUp } from 'lucide-react';
 import api from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { fullName } from '@/lib/format';
 import { Avatar, Card, Skeleton } from './primitives';
 import { Tip, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator } from './overlays';
 import { CountUp } from './motion';
+import { useDeactivated, registerList, unregisterList, setEntity } from '@/lib/deactivated';
 
 /* ------------------------------------------------------------ page header */
 export function PageHeader({ title, description, children, eyebrow }) {
@@ -30,6 +31,8 @@ export function useList(url, initial = {}) {
   const [params, setParams] = useState({ page: 1, search: '', ...initial });
   const [state, setState] = useState({ rows: [], meta: null, loading: true });
   const seq = useRef(0); const lastUrl = useRef(url);
+  const dz = useDeactivated(); const showOff = dz.on && dz.url === url; // the "Deactivated" switch of an admin list
+  useEffect(() => { registerList(url); return () => unregisterList(url); }, [url]);
   const load = useCallback(async () => {
     const mine = ++seq.current; // only the newest request may fill the table: an older, slower answer must not overwrite it
     // another list (a different page of the panel): drop the previous rows at once instead of showing them under the new title
@@ -38,14 +41,17 @@ export function useList(url, initial = {}) {
       const clean = { ...params };
       // search text goes to the server as plain words: quotes, semicolons, comment marks and angle brackets only trigger the web server's firewall
       if (typeof clean.search === 'string') clean.search = clean.search.replace(/['";`\\<>]|--|\/\*|\*\//g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+      if (showOff) clean.deactivated = 1;
       const { data } = await api.get(url, { params: clean });
       if (mine !== seq.current) return;
+      if (showOff) setEntity(data.entity || null);
       // the last row of the last page was deleted: step back to the last page that still has rows
       if (!data.data.length && data.meta?.last_page && params.page > data.meta.last_page && data.meta.last_page >= 1) { setParams((x) => ({ ...x, page: data.meta.last_page })); return; }
       setState({ rows: data.data, meta: data.meta, loading: false, extra: data });
     } catch (e) { if (mine !== seq.current) return; toast.error(e.message); setState((s) => ({ ...s, loading: false })); }
-  }, [url, JSON.stringify(params)]); // eslint-disable-line
+  }, [url, showOff, JSON.stringify(params)]); // eslint-disable-line
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const f = () => load(); window.addEventListener('deactivated:changed', f); return () => window.removeEventListener('deactivated:changed', f); }, [load]);
   return { ...state, params, set: (p) => setParams((x) => ({ ...x, page: 1, ...p })), setPage: (page) => setParams((x) => ({ ...x, page })), reload: load };
 }
 
@@ -102,7 +108,13 @@ export function EmptyState({ icon: Icon = Inbox, title = 'Nothing here yet', des
 /**
  * columns: [{ key, label, render(row), className }]
  */
-export function DataTable({ columns: cols, rows, loading, empty, onRowClick, rowKey = 'id', selected, onSelect }) {
+export function DataTable({ columns: cols0, rows, loading, empty, onRowClick, rowKey = 'id', selected, onSelect: onSelect0 }) {
+  const dz = useDeactivated();
+  const off = dz.on && dz.entity; // the list shows deactivated rows: no selection, one Reactivate button per row
+  const onSelect = off ? undefined : onSelect0;
+  const cols = off ? [...cols0, { key: '_react', label: '', className: 'text-right', render: (r) => (
+    <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-primary transition hover:bg-primary-soft"
+      onClick={async (e) => { e.stopPropagation(); try { const { data } = await api.post(`/admin/reactivate/${dz.entity}`, { ids: [r[rowKey]] }); toast.success(data.message || 'Reactivated'); window.dispatchEvent(new Event('deactivated:changed')); } catch (err) { toast.error(err.message); } }}><ArchiveRestore className="size-3.5" />Reactivate</button>) }] : cols0;
   const columns = onSelect ? [{
     key: '_sel', className: 'w-10 pr-0',
     label: <input type="checkbox" aria-label="Select all" className="size-5 cursor-pointer accent-[var(--primary)]" checked={rows.length > 0 && rows.every((r) => selected.includes(r[rowKey]))} onChange={(e) => onSelect(e.target.checked ? [...new Set([...selected, ...rows.map((r) => r[rowKey])])] : selected.filter((id) => !rows.some((r) => r[rowKey] === id)))} />,
@@ -208,7 +220,8 @@ const ACTION = {
 };
 /** Icon-only row action with tooltip */
 export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href, pin, hidden, ...rest }) { // eslint-disable-line no-unused-vars
-  if (hidden) return null; // an action the person's role does not allow
+  const dz = useDeactivated();
+  if (hidden || dz.on) return null; // the deactivated view only offers Reactivate (hooks first: same order on every render) // an action the person's role does not allow
   const cls = cn('grid size-8 place-items-center rounded-lg text-muted-foreground transition cursor-pointer', ACTION[tone]);
   const el = to ? <Link to={to} className={cls} aria-label={label}><Icon className="size-4" /></Link>
     : href ? <a href={href} className={cls} aria-label={label} {...rest}><Icon className="size-4" /></a>
@@ -221,7 +234,9 @@ export function Action({ icon: Icon, label, tone = 'primary', onClick, to, href,
  */
 export function Actions({ children, max = 3 }) {
   const navigate = useNavigate();
+  const dz = useDeactivated();
   const items = Children.toArray(children).filter((el) => isValidElement(el) && !el.props.hidden);
+  if (dz.on) return null; // deactivated view: Reactivate is the only action
   if (items.length <= max || !items.every((el) => el.type === Action)) return <div className="flex items-center justify-end gap-0.5">{items}</div>;
   const pinned = items.filter((el) => el.props.pin);
   const inline = (pinned.length ? pinned : items.slice(0, max - 1)).slice(0, max - 1);

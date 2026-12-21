@@ -85,6 +85,14 @@ async function defaultCurrency() {
 }
 
 /* ======================================================= users and admins */
+/* bring deactivated rows back (with what was deactivated together with them) */
+r.post('/reactivate/:entity', wrap(async (req, res) => {
+  const softdelete = require('../../services/softdelete');
+  const ids = (Array.isArray(req.body.ids) ? req.body.ids : [req.body.id]).map(Number).filter(Boolean).slice(0, 500);
+  if (!ids.length) fail(422, 'Choose what to reactivate');
+  const n = await softdelete.reactivate(M.sequelize.models, req.params.entity, ids);
+  res.json({ message: n === 1 ? 'Reactivated' : `${n} reactivated` });
+}));
 r.use(require('./tools')); // before the generic resources: it has its own /custom-domains/guide
 r.use(require('./business'));
 r.use('/trash', isSuperAdmin, require('./trash')); // Recently deleted: restore or remove for good
