@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { allow } from '@/lib/perms';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
-import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink, CopyPlus } from 'lucide-react';
+import { Eye, Copy, Trash2, BadgeCheck, IdCard, LayoutTemplate, ExternalLink } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -79,16 +79,12 @@ export function Vcards() {
   const patch = async (v, data, msg) => { Object.assign(v, data); await run(api.patch(`/admin/vcards/${v.id}`, data), msg).catch(() => {}); list.reload(); };
   const remove = async (v) => { if (await confirm({ title: `Delete ${v.name}?`, description: 'The public link will stop working immediately.' })) { await run(api.delete(`/admin/vcards/${v.id}`)).catch(() => {}); list.reload(); } };
   const [selected, setSelected] = useState([]);
-  const [cloning, setCloning] = useState(null);
-  const [cloneTo, setCloneTo] = useState('');
   const [users, setUsers] = useState([]);
   const [busy, setBusy] = useState(false);
   const removeMany = async () => {
     if (!(await confirm({ title: `Delete ${selected.length} ${selected.length === 1 ? 'profile' : 'profiles'}?`, description: 'Their public links stop working immediately.' }))) return;
     await run(api.post('/admin/vcards/bulk-delete', { ids: selected })).catch(() => {}); setSelected([]); list.reload();
   };
-  const openClone = (v) => { setCloning(v); setCloneTo(v.user?.id || ''); if (!users.length) api.get('/admin/users', { params: { per_page: 100 } }).then(({ data }) => setUsers(data.data.map((u) => ({ value: u.id, label: `${fullName(u)} (${u.email})` })))); };
-  const clone = async () => { setBusy(true); try { await run(api.post(`/admin/vcards/${cloning.id}/clone`, { user_id: cloneTo })); setCloning(null); list.reload(); } catch { /* toast */ } finally { setBusy(false); } };
   return (
     <>
       <PageHeader title="Profiles" description="Every digital card created on the platform."/>
@@ -120,17 +116,12 @@ export function Vcards() {
               <Actions>
                 <Action icon={Eye} label="Preview" href={url(v)} target="_blank" rel="noreferrer" />
                 <Action icon={Copy} label="Copy preview URL" tone="info" onClick={() => copy(v)} />
-                <Action icon={CopyPlus} label="Clone" tone="success" onClick={() => openClone(v)} />
                 <Action icon={Trash2} label="Delete" tone="danger" hidden={!allow('vcards', 'delete')} onClick={() => remove(v)} />
               </Actions>
             ),
           },
         ]} />
       </TableCard>
-      <Dialog open={!!cloning} onOpenChange={(o) => !o && setCloning(null)} size="sm" icon={CopyPlus} title={`Clone ${cloning?.name || ''}`} description="Creates a copy with all sections. Pick who should own the copy."
-        footer={<><Button variant="outline" onClick={() => setCloning(null)}>Cancel</Button><Button onClick={clone} loading={busy}>Clone Profile</Button></>}>
-        <Field label="Owner"><Select value={cloneTo} onChange={setCloneTo} options={users.length ? users : cloning?.user ? [{ value: cloning.user.id, label: `${cloning.user.first_name} ${cloning.user.last_name}` }] : []} /></Field>
-      </Dialog>
     </>
   );
 }
