@@ -88,7 +88,7 @@ export function Vendors() {
   const navigate = useNavigate();
   const [type, setType] = useState('');
   const [q, setQ] = useState('');
-  const { data, loading, reload } = useFetch('/admin/vendors', type ? { type } : undefined);
+  const { data, loading, reload } = useFetch('/admin/vendors', type ? { type } : undefined, true);
   const [dialog, setDialog] = useState({ open: false, vendor: null });
   const all = data?.data || [];
   const s = q.trim().toLowerCase();

@@ -1,5 +1,6 @@
 /* Admin (super admin): roles for staff. A role is a named set of permissions; staff get a role, never a plan. */
 import { useState } from 'react';
+import { ReactivateButton } from '@/lib/deactivated';
 import { Plus, Pencil, Trash2, ShieldCheck, Users as UsersIcon } from 'lucide-react';
 import api from '@/lib/api';
 import PermissionMatrix from '@/components/PermissionMatrix';
@@ -37,10 +38,10 @@ export default function StaffRoles({ roles, modules, reload }) {
                 </div>
                 <div className="flex flex-wrap gap-2"><Badge tone="primary">{count(r)} of {Object.keys(modules).length} modules</Badge><Badge tone="outline"><UsersIcon className="size-3.5" />{r.users_count} staff</Badge></div>
                 <p className="text-xs text-muted-foreground">{Object.entries(modules).filter(([m]) => r.permissions.some((k) => k.startsWith(`${m}.`))).map(([, l]) => l).join(', ')}</p>
-                <div className="mt-auto flex items-center justify-end gap-2">
+                {r.__entity ? <div className="mt-auto flex justify-end"><ReactivateButton row={r} /></div> : <div className="mt-auto flex items-center justify-end gap-2">
                   <Button size="sm" variant="outline" onClick={() => open(r)}><Pencil />Edit</Button>
                   <Button size="icon-sm" variant="danger-soft" onClick={() => remove(r)} aria-label={`Delete ${r.name}`}><Trash2 /></Button>
-                </div>
+                </div>}
               </CardBody>
             </Card>
           ))}

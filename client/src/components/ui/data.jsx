@@ -9,7 +9,7 @@ import { fullName } from '@/lib/format';
 import { Avatar, Card, Skeleton } from './primitives';
 import { Tip, Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator } from './overlays';
 import { CountUp } from './motion';
-import { useDeactivated, registerList, unregisterList, setEntity } from '@/lib/deactivated';
+import { useDeactivated, useOffList, reactivate } from '@/lib/deactivated';
 
 /* ------------------------------------------------------------ page header */
 export function PageHeader({ title, description, children, eyebrow }) {
@@ -31,8 +31,7 @@ export function useList(url, initial = {}) {
   const [params, setParams] = useState({ page: 1, search: '', ...initial });
   const [state, setState] = useState({ rows: [], meta: null, loading: true });
   const seq = useRef(0); const lastUrl = useRef(url);
-  const dz = useDeactivated(); const showOff = dz.on && dz.url === url; // the "Deactivated" switch of an admin list
-  useEffect(() => { registerList(url); return () => unregisterList(url); }, [url]);
+  const showOff = useOffList(url); // the "Deactivated" switch of an admin list
   const load = useCallback(async () => {
     const mine = ++seq.current; // only the newest request may fill the table: an older, slower answer must not overwrite it
     // another list (a different page of the panel): drop the previous rows at once instead of showing them under the new title
@@ -44,7 +43,6 @@ export function useList(url, initial = {}) {
       if (showOff) clean.deactivated = 1;
       const { data } = await api.get(url, { params: clean });
       if (mine !== seq.current) return;
-      if (showOff) setEntity(data.entity || null);
       // the last row of the last page was deleted: step back to the last page that still has rows
       if (!data.data.length && data.meta?.last_page && params.page > data.meta.last_page && data.meta.last_page >= 1) { setParams((x) => ({ ...x, page: data.meta.last_page })); return; }
       setState({ rows: data.data, meta: data.meta, loading: false, extra: data });
@@ -110,11 +108,11 @@ export function EmptyState({ icon: Icon = Inbox, title = 'Nothing here yet', des
  */
 export function DataTable({ columns: cols0, rows, loading, empty, onRowClick, rowKey = 'id', selected, onSelect: onSelect0 }) {
   const dz = useDeactivated();
-  const off = dz.on && dz.entity; // the list shows deactivated rows: no selection, one Reactivate button per row
+  const off = dz.on && rows.length > 0 && rows.every((r) => r.__entity); // the list shows deactivated rows: no selection, one Reactivate button per row
   const onSelect = off ? undefined : onSelect0;
   const cols = off ? [...cols0, { key: '_react', label: '', className: 'text-right', render: (r) => (
     <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-primary transition hover:bg-primary-soft"
-      onClick={async (e) => { e.stopPropagation(); try { const { data } = await api.post(`/admin/reactivate/${dz.entity}`, { ids: [r[rowKey]] }); toast.success(data.message || 'Reactivated'); window.dispatchEvent(new Event('deactivated:changed')); } catch (err) { toast.error(err.message); } }}><ArchiveRestore className="size-3.5" />Reactivate</button>) }] : cols0;
+      onClick={async (e) => { e.stopPropagation(); try { toast.success(await reactivate(r.__entity, r[rowKey])); } catch (err) { toast.error(err.message); } }}><ArchiveRestore className="size-3.5" />Reactivate</button>) }] : cols0;
   const columns = onSelect ? [{
     key: '_sel', className: 'w-10 pr-0',
     label: <input type="checkbox" aria-label="Select all" className="size-5 cursor-pointer accent-[var(--primary)]" checked={rows.length > 0 && rows.every((r) => selected.includes(r[rowKey]))} onChange={(e) => onSelect(e.target.checked ? [...new Set([...selected, ...rows.map((r) => r[rowKey])])] : selected.filter((id) => !rows.some((r) => r[rowKey] === id)))} />,

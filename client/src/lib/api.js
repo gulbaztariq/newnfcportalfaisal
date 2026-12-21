@@ -1,7 +1,15 @@
 import axios from 'axios';
 
+import { deactivatedState } from './deactivatedStore';
+
 const api = axios.create({ baseURL: '/api', withCredentials: true, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
 
+/* the "Deactivated" view: the open admin list asks for its deactivated rows, and the answer says what they are (so Reactivate knows the entity) */
+api.interceptors.request.use((c) => {
+  const d = deactivatedState();
+  if (d.on && c.method === 'get' && d.urls.includes(c.url)) c.params = { ...(c.params || {}), deactivated: 1 };
+  return c;
+});
 api.interceptors.response.use(
   (r) => r,
   (err) => {

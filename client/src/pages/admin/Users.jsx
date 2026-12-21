@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOffList } from '@/lib/deactivated';
 import { MODULES } from '@/lib/modules';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -47,6 +48,9 @@ export default function Users({ role = 'user', orgOnly = false }) {
   const [roles, setRoles] = useState(null);
   const [tab, setTab] = useState('staff');
   const loadRoles = () => api.get('/admin/admins/roles').then(({ data }) => setRoles(data.data)).catch(() => setRoles([]));
+  const offRoles = useOffList('/admin/admins/roles'); // the Deactivated view also lists deactivated staff roles
+  useEffect(() => { if (isAdmin) loadRoles(); }, [offRoles]); // eslint-disable-line
+  useEffect(() => { const f = () => loadRoles(); window.addEventListener('deactivated:changed', f); return () => window.removeEventListener('deactivated:changed', f); }, []); // eslint-disable-line
   useEffect(() => { if (isAdmin) loadRoles(); }, [isAdmin, tab]); // eslint-disable-line -- the counts follow staff added or removed on the other tab
   const navigate = useNavigate();
   const list = useList(endpoint, orgOnly ? { type: 'organisation' } : {});

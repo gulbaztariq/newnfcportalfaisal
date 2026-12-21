@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOffList, ReactivateButton } from '@/lib/deactivated';
 import { allow } from '@/lib/perms';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -20,7 +21,9 @@ export default function Plans() {
   const load = () => api.get('/admin/plans').then(({ data }) => setAll(data.data));
   const setRows = (fn) => setAll((r) => fn(r));
   const rows = all && all.filter((p) => (p.kind || 'cards') === kind);
-  useEffect(() => { load(); }, []);
+  const off = useOffList('/admin/plans'); // the Deactivated view
+  useEffect(() => { load(); }, [off]); // eslint-disable-line
+  useEffect(() => { const f = () => load(); window.addEventListener('deactivated:changed', f); return () => window.removeEventListener('deactivated:changed', f); }, []); // eslint-disable-line
   const makeDefault = async (p) => { await run(api.patch(`/admin/plans/${p.id}/default`)).catch(() => {}); load(); };
   const status = async (p, v) => { setRows((r) => r.map((x) => (x.id === p.id ? { ...x, status: v } : x))); await run(api.patch(`/admin/plans/${p.id}/status`, { status: v })).catch(load); };
   const remove = async (p) => { if (await confirm({ title: `Delete the plan "${p.name}"?` })) { await run(api.delete(`/admin/plans/${p.id}`)).catch(() => {}); load(); } };
@@ -63,12 +66,12 @@ export default function Plans() {
                     {feats.length > 6 && <li className="text-xs text-muted-foreground">+{feats.length - 6} more features</li>}
                     {kind !== 'loyalty' && <li className="flex items-center gap-2 text-muted-foreground"><Check className="size-4 text-success" />{p.templates.length} templates</li>}
                   </ul>
-                  <div className="mt-6 flex items-center gap-2 border-t border-border pt-4">
+                  {p.__entity ? <div className="mt-6 flex justify-end border-t border-border pt-4"><ReactivateButton row={p} /></div> : <div className="mt-6 flex items-center gap-2 border-t border-border pt-4">
                     <ButtonLink as={Link} to={`/admin/plans/${p.id}/edit`} variant="soft" size="sm" className="flex-1"><Pencil />Edit</ButtonLink>
                     <Tip content="Download PDF"><a href={`/api/admin/plans/${p.id}/pdf`} className="grid size-8 place-items-center rounded-xl border border-border text-muted-foreground transition hover:border-primary hover:text-primary"><Download className="size-4" /></a></Tip>
                     {!p.is_default && kind !== 'loyalty' && <Tip content="Make default"><Button variant="outline" size="icon-sm" onClick={() => makeDefault(p)}><Star /></Button></Tip>}
                     {!p.is_default && allow('plans', 'delete') && <Tip content="Delete"><Button variant="danger-soft" size="icon-sm" onClick={() => remove(p)}><Trash2 /></Button></Tip>}
-                  </div>
+                  </div>}
                 </Card>
               </motion.div>
             );

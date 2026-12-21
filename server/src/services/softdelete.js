@@ -54,7 +54,7 @@ function showDeactivated(Model, options, isCount) {
   if (!ctx.model) {
     if (!isCount && !(options.limit > 1)) return; // single-row lookups (sign-in, findByPk) are never the list
     ctx.model = Model;
-  }
+  } else if (ctx.preset && Model === ctx.model && options.plain) return; // the list's own model: findOne / findByPk lookups stay normal
   if (ctx.model !== Model) return;
   options.paranoid = false;
   options.where = { [Op.and]: [options.where || {}, { deactivated_at: { [Op.ne]: null } }] };
@@ -79,14 +79,29 @@ function attach(models) {
   }
 }
 
+/** lists that are not paged (or load other things first): the model of the list is known from its path */
+const PATH_MODEL = [
+  [/^\/plans\/?$/, 'plan'], [/^\/vendors\/?$/, 'vendor'], [/^\/inventory\/items\/?$/, 'inventory_item'], [/^\/order-sources\/?$/, 'order_source'], [/^\/purchases\/?$/, 'purchase'],
+  [/^\/finance\/entries\/?$/, 'finance_entry'], [/^\/finance\/accounts\/?$/, 'finance_account'], [/^\/finance\/partners\/?$/, 'partner'], [/^\/finance\/categories\/?$/, 'finance_category'],
+  [/^\/finance\/settlements\/?$/, 'courier_settlement'], [/^\/vendor-bills\/?$/, 'vendor_bill'], [/^\/vendor-payments\/?$/, 'vendor_payment'], [/^\/admins\/roles\/?$/, 'staff_role'],
+];
+
 /** admin router: GET ...?deactivated=1 lists deactivated rows; /admin/tools removes for good */
 function middleware(req, res, next) {
   const p = req.originalUrl.split('?')[0];
   if (/\/api\/admin\/tools\b/.test(p)) return als.run({ hard: true }, next);
   if (req.method === 'GET' && req.query.deactivated === '1') {
     const ctx = { deact: { model: null } };
+    const known = PATH_MODEL.find(([re]) => re.test(p.replace(/^\/api\/admin/, '')));
+    if (known) { ctx.deact.model = require('../models').sequelize.models[known[1]] || null; ctx.deact.preset = !!ctx.deact.model; }
     const json = res.json.bind(res);
-    res.json = (body) => json(ctx.deact.model && body && typeof body === 'object' && !Array.isArray(body) ? { ...body, entity: ctx.deact.model.name } : body);
+    const tag = (rows, entity) => rows.map((r) => ({ ...(typeof r.toJSON === 'function' ? r.toJSON() : r), __entity: entity })); // every row says what it is, so Reactivate knows the entity
+    res.json = (body) => {
+      const m = ctx.deact.model; if (!m) return json(body);
+      if (Array.isArray(body)) return json(tag(body, m.name));
+      if (body && typeof body === 'object' && Array.isArray(body.data)) return json({ ...body, data: tag(body.data, m.name), entity: m.name });
+      return json(body);
+    };
     return als.run(ctx, next);
   }
   next();
@@ -98,7 +113,7 @@ const ENTITY_MODULE = {
   nfc_card: 'products', product_category: 'products', nfc_order: 'orders', order_source: 'orders', guest_customer: 'customers', contact_tag: 'customers', invoice: 'invoices', finance_entry: 'finance',
   vendor: 'inventory', inventory_item: 'inventory', purchase: 'inventory', plan: 'plans', subscription: 'subscriptions', transaction: 'transactions', coupon_code: 'coupons', affiliate_user: 'affiliations',
   withdrawal: 'affiliations', currency: 'masters', country: 'masters', state: 'masters', city: 'masters', language: 'masters', announcement: 'announcements', feature: 'cms', about_us: 'cms',
-  front_testimonial: 'cms', front_faq: 'cms', enquiry: 'cms', email_subscription: 'cms', front_blog: 'cms', staff_role: null,
+  front_testimonial: 'cms', front_faq: 'cms', enquiry: 'cms', email_subscription: 'cms', front_blog: 'cms', staff_role: null, finance_account: 'finance', partner: 'finance', finance_category: 'finance', courier_settlement: 'finance', vendor_bill: 'inventory', vendor_payment: 'inventory',
 };
 
 /** bring rows back (with the children that were deactivated with them) */

@@ -1,5 +1,6 @@
 /* Admin: order sources = the websites orders come from. Each one syncs its products and keeps its own editable price list. */
 import { useEffect, useMemo, useState } from 'react';
+import { useOffList, ReactivateButton } from '@/lib/deactivated';
 import { motion } from 'motion/react';
 import { Globe, Plus, Pencil, Trash2, RefreshCw, ListChecks, ClipboardPaste, ExternalLink, Lock, RotateCcw, Package, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -101,7 +102,9 @@ export function OrderSources() {
     const [{ data: a }, { data: b }] = await Promise.all([api.get('/admin/order-sources', { params: { all: 1 } }), api.get('/admin/order-sources/summary')]);
     setRows(a.data); setCounts(b.data); setOwn({ own: b.own || 0, total: b.total || 0 });
   };
-  useEffect(() => { load(); }, []);
+  const off = useOffList('/admin/order-sources');
+  useEffect(() => { load(); }, [off]); // eslint-disable-line
+  useEffect(() => { const f = () => load(); window.addEventListener('deactivated:changed', f); return () => window.removeEventListener('deactivated:changed', f); }, []); // eslint-disable-line
   const openForm = (row) => { setEditing(row || {}); form.setErrors({}); form.setValues(row ? { name: row.name, url: row.url || '', status: !!row.status } : { name: '', url: '', status: true }); };
   const save = async (e) => {
     e?.preventDefault(); setSaving(true);
@@ -148,14 +151,14 @@ export function OrderSources() {
                     <p><b>{counts[r.id] || 0}</b> products <span className="text-muted-foreground">· last sync {ago(r.last_synced_at)}</span></p>
                     {r.sync_message && <p className="mt-0.5 text-xs text-muted-foreground">{r.sync_message}</p>}
                   </div>
-                  <div className="mt-auto flex flex-wrap items-center gap-2">
+                  {r.__entity ? <div className="mt-auto flex justify-end"><ReactivateButton row={r} /></div> : <div className="mt-auto flex flex-wrap items-center gap-2">
                     <Button size="sm" onClick={() => sync(r)} loading={busy === r.id} disabled={!r.url}><RefreshCw />Sync products</Button>
                     <Button size="sm" variant="outline" onClick={() => setPrices(r)} disabled={!counts[r.id]}><ListChecks />Price list</Button>
                     <Button size="sm" variant="ghost" onClick={() => { setPasting(r); setPasteText(''); }}><ClipboardPaste />Paste list</Button>
                     <span className="flex-1" />
                     <Button size="icon-sm" variant="ghost" onClick={() => openForm(r)} aria-label="Edit"><Pencil /></Button>
                     <Button size="icon-sm" variant="danger-soft" onClick={() => remove(r)} aria-label="Delete"><Trash2 /></Button>
-                  </div>
+                  </div>}
                 </CardBody>
               </Card>
             </motion.div>

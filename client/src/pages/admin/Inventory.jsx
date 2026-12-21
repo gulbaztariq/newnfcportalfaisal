@@ -60,7 +60,7 @@ export function InventoryItems() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
-  const { data, loading, reload } = useFetch('/admin/inventory/items', { search: search || undefined, category: category || undefined });
+  const { data, loading, reload } = useFetch('/admin/inventory/items', { search: search || undefined, category: category || undefined }, true);
   const items = data?.data || [];
   const locations = data?.locations || [];
   const rows = lowOnly ? items.filter((i) => i.low) : items;

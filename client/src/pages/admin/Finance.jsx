@@ -301,7 +301,7 @@ export function Expenses() {
   const [flt, setFlt] = useState({ partner_id: '', account_id: '', category: '', status: '', search: '' });
   const [month, setMonth] = useState('');
   const params = { all: 1, type, ...Object.fromEntries(Object.entries(flt).filter(([, v]) => v)) };
-  const { data, loading, reload } = useFetch('/admin/finance/entries', params);
+  const { data, loading, reload } = useFetch('/admin/finance/entries', params, true);
   const partners = useLookup('/admin/finance/partners', partnerOpt);
   const accounts = useLookup('/admin/finance/accounts', accountOpt);
   const vendors = useLookup('/admin/vendors', vendorOpt);
