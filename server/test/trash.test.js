@@ -90,3 +90,11 @@ test('the wipe tools still remove rows for good', async () => {
   await als.run({ hard: true }, () => u.destroy());
   assert.equal(await M.User.findByPk(u.id, { paranoid: false }), null);
 });
+
+test('a claimed link with a loyalty plan shows as the loyalty plan in the users list, not the card plan', async () => {
+  const loy = await M.Plan.create({ name: `LoyL ${Date.now()}`, price: 100, frequency: 'yearly', kind: 'loyalty', status: true });
+  const cust = await makeUser({});
+  await M.ShortLink.create({ code: `ll${Date.now()}`, kind: 'vcard', plan_id: loy.id, user_id: cust.id, claimed_at: new Date(), expires_at: new Date(Date.now() + 1e9), target_type: 'unassigned' });
+  const u = (await admin.get(`/api/admin/users?search=${encodeURIComponent(cust.email)}`)).body.data[0];
+  assert.equal(u.plan, null); assert.equal(u.loyalty_plan.name, loy.name);
+});

@@ -145,10 +145,14 @@ module.exports = function usersRouter(role) {
     const cardSub = (u) => (u.subscriptions || []).find((x) => x.kind !== 'loyalty');
     const loySub = (u) => (u.subscriptions || []).find((x) => x.kind === 'loyalty');
     const noOwn = role === 'user' ? rows.filter((u) => !cardSub(u)).map((u) => u.id) : [];
-    const viaLink = {};
+    const viaLink = {}; const viaLoyalty = {};
     if (noOwn.length) {
-      const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name'] }], order: [['id', 'ASC']] });
-      for (const l of ls) if (!viaLink[l.user_id] && l.plan && (!l.expires_at || new Date(l.expires_at) >= new Date())) viaLink[l.user_id] = l.plan;
+      const ls = await require('../../models').ShortLink.findAll({ where: { user_id: noOwn, kind: 'vcard', plan_id: { [Op.ne]: null }, claimed_at: { [Op.ne]: null } }, include: [{ model: Plan, attributes: ['id', 'name', 'kind'] }], order: [['id', 'ASC']] });
+      for (const l of ls) { // a loyalty plan on a link is the customer's loyalty plan, not their business-card plan
+        if (!l.plan || (l.expires_at && new Date(l.expires_at) < new Date())) continue;
+        const into = l.plan.kind === 'loyalty' ? viaLoyalty : viaLink;
+        if (!into[l.user_id]) into[l.user_id] = l.plan;
+      }
     }
     // organisation overview: users, cards, links, views and state of each organisation on the page
     const statOrgs = rows.filter((x) => x.is_organisation).map((x) => x.id); const ostat = {};
@@ -166,7 +170,7 @@ module.exports = function usersRouter(role) {
     const roleIds = role === 'admin' ? [...new Set(rows.map((u) => u.staff_role_id).filter(Boolean))] : [];
     const roleNames = roleIds.length ? Object.fromEntries((await StaffRole.findAll({ where: { id: roleIds }, attributes: ['id', 'name'] })).map((x) => [x.id, x.name])) : {};
     res.json(paged(rows.map((u) => ({
-      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: cardSub(u)?.plan || viaLink[u.id] || null, plan_via_link: !cardSub(u) && !!viaLink[u.id], loyalty_plan: loySub(u)?.plan || null }),
+      ...u.toJSON(), vcards_count: byUser[u.id] || 0, ...(role === 'admin' ? { staff_role_name: u.staff_role_id ? roleNames[u.staff_role_id] || null : null } : { plan: cardSub(u)?.plan || viaLink[u.id] || null, plan_via_link: !cardSub(u) && !!viaLink[u.id], loyalty_plan: loySub(u)?.plan || viaLoyalty[u.id] || null }),
       members_count: u.is_organisation ? membersOf[u.id] || 0 : undefined, org_stats: u.is_organisation ? ostat[u.id] : undefined,
       organisation_name: u.organisation_id ? orgNames[u.organisation_id] || null : undefined,
     })), count, p));
