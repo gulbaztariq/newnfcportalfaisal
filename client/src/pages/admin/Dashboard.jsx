@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { MODULES } from '@/lib/modules';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Users, IdCard, UserX, EyeOff, Wallet, ArrowUpRight, Plus, LayoutTemplate, Package, Mail, Building2, Store, ShoppingBag, Truck, FileText, Boxes, TrendingUp } from 'lucide-react';
+import { Users, IdCard, UserX, EyeOff, Wallet, ArrowUpRight, LayoutTemplate, Package, Mail, Building2, Store, ShoppingBag, Truck, FileText, Boxes, TrendingUp } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { can } from '@/lib/perms';
@@ -35,7 +35,6 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader eyebrow="Overview" title={`${greet}, ${user.first_name}`} description="Here's what's happening across your platform today.">
-        {can(user, 'users.add') && <ButtonLink as={Link} to="/admin/users" variant="outline"><Plus />Add user</ButtonLink>}
         {can(user, 'orders.add') && <ButtonLink as={Link} to="/admin/orders/new"><ShoppingBag />New order</ButtonLink>}
       </PageHeader>
 
