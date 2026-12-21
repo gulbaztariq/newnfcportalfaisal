@@ -70,9 +70,31 @@ test('finance tables list their deactivated rows tagged with the entity', async 
   }
 });
 
+test('vendor bills and payments list their deactivated rows and reactivate', async () => {
+  const v = await M.Vendor.create({ name: `Ven ${Date.now()}`, type: 'supplier', status: true });
+  const acc = await M.FinanceAccount.create({ name: `VA ${Date.now()}`, type: 'cash', status: true });
+  const bill = await M.VendorBill.create({ vendor_id: v.id, amount: 100, date: new Date().toISOString().slice(0, 10) });
+  const pay = await M.VendorPayment.create({ vendor_id: v.id, amount: 50, account_id: acc.id, date: new Date().toISOString().slice(0, 10) });
+  for (const [path, model, row] of [['vendor-bills', 'VendorBill', bill], ['vendor-payments', 'VendorPayment', pay]]) {
+    assert.equal((await admin.del(`/api/admin/${path}/${row.id}`)).status, 200, path);
+    const l = await admin.get(`/api/admin/${path}?deactivated=1&vendor_id=${v.id}`); assert.equal(l.status, 200, path);
+    const hit = l.body.data.find((x) => x.id === row.id); assert.ok(hit && hit.__entity, path);
+    assert.equal((await admin.post(`/api/admin/reactivate/${hit.__entity}`, { ids: [row.id] })).status, 200, path);
+    assert.ok(await M[model].findByPk(row.id), path);
+  }
+});
+
 test('the wipe tools still remove rows for good', async () => {
   const { als } = require('../src/services/softdelete');
   const u = await makeUser({});
   await als.run({ hard: true }, () => u.destroy());
   assert.equal(await M.User.findByPk(u.id, { paranoid: false }), null);
+});
+
+test('a claimed link with a loyalty plan shows as the loyalty plan in the users list, not the card plan', async () => {
+  const loy = await M.Plan.create({ name: `LoyL ${Date.now()}`, price: 100, frequency: 'yearly', kind: 'loyalty', status: true });
+  const cust = await makeUser({});
+  await M.ShortLink.create({ code: `ll${Date.now()}`, kind: 'vcard', plan_id: loy.id, user_id: cust.id, claimed_at: new Date(), expires_at: new Date(Date.now() + 1e9), target_type: 'unassigned' });
+  const u = (await admin.get(`/api/admin/users?search=${encodeURIComponent(cust.email)}`)).body.data[0];
+  assert.equal(u.plan, null); assert.equal(u.loyalty_plan.name, loy.name);
 });
