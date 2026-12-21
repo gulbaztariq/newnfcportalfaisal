@@ -159,6 +159,72 @@ function AddLinkDialog({ order, onClose, onDone }) {
 }
 
 /** more cards / products on an order that already exists; a product with a plan can get its links right away */
+/** edit an order that is not paid or dispatched yet: customer details, products, discount and delivery fee */
+function EditOrderDialog({ order, onClose, onDone }) {
+  const [meta, setMeta] = useState(null);
+  const planOnly = (order.items || []).filter((i) => !i.nfc_card_id);
+  const [f, setF] = useState({ name: order.name || '', phone: order.phone || '', email: order.email || '', address: order.address || '', city: order.city || '', customer_note: order.customer_note || '', admin_note: order.admin_note || '', discount_type: order.discount_type || 'fixed', discount_value: Number(order.discount_value) || 0, delivery_charges: Number(order.delivery_charges) || 0 });
+  const [lines, setLines] = useState((order.items || []).filter((i) => i.nfc_card_id).map((i, k) => ({ key: k + 1, product_id: i.nfc_card_id, name: i.name, variant: i.variant || '', quantity: i.quantity, price: String(Number(i.unit_price)) })));
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  useEffect(() => { api.get('/admin/orders-meta').then(({ data }) => setMeta(data)); }, []);
+  const cur = meta?.currency || 'Rs';
+  const set = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const prod = (id) => (meta?.products || []).find((p) => p.id === id);
+  const variants = (id) => (prod(id)?.variants || []).filter((v) => v.enabled !== false);
+  const search = (q) => { const t = q.trim().toLowerCase(); return Promise.resolve((meta?.products || []).filter((p) => !t || `${p.name} ${p.sku || ''} ${p.category || ''}`.toLowerCase().includes(t)).slice(0, 200)); };
+  const sub = lines.reduce((a, l) => a + (Number(l.price) || 0) * (Number(l.quantity) || 0), 0) + planOnly.reduce((a, i) => a + Number(i.total), 0);
+  const save = async () => {
+    if (!f.name.trim()) { setErr('Name is required'); return; }
+    if (!lines.length && !planOnly.length) { setErr('An order needs at least one product'); return; }
+    if (lines.some((l) => variants(l.product_id).length && !l.variant)) { setErr('Choose an option for every product'); return; }
+    setErr(''); setBusy(true);
+    try {
+      const items = lines.map((l) => ({ product_id: l.product_id, variant: l.variant, quantity: l.quantity, unit_price: l.price === '' ? undefined : l.price }));
+      const { data } = await api.put(`/admin/orders/${order.id}/edit`, { ...f, items });
+      toast.success(data.message); onDone();
+    } catch (e) { setErr(e.errors ? Object.values(e.errors)[0] : e.message); } finally { setBusy(false); }
+  };
+  const set1 = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="xl" icon={Pencil} title="Edit order" description={`Order ${order.order_number}. Stock, the total and the invoice follow your changes.`}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy} disabled={!meta}>Save changes</Button></>}>
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Name"><Input value={f.name} onChange={set1('name')} /></Field>
+          <Field label="Phone"><Input value={f.phone} onChange={set1('phone')} /></Field>
+          <Field label="E-mail"><Input value={f.email} onChange={set1('email')} /></Field>
+          <Field label="City"><Input value={f.city} onChange={set1('city')} /></Field>
+          <div className="sm:col-span-2"><Field label="Address"><Input value={f.address} onChange={set1('address')} /></Field></div>
+          <Field label="Customer note"><Input value={f.customer_note} onChange={set1('customer_note')} /></Field>
+          <Field label="Staff note"><Input value={f.admin_note} onChange={set1('admin_note')} /></Field>
+        </div>
+        <div className="space-y-3">
+          <p className="text-sm font-semibold">Products</p>
+          {!meta ? <Skeleton className="h-24 w-full" /> : lines.map((l) => (
+            <div key={l.key} className="grid items-end gap-3 rounded-2xl border border-border p-3 sm:grid-cols-[1fr_9rem_7rem_9rem_auto]">
+              <div className="min-w-0"><p className="truncate text-sm font-medium">{prod(l.product_id)?.name || l.name}</p></div>
+              {variants(l.product_id).length > 0 ? <Field label="Option"><Select value={l.variant} onChange={(v) => set(l.key, { variant: v })} options={variants(l.product_id).map((v) => ({ value: v.name, label: v.name }))} /></Field> : <span />}
+              <Field label="Quantity"><Input type="number" min="1" value={l.quantity} onChange={(e) => set(l.key, { quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })} /></Field>
+              <Field label={`Price per piece (${cur})`}><Input type="text" inputMode="decimal" autoComplete="off" value={l.price} onChange={(e) => set(l.key, { price: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
+              <Button size="icon" variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="Remove product"><Trash2 /></Button>
+            </div>
+          ))}
+          {meta && <SearchSelect value={null} onChange={(x) => x && setLines((ls) => [...ls, { key: Date.now(), product_id: x.id, name: x.name, variant: (x.variants || []).filter((v) => v.enabled !== false)[0]?.name || '', quantity: 1, price: String(Number(x.price)) }])} search={search} placeholder="Add another product..." empty="No products found"
+            renderItem={(x) => <div className="min-w-0"><p className="truncate font-medium">{x.name}</p></div>} renderValue={(x) => <span>{x.name}</span>} />}
+          {planOnly.length > 0 && <p className="text-xs text-muted-foreground">Plan lines ({planOnly.map((i) => i.name).join(', ')}) stay as they are; they follow the links of this order.</p>}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Discount type"><Select value={f.discount_type} onChange={(v) => setF((x) => ({ ...x, discount_type: v }))} options={[{ value: 'fixed', label: `Amount (${cur})` }, { value: 'percent', label: 'Percent' }]} /></Field>
+          <Field label="Discount"><Input type="number" min="0" value={f.discount_value} onChange={set1('discount_value')} /></Field>
+          <Field label={`Delivery fee (${cur})`}><Input type="number" min="0" value={f.delivery_charges} onChange={set1('delivery_charges')} /></Field>
+        </div>
+        <p className="text-right text-sm text-muted-foreground">Products total <b className="text-foreground tabular-nums">{cur} {sub.toLocaleString()}</b> before discount and delivery</p>
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      </div>
+    </Dialog>
+  );
+}
+
 function AddItemsDialog({ order, onClose, onDone }) {
   const [meta, setMeta] = useState(null);
   const [lines, setLines] = useState([{ key: 1, p: null, variant: '', quantity: 1, price: '', link: { on: false, users: [] } }]);
@@ -300,6 +366,7 @@ export function OrderDetail() {
   const patch = (body, msg) => act('patch', () => run(api.patch(`/admin/orders/${id}`, body), msg));
   const setStatus = (order_status) => act(order_status, () => run(api.patch(`/admin/orders/${id}`, { order_status, note: note || undefined, stock_vendor_id: vendorId || undefined }), `Order moved to ${d.labels[order_status]}`).then(() => setNote('')));
   const remaining = o ? Math.max(0, Number(o.amount) - Number(o.advance_amount || 0)) : 0;
+  const [editDlg, setEditDlg] = useState(false);
   const canAddItems = o && !['cancelled', 'returned', 'delivered', 'shipped'].includes(o.order_status) && o.payment_status !== 'paid' && !['renewal', 'upgrade'].includes(o.order_type);
   const unpaid = o && o.payment_status !== 'paid' && !o.is_cod && o.payment_type !== 'collection' && remaining > 0;
   // closing the order asks for the remaining payment first
@@ -329,12 +396,14 @@ export function OrderDetail() {
   const items = o.items?.length ? o.items : [{ id: 0, name: o.nfc_card?.name || 'NFC card', quantity: o.quantity, unit_price: o.unit_price, total: o.amount }];
   return (
     <>
+      {editDlg && <EditOrderDialog order={o} onClose={() => setEditDlg(false)} onDone={() => { setEditDlg(false); load(); }} />}
       {addDlg && <AddItemsDialog order={o} onClose={() => setAddDlg(false)} onDone={() => { setAddDlg(false); load(); }} />}
       {linkDlg && <AddLinkDialog order={o} onClose={() => setLinkDlg(false)} onDone={() => { setLinkDlg(false); load(); }} />}
       {feeDlg && <DeliveryFeeDialog order={o} deliveryDefault={d.delivery_default || 0} busy={busy === 'fee'} onClose={() => setFeeDlg(false)} onSave={saveFee} />}
       {payDlg && <RemainingPaymentDialog order={o} accounts={d.accounts || []} taxRate={d.tax_rate || 0} taxName={d.tax_name || 'Tax'} closing={!!payDlg.then} busy={busy === 'pay'} onClose={() => setPayDlg(null)} onSave={saveRemaining} />}
       <Link to="/admin/orders" className="mb-4 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All orders</Link>
       <PageHeader eyebrow={`${SOURCE[o.source]?.[0] || 'Portal'} order${o.order_source ? ` · ${o.order_source.name}` : ''}${o.order_type && o.order_type !== 'nfc_profile' ? ` · ${ORDER_TYPE_LABEL[o.order_type]}` : ''}${Number(o.sample_credit) > 0 ? ` · sample credit ${Number(o.sample_credit)}` : ''}${Number(o.plan_credit) > 0 ? ` · plan credit ${Number(o.plan_credit)}` : ''} · ${fmtDateTime(o.created_at)} · by ${createdBy(o)}`} title={o.order_number} description={`${o.name} · ${rs(o.amount)} · ${paymentLabel(o)}${o.fulfilment === 'collection' ? ' · Office collection' : ''}`}>
+        {canAddItems && allow('orders', 'edit') && <Tip content="Change the customer details, products, quantities, prices, discount or delivery fee"><Button variant="outline" onClick={() => setEditDlg(true)}><Pencil />Edit order</Button></Tip>}
         {canAddItems && <Tip content="The customer wants more cards or products on this order"><Button variant="outline" onClick={() => setAddDlg(true)}><Plus />Add more cards / products</Button></Tip>}
         {!['digital', 'renewal', 'upgrade'].includes(o.order_type) && <Tip content="Same customer and products at wholesale prices"><ButtonLink as={Link} to={`/admin/orders/new?bulk=${o.id}`} variant="outline"><Boxes />Create bulk order</ButtonLink></Tip>}
         <Tip content="Same items and prices, straight to review"><ButtonLink as={Link} to={`/admin/orders/new?reorder=${o.id}`} variant="outline"><Repeat />Reorder</ButtonLink></Tip>

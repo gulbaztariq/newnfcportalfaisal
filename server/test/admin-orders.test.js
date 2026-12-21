@@ -284,3 +284,22 @@ test('plan lines follow the links of an order: new links with other plans, and a
   assert.equal(await amount(), 9000); assert.equal(await invTotal(), 9000);
   assert.deepEqual((await M.NfcOrderItem.findAll({ where: { nfc_order_id: id } })).map((i) => `${i.name}:${i.quantity}:${Number(i.unit_price)}`), [`Plan: ${pb.name}:3:3000`]);
 });
+test('edit an order: details, quantities, prices, removing and adding products; stock and totals follow; paid orders refuse', async () => {
+  const p = await product({ manage_stock: true, stock_qty: 10 }); const q = await product({ price: 500 });
+  const r = await admin.post('/api/admin/orders', base([{ product_id: p.id, quantity: 2 }]));
+  assert.equal(r.status, 201, r.text.slice(0, 200));
+  const o = await M.NfcOrder.findOne({ order: [['id', 'DESC']] });
+  assert.equal(Number((await M.NfcCard.findByPk(p.id)).stock_qty), 8);
+  const e = await admin.put(`/api/admin/orders/${o.id}/edit`, { name: 'Renamed Person', city: 'Lahore', items: [{ product_id: p.id, quantity: 5, unit_price: 900 }, { product_id: q.id, quantity: 1 }] });
+  assert.equal(e.status, 200, e.text.slice(0, 300));
+  const n = await M.NfcOrder.findByPk(o.id, { include: [{ model: M.NfcOrderItem, as: 'items' }] });
+  assert.equal(n.name, 'Renamed Person'); assert.equal(n.items.length, 2); assert.equal(Number(n.subtotal), 4500 + 500);
+  assert.equal(Number((await M.NfcCard.findByPk(p.id)).stock_qty), 5, 'stock follows the new quantity');
+  const tooMany = await admin.put(`/api/admin/orders/${o.id}/edit`, { items: [{ product_id: p.id, quantity: 50 }] });
+  assert.equal(tooMany.status, 422); assert.equal(Number((await M.NfcCard.findByPk(p.id)).stock_qty), 5, 'a refused edit changes nothing');
+  assert.equal((await M.NfcOrderItem.count({ where: { nfc_order_id: o.id } })), 2);
+  const less = await admin.put(`/api/admin/orders/${o.id}/edit`, { items: [{ product_id: q.id, quantity: 2 }] });
+  assert.equal(less.status, 200); assert.equal(Number((await M.NfcCard.findByPk(p.id)).stock_qty), 10, 'a removed product gives its pieces back');
+  await n.update({ payment_status: 'paid' });
+  assert.equal((await admin.put(`/api/admin/orders/${o.id}/edit`, { name: 'X Y' })).status, 422);
+});

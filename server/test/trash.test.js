@@ -58,6 +58,18 @@ test('a plan deleted from the list is only deactivated; staff need Edit on the m
   assert.ok(await M.Plan.findByPk(plan.id));
 });
 
+test('finance tables list their deactivated rows tagged with the entity', async () => {
+  for (const [path, model, make] of [['finance/accounts', 'FinanceAccount', { name: `Acc ${Date.now()}`, type: 'cash' }], ['finance/categories', 'FinanceCategory', { name: `Cat ${Date.now()}`, type: 'expense' }], ['finance/partners', 'Partner', { name: `Par ${Date.now()}` }]]) {
+    if (!M[model]) continue;
+    const r = await M[model].create(make);
+    assert.equal((await admin.del(`/api/admin/${path}/${r.id}`)).status, 200, path);
+    const l = await admin.get(`/api/admin/${path}?deactivated=1`); assert.equal(l.status, 200, path);
+    const row = l.body.data.find((x) => x.id === r.id); assert.ok(row && row.__entity, path);
+    assert.equal((await admin.post(`/api/admin/reactivate/${row.__entity}`, { ids: [r.id] })).status, 200, path);
+    assert.ok(await M[model].findByPk(r.id), path);
+  }
+});
+
 test('the wipe tools still remove rows for good', async () => {
   const { als } = require('../src/services/softdelete');
   const u = await makeUser({});

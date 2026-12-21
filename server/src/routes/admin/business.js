@@ -705,6 +705,59 @@ r.post('/orders/:id/add-items', wrap(async (req, res) => {
   security.audit(req, 'order.update', 'nfc_order', o.id, { number: o.order_number, added_items: q.lines.length, added_links: made.length, added_amount: added });
   res.json({ data: o, links: made, message: `Added to the order. New total: ${amount}` });
 }));
+/** edit an order that is not paid or dispatched yet: customer details, products (quantity, price, remove, add), discount and delivery fee; stock, totals and the invoice follow */
+r.put('/orders/:id/edit', wrap(async (req, res) => {
+  const o = await M.NfcOrder.findByPk(req.params.id);
+  if (!o) fail(404, 'Not found');
+  if (['cancelled', 'returned', 'delivered', 'shipped'].includes(o.order_status)) fail(422, `This order is ${o.order_status}, so it can no longer be edited.`);
+  if (['renewal', 'upgrade'].includes(o.order_type)) fail(422, 'Plan renewals and upgrades cannot be edited');
+  if (o.payment_status === 'paid') fail(422, 'This order is already paid, so its total can no longer change');
+  const b = req.body;
+  validate(b, { name: 'max:120', phone: 'phone', email: 'email|max:191', address: 'max:1000', city: 'max:120', discount_value: 'numeric', delivery_charges: 'numeric' });
+  if (b.name !== undefined && !String(b.name).trim()) fail(422, 'Validation failed', { name: 'Name is required' });
+  const details = pick(b, ['name', 'phone', 'email', 'address', 'city', 'courier_city_id', 'company_name', 'designation', 'customer_note', 'admin_note']);
+  if (details.email) details.email = String(details.email).toLowerCase().trim();
+  const items = await M.NfcOrderItem.findAll({ where: { nfc_order_id: o.id } });
+  const productItems = items.filter((i) => i.nfc_card_id); const planItems = items.filter((i) => !i.nfc_card_id);
+  let q = null;
+  if (b.items !== undefined) {
+    const want = jsonList(b.items);
+    if (!want.length && !planItems.length) fail(422, 'Validation failed', { items: 'An order needs at least one product' });
+    const oldLines = [];
+    for (const i of productItems) { const p = await M.NfcCard.findByPk(i.nfc_card_id); if (p) oldLines.push({ product: p, variant: i.variant, quantity: i.quantity }); }
+    await stock.give(o, req.user); // the pieces held by this order come back first, so the new quantities are checked against what is really free
+    try {
+      q = await orders.quote(want, { collection: true, priceOverride: true, orderType: o.order_type || 'nfc_profile', allowEmpty: planItems.length > 0 });
+      await M.sequelize.transaction(async (t) => {
+        await M.NfcOrderItem.destroy({ where: { id: productItems.map((i) => i.id) }, transaction: t, force: true });
+        for (const l of q.lines) await M.NfcOrderItem.create({ nfc_order_id: o.id, nfc_card_id: l.product.id, name: l.name, variant: l.variant, quantity: l.quantity, unit_price: l.unit_price, customization: l.customization, customization_price: l.customization_price, total: l.total }, { transaction: t });
+        await stock.take(q.lines, o, t);
+      });
+    } catch (e) {
+      if (oldLines.length) await M.sequelize.transaction((t) => stock.take(oldLines, o, t)).catch(() => {}); // nothing changed: the order keeps its pieces
+      throw e;
+    }
+    const planTotal = r2(planItems.reduce((a, i) => a + Number(i.total), 0));
+    const subtotal = r2(q.subtotal + planTotal);
+    const dType = (b.discount_type ?? o.discount_type) === 'percent' ? 'percent' : 'fixed';
+    const dVal = Math.max(0, r2(b.discount_value ?? o.discount_value ?? o.discount));
+    if (dType === 'percent' && dVal > 100) fail(422, 'Validation failed', { discount_value: 'A percentage cannot be more than 100' });
+    const discount = Math.min(subtotal, dType === 'percent' ? r2((subtotal * dVal) / 100) : dVal);
+    const credits = Number(o.sample_credit || 0) + Number(o.plan_credit || 0);
+    const rate = Number(await settings.get('nfc_tax_rate')) || 0;
+    const tax = o.is_cod ? r2(((subtotal - discount - credits) * rate) / 100) : r2(o.tax_amount);
+    const fee = b.delivery_charges !== undefined && b.delivery_charges !== '' ? Math.max(0, r2(b.delivery_charges)) : Number(o.delivery_charges || 0);
+    const amount = r2(subtotal - discount - credits + tax + fee + Number(o.cod_charges || 0));
+    if (Number(o.advance_amount || 0) > amount) fail(422, 'Validation failed', { items: 'The advance already taken is more than the new total' });
+    const first = q.lines[0];
+    Object.assign(details, { subtotal, discount, discount_type: discount ? dType : null, discount_value: discount ? dVal : 0, tax_amount: tax, delivery_charges: fee, amount,
+      quantity: q.lines.reduce((a, l) => a + l.quantity, 0) || planItems.reduce((a, i) => a + i.quantity, 0) || 1, nfc_card_id: first ? first.product.id : o.nfc_card_id, unit_price: first ? first.unit_price : o.unit_price });
+  }
+  if (Object.keys(details).length) await o.update(details);
+  await invoices.refreshFromOrder(o.id).catch((e) => console.error('[invoice refresh]', e.message));
+  security.audit(req, 'order.edit', 'nfc_order', o.id, { number: o.order_number, items: b.items !== undefined });
+  res.json({ data: o, message: 'Order updated' });
+}));
 /**
  * Several orders at once, with everything that belongs to them: invoices, links, tags and message logs, the stock they used.
  * With delete_customers the customer accounts (and guest records) behind them go too, but only when no other order is left
