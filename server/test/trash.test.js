@@ -59,6 +59,12 @@ test('deleting a single order also deactivates its customer and their profile', 
   assert.equal(await M.ShortLink.count({ where: { nfc_order_id: id } }), 0, 'and its links');
 });
 
+test('a link can be renamed quickly', async () => {
+  const link = await M.ShortLink.create({ code: `rn${Date.now()}${++seq}`, target_type: 'external', target_url: 'https://example.com', title: 'Old' });
+  const r = await admin.patch(`/api/admin/short-links/${link.id}/title`, { title: '  New name ' });
+  assert.equal(r.status, 200, r.text); assert.equal((await M.ShortLink.findByPk(link.id)).title, 'New name');
+});
+
 test('a plan deleted from the list is only deactivated; staff need Edit on the module to reactivate', async () => {
   const plan = await M.Plan.create({ name: `SD plan2 ${Date.now()}`, price: 100, frequency: 'yearly', custom_duration_days: 365 });
   assert.equal((await admin.del(`/api/admin/plans/${plan.id}`)).status, 200);

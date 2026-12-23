@@ -981,6 +981,15 @@ const setLinkPlan = async (link, plan) => {
   if (link.nfc_order_id) await invoices.refreshFromOrder(link.nfc_order_id).catch((e) => console.error('[invoice refresh]', e.message));
   return out;
 };
+/* quick rename of a link from the order page */
+r.patch('/short-links/:id/title', wrap(async (req, res) => {
+  const link = await M.ShortLink.findByPk(req.params.id);
+  if (!link) fail(404, 'Not found');
+  const title = String(req.body.title ?? '').trim().slice(0, 150);
+  await link.update({ title: title || null });
+  security.audit(req, 'shortlink.rename', 'short_link', link.id, { title });
+  res.json({ data: { id: link.id, title: link.title }, message: 'Name saved' });
+}));
 r.patch('/short-links/:id/plan', wrap(async (req, res) => {
   const link = await M.ShortLink.findByPk(req.params.id);
   if (!link || !link.kind) fail(404, 'Link not found');

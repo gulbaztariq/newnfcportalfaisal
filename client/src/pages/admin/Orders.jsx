@@ -107,6 +107,18 @@ export function Orders() {
 }
 
 /** a link for this order: the plan is chosen here, so every card link knows what the customer gets */
+/** quick text box to rename a link: saves when you leave the box or press Enter */
+function LinkName({ link }) {
+  const [v, setV] = useState(link.title || '');
+  useEffect(() => { setV(link.title || ''); }, [link.title]);
+  const save = async () => {
+    const t = v.trim();
+    if (t === (link.title || '')) return;
+    try { await api.patch(`/admin/short-links/${link.id}/title`, { title: t }); link.title = t; toast.success('Name saved'); } catch (e) { toast.error(e.message); }
+  };
+  return <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder="Link name" aria-label="Link name" className="my-0.5 block w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs font-medium outline-none hover:border-border focus:border-primary focus:bg-background" />;
+}
+
 /** delete the chosen orders with everything that belongs to them; the customers behind them can go too */
 function BulkDeleteOrdersDialog({ ids, onClose, onDone }) {
   const [customers, setCustomers] = useState(true);
@@ -505,7 +517,7 @@ export function OrderDetail() {
               )}
               {d.links.map((l) => (
                 <div key={l.id} className="grid items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]">
-                  <div className="min-w-0"><span className="block truncate font-mono text-xs">{l.short_url}</span>{l.title && !/^Order /.test(l.title) && <span className="block truncate text-xs font-medium">{l.title}</span>}<span className="block truncate text-xs text-muted-foreground">{l.claimed_email ? `Claimed by ${l.claimed_email}` : 'Not claimed yet'}</span></div>
+                  <div className="min-w-0"><span className="block truncate font-mono text-xs">{l.short_url}</span><LinkName link={l} /><span className="block truncate text-xs text-muted-foreground">{l.claimed_email ? `Claimed by ${l.claimed_email}` : 'Not claimed yet'}</span></div>
                   {l.kind && l.kind !== 'redirect' ? <Select aria-label={`Plan of ${l.title || l.short_url}`} value={l.plan_id ? String(l.plan_id) : ''} options={planOpts} placeholder="No plan" allowEmpty={l.kind === 'review'} onChange={(v) => changePlan(l, v)} /> : <span className="text-xs text-muted-foreground">Redirect link (no plan)</span>}
                   <Tip content="Copy"><Button size="icon-sm" variant="ghost" onClick={() => copy(l.short_url)}><Copy /></Button></Tip>
                   <Tip content="Edit destination"><ButtonLink as={Link} size="icon-sm" variant="ghost" to={`/admin/short-links?search=${l.code}`}><Pencil /></ButtonLink></Tip>
