@@ -82,6 +82,8 @@ function orderInvoiceItems(o) {
   if (Number(o.cod_charges) > 0) items.push({ description: 'Cash on delivery charges', quantity: 1, unit_price: o.cod_charges });
   return items;
 }
+/** what the customer has paid on an order: all of it once paid, otherwise the advance taken up front */
+const paidOf = (o) => (o.payment_status === 'paid' ? Number(o.amount) : Math.min(Number(o.advance_amount || 0), Number(o.amount)));
 async function fromOrder(orderId, userId) {
   const { NfcOrder, NfcOrderItem, Invoice } = M();
   const existing = await Invoice.findOne({ where: { nfc_order_id: orderId } });
@@ -95,7 +97,7 @@ async function fromOrder(orderId, userId) {
     type: 'order', nfc_order_id: o.id, user_id: o.user_id, customer_name: o.name, customer_email: o.email, customer_phone: o.phone,
     customer_company: o.company_name, customer_address: [o.address, o.city].filter(Boolean).join(', '),
     items, discount: o.discount, tax_name: s.nfc_tax_name || 'Tax', tax_rate: Number(o.tax_amount) > 0 ? taxRate : 0, delivery_charges: o.delivery_charges,
-    paid_amount: o.payment_status === 'paid' ? o.amount : 0, issue_date: dayjs(o.created_at).format('YYYY-MM-DD'),
+    paid_amount: paidOf(o), issue_date: dayjs(o.created_at).format('YYYY-MM-DD'),
   }, userId);
 }
 /** the order got more lines: its invoice (when it has one) takes the new lines and totals */
@@ -107,7 +109,7 @@ async function refreshFromOrder(orderId) {
   if (!o) return inv;
   const taxRate = Number(o.tax_amount) > 0 ? r2((Number(o.tax_amount) / Math.max(0.01, Number(o.subtotal) - Number(o.discount || 0))) * 100) : 0;
   const t = totals({ items: orderInvoiceItems(o), discount: o.discount, tax_rate: taxRate, delivery_charges: o.delivery_charges });
-  await inv.update({ ...t, tax_rate: taxRate, discount: o.discount, delivery_charges: o.delivery_charges, customer_name: o.name, customer_email: o.email, customer_phone: o.phone, customer_company: o.company_name, customer_address: [o.address, o.city].filter(Boolean).join(', '), ...(o.payment_status === 'paid' ? { paid_amount: o.amount } : {}) });
+  await inv.update({ ...t, tax_rate: taxRate, discount: o.discount, delivery_charges: o.delivery_charges, customer_name: o.name, customer_email: o.email, customer_phone: o.phone, customer_company: o.company_name, customer_address: [o.address, o.city].filter(Boolean).join(', '), paid_amount: Math.max(paidOf(o), Number(inv.paid_amount || 0)) });
   await inv.update({ status: statusOf(inv) });
   return inv;
 }
@@ -243,7 +245,7 @@ async function pdf(inv, { template } = {}) {
     doc.roundedRect(330, y - 2, R - 330, 30, 6).fill(tpl === 'minimal' ? '#111111' : accent);
     doc.fillColor('#ffffff').font(F.b).fontSize(12).text('Total', 340, y + 7, { width: 100 }).text(fmt(inv.total, cur), 440, y + 7, { width: R - 450, align: 'right' });
     y += 40;
-    if (Number(inv.paid_amount) > 0) { row('Paid', fmt(inv.paid_amount, cur)); row('Balance due', fmt(Math.max(0, inv.total - inv.paid_amount), cur), true); }
+    if (Number(inv.paid_amount) > 0) { row(inv.nfc_order_id && inv.total - inv.paid_amount > 0.009 ? 'Advance paid' : 'Paid', fmt(inv.paid_amount, cur)); row('Balance due', fmt(Math.max(0, inv.total - inv.paid_amount), cur), true); }
     // notes
     y = Math.max(y + 10, 560);
     const block = (title, text) => { if (!text) return; doc.fillColor(accent).font(F.b).fontSize(9).text(title.toUpperCase(), L, y); doc.fillColor('#374151').font(F.r).fontSize(9).text(String(text).replace(/<[^>]+>/g, ''), L, y + 13, { width: R - L }); y = doc.y + 12; };

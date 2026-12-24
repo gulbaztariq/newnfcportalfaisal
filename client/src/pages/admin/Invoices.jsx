@@ -466,7 +466,7 @@ export function InvoiceView() {
                   <Tile label="Balance due" value={pkr(bal, cur)} tone={bal > 0.009 && inv.status !== 'cancelled' ? 'out' : 'in'} />
                 </div>
                 <dl className="space-y-1.5 text-sm">
-                  <div className="flex justify-between"><dt className="text-muted-foreground">Paid</dt><dd className="text-success tabular-nums">{pkr(inv.paid_amount, cur)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted-foreground">{inv.nfc_order_id && bal > 0.009 && num(inv.paid_amount) > 0 ? 'Advance paid' : 'Paid'}</dt><dd className="text-success tabular-nums">{pkr(inv.paid_amount, cur)}</dd></div>
                   <div className="flex justify-between"><dt className="text-muted-foreground">Due date</dt><dd className={cn(inv.status === 'overdue' && 'font-medium text-danger')}>{fmtDate(inv.due_date)}</dd></div>
                   <div className="flex justify-between"><dt className="text-muted-foreground">Type</dt><dd>{humanize(inv.type)}{inv.nfc_order ? ` · ${inv.nfc_order.order_number}` : ''}</dd></div>
                   <div className="flex justify-between"><dt className="text-muted-foreground">Customer</dt><dd className="max-w-52 truncate text-right">{inv.customer_email || inv.customer_phone || '-'}</dd></div>

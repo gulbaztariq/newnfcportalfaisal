@@ -64,6 +64,18 @@ test('admin order: advance payment keeps the advance, leaves the order unpaid an
   assert.equal(o.payment_type, 'advance'); assert.equal(Number(o.advance_amount), 400); assert.equal(o.payment_status, 'pending');
 });
 
+test('the invoice shows the advance paid and the delivery fee, and the balance follows', async () => {
+  const p = await product({ price: 1000 });
+  const r = await admin.post('/api/admin/orders', base([{ product_id: p.id, quantity: 1 }], { advance_amount: 400, fulfilment: 'collection' }));
+  assert.equal(r.status, 201, r.text.slice(0, 200)); const id = r.body.data.id;
+  assert.ok([200, 201].includes((await admin.post(`/api/admin/orders/${id}/invoice`, {})).status));
+  const inv = () => M.Invoice.findOne({ where: { nfc_order_id: id } });
+  let i = await inv(); assert.equal(Number(i.paid_amount), 400, 'advance counted as paid'); assert.equal(i.status, 'partial');
+  assert.equal((await admin.patch(`/api/admin/orders/${id}`, { delivery_charges: 150 })).status, 200);
+  i = await inv(); assert.equal(Number(i.delivery_charges), 150); assert.equal(Number(i.total), Number((await M.NfcOrder.findByPk(id)).amount));
+  assert.equal(Number(i.paid_amount), 400, 'advance still shown');
+});
+
 test('admin order: delivery details can be left for later when the form says so, and are still required otherwise', async () => {
   const p = await product({ price: 500 });
   const items = [{ product_id: p.id, quantity: 1 }];
